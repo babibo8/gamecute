@@ -10,12 +10,12 @@ from mathutils import Vector
 LENGTH = {'idle': 16, 'blink': 3, 'tilt': 12, 'pet': 14, 'right': 16, 'left': 16,
           'face_r': 5, 'face_l': 5, 'eat': 13, 'sleep': 10,
           'read': 11, 'water': 10, 'snow': 10}
-OUT = Path(__file__).resolve().parents[1] / 'assets' / 'naifu'
+OUT = Path(__file__).resolve().parents[1] / 'assets'
 SCALE = 4.26
 CENTER = 1.86
 
 
-def pose(clip, frame):
+def pose(clip, frame, actor):
     objects = bpy.data.objects
     root, head = objects['Spirit'], objects['Head pivot']
     n = LENGTH[clip]
@@ -131,7 +131,7 @@ def pose(clip, frame):
     root.scale = (1.-.009*breath,1.-.009*breath,1.+.018*breath)
     head.location = (0.,-.037,1.706)
     head.rotation_euler = (pitch,tilt,yaw)
-    objects['Tongue'].hide_render = clip=='sleep' or (clip=='eat' and frame>=n-3)
+    if actor!=2: objects['Tongue'].hide_render = clip=='sleep' or (clip=='eat' and frame>=n-3)
     for name in ['Eyes','Doze','Cheer']:
         objects[name].hide_render = name != eyes
     for j,side in enumerate(['Left','Right']):
@@ -163,9 +163,18 @@ def pose(clip, frame):
                 foot.rotation_euler.x = -.25*sin(tau*p)
             foot.location.y -= forward
             foot.location.z += height
-    # The pompom peeks out over the back of the skirt when she looks up.
-    objects['Tail pivot'].location = (0.,.693,.584+.036*u) if clip=='snow' else (0.,.37,.45)
-    objects['Tail pivot'].rotation_euler.x = .118*breath
+    tail=objects['Tail pivot']
+    if actor==0:
+        tail.location = (0.,.693,.584+.036*u) if clip=='snow' else (0.,.37,.45)
+        tail.rotation_euler.x = .118*breath
+    else:
+        # Rotate about the hip, keeping the brush behind the paws.
+        swish=sin(phase) if walk else 2*u-1
+        if actor==1:
+            tail.rotation_euler=(.09*swish,.114-.205*swish,.024+.311*swish)
+        else:
+            tail.rotation_euler=(.14*swish,-.267+.25*swish,.32+.42*swish)
+
 
 
 def render(scene, cam, args, obj, light):
@@ -181,12 +190,12 @@ def render(scene, cam, args, obj, light):
     names=list(LENGTH) if 'all' in args.clips else args.clips
     if 'sleep' in names:
         from bunny_bed import bedding
-        settle=bedding(obj)
+        settle=bedding(obj,args.actor)
     else:
         settle=None
     if any(name in names for name in ['eat','read','water']):
         from bunny_props import props
-        update = props(obj)
+        update = props(obj,args.actor)
     else:
         update = None
     for name in names:
@@ -194,13 +203,15 @@ def render(scene, cam, args, obj, light):
         scene.render.resolution_x=round(args.size*(.84 if wide else 2/3))
         if name=='sleep':
             scene.render.resolution_x=round(args.size*.976)
-        directory=OUT/name
+        if args.actor:
+            scene.render.resolution_x=args.size
+        directory=OUT/('naifu','lili','xingmian')[args.actor]/name
         directory.mkdir(parents=True,exist_ok=True)
         for i in (args.pick if args.pick is not None else range(LENGTH[name])):
             file=directory/f'{i:02}.png'
             if file.exists() and not args.force:
                 continue
-            pose(name,i)
+            pose(name,i,args.actor)
             if settle: settle(name,i,LENGTH[name])
             if update:
                 update(name,i,LENGTH[name])

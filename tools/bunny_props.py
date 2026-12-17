@@ -4,7 +4,7 @@ from math import cos, sin, pi, tau
 from mathutils import Vector
 
 
-def props(obj):
+def props(obj,actor):
     root=bpy.data.objects['Spirit']
     fruit,book,can=[obj(k,parent=root) for k in ('Strawberry','Storybook','Watering pot')]
 
@@ -52,7 +52,7 @@ def props(obj):
 
     red=paint('d91e36',0,.25)
     leaf=paint('609831')
-    green=paint('216661')
+    green=paint(['216661','9a522d','4a427e'][actor])
     cream=paint('fff1bc')
     gilt=paint('e6aa49',.48,.25)
     body=ball(fruit,red,(0,0,0),(.246,.225,.285))
@@ -88,7 +88,7 @@ def props(obj):
     for z in [-.165,.16]:
         cuboid(book,gilt,(0,-.091,z),(.041,.051,.015))
 
-    metal=paint('388d95',.32,.277)
+    metal=paint(['388d95','ef9757','8770bc'][actor],.32,.277)
     cylinder(can,metal,(0,0,0),.283,.242,.406)
     cylinder(can,gilt,(0,0,.192),.255,.255,.046)
     cylinder(can,green,(0,0,.217),.223,.223,.014)

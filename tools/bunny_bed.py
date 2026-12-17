@@ -4,7 +4,7 @@ import bpy
 import numpy as np
 
 
-def bedding(obj):
+def bedding(obj,actor):
     quilt=obj('Quilt')
     def cushion(name,center,radii,dye,tilt=0.,plaid=False):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=120,ring_count=72,radius=1.)
@@ -32,7 +32,9 @@ def bedding(obj):
             for i,v in enumerate(piece.data.vertices):
                 x,_,z=v.co
                 amt=.5+.246*np.tanh(7*sin(21*x))+.246*np.tanh(6*sin(21*z))
-                data.data[i].color=(.98,.15+.432*amt,.17+.342*amt,1.)
+                data.data[i].color=[(.98,.15+.432*amt,.17+.342*amt,1.),
+                    (.12+.29*amt,.45+.37*amt,.41+.36*amt,1.),
+                    (.24+.27*amt,.18+.31*amt,.54+.38*amt,1.)][actor]
             node=mat.node_tree.nodes.new('ShaderNodeAttribute')
             node.attribute_name='Check'
             mat.node_tree.links.new(node.outputs[0],bsdf.inputs[0])

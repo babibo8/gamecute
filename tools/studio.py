@@ -172,7 +172,7 @@ def model(idx):
     rig=Studio(idx)
     rig.grooms=defaultdict(list)
     rig.face()
-    if args.clips:
+    if args.clips and idx!=2:
         # Move the open mouth to its own visibility track without changing
         # the smile stitches on the cheeks.
         rig.parts['Tongue']=rig.parts['Head'][-5:-3]
@@ -199,7 +199,8 @@ def model(idx):
         pivots[side+'Arm']=arm
         pivots[side+'Foot']=obj(side+' boot',parent=root,pos=(k*.278,.211,.152))
     if args.clips:
-        pivots.update(Doze=head,Cheer=head,Tongue=head)
+        pivots.update(Doze=head,Cheer=head)
+        if idx!=2: pivots["Tongue"]=head
     count=0
     for key,anchor in pivots.items():
         chunks=rig.parts[key]
