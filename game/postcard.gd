@@ -6,8 +6,8 @@ const Map=preload("res://game/layout.gd")
 const Plan=preload("res://game/interior.gd")
 const Town=preload("res://game/town.gd")
 const PREFIX="STAR1-"
-const MAX_CODE=65536
-const MAX_DATA=139264
+const MAX_CODE=393216
+const MAX_DATA=1048576
 
 static func encode(g):
 	var floors=[]
@@ -19,7 +19,7 @@ static func encode(g):
 	var plots=[]
 	for item in g.layout.plots:
 		var extra=item.slice(3)
-		if item[0]==Map.APARTMENT: extra=[item[3].map(func(r): return r.slice(0,2))]
+		if item[0]==Map.APARTMENT: extra=[item[3].map(func(r): return Map.Flats.display(r))]
 		plots.append([item[0],item[1],item[2].x,item[2].y]+extra)
 	return pack({"name":g.planet.name,"rank":g.planet.level(),"hour":g.hour,"tenants":g.tenants,
 		"themes":g.themes,"level":g.town.level,"position":g.town.position,"decor":g.town.decor,
@@ -109,9 +109,21 @@ static func validate(d,private_save=false):
 			if item.size()!=5 or not item[4] is Array or item[4].size() not in [1,2,3]: return null
 			var units=[]
 			for row in item[4]:
-				if not row is Array or row.size()!=(6 if private_save else 2): return null
-				if not row.all(func(v): return whole(v,-1,1000001)): return null
-				units.append(row.map(func(v): return int(v)))
+				var width=6 if private_save else 2
+				if not row is Array or row.size() not in [width,width+1]: return null
+				var core=row.slice(0,width)
+				if not core.all(func(v): return whole(v,-1,1000001)): return null
+				var unit=core.map(func(v): return int(v))
+				if row.size()>width:
+					if not row[width] is Array or row[width].size()!=Plan.HOME.size(): return null
+					var decor=[]
+					for point in row[width]:
+						if point==null: decor.append(null)
+						elif point is Array and point.size()==2 and point.all(func(v): return whole(v,-7000,7000)):
+							decor.append([int(point[0]),int(point[1])])
+						else: return null
+					unit.append(decor)
+				units.append(unit)
 			plot.append(units)
 		elif item.size()==5:
 			if not whole(item[4],0,8): return null

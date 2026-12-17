@@ -47,10 +47,14 @@ export function inspect(save) {
     if (kind===26) {
       requireThat(Array.isArray(row[3]) && range(row[3].length,1,3))
       const units=row[3].map((unit,floor)=>{
-        requireThat(ints(unit,6,-1,1000001))
+        requireThat(Array.isArray(unit) && [6,7].includes(unit.length) && ints(unit.slice(0,6),6,-1,1000001))
+        if (unit.length===7) {
+          requireThat(list(unit[6],11,point=>point===null || ints(point,2,-7000,7000)))
+          requireThat(unit[6].slice(0,4).every(Boolean))
+        }
         const [style,who,rate,term,left,next]=unit
         requireThat(integer(style,0,2) && integer(who,-1,8))
-        if (who===-1) requireThat(unit.slice(2).every(n=>n===0))
+        if (who===-1) requireThat(unit.slice(2,6).every(n=>n===0))
         else {
           const base=[80,110,150][floor], slot=[3,7,14].indexOf(term)
           requireThat(slot>=0 && rate%5===0 && rate>=base-30 &&
@@ -58,7 +62,7 @@ export function inspect(save) {
           requireThat(range(left,0,term) && range(next,1,h.day+1) && !residents.has(who))
           residents.add(who)
         }
-        return [style,who]
+        return [style,who,...unit.slice(6)]
       })
       return [kind,zone,...xy,units]
     }

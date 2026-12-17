@@ -3,6 +3,7 @@ extends RefCounted
 # A building owns its rooms, even if earlier plots are removed or reordered.
 # Each row holds decor, resident, daily rent, term, remaining days and next charge.
 const Lease=preload("res://game/leases.gd")
+const Plan=preload("res://game/interior.gd")
 const KIND=26
 const COST=[0,450,800]
 const STYLE=0
@@ -12,6 +13,22 @@ const TERM=3
 const LEFT=4
 const NEXT=5
 
+# Optional furniture travels with the unit, including checkout and renewal.
+# Store millimetres in JSON so a cloud round trip preserves grid alignment.
+static func furniture(row):
+	if not row.back() is Array: return Plan.DEFAULTS[row[STYLE]].duplicate()
+	return row.back().map(func(p): return null if p==null else Vector2(p[0],p[1])*.001)
+
+static func furnish(row,spots):
+	if not Plan.valid(spots): return false
+	var layout=spots.map(func(p): return null if p==null else [roundi(p.x*1000.),roundi(p.y*1000.)])
+	if row.size()==6: row.append(layout)
+	else: row[6]=layout
+	return true
+
+static func display(row):
+	return row.slice(0,2)+row.slice(6)
+
 static func empty(style):
 	return [style,-1,0,0,0,0]
 
@@ -19,10 +36,19 @@ static func valid(units,seen,preview=false):
 	if not units is Array or units.size() not in [1,2,3]: return false
 	for i in units.size():
 		var row=units[i]
-		if not row is Array or row.size()!=(2 if preview else 6) or not row.all(func(n): return n is int): return false
+		var width=2 if preview else 6
+		if not row is Array or row.size() not in [width,width+1]: return false
+		if not row.slice(0,width).all(func(n): return n is int): return false
+		if row.size()>width:
+			var layout=row[width]
+			if not layout is Array or layout.size()!=Plan.HOME.size(): return false
+			for p in layout:
+				if p==null: continue
+				if not p is Array or p.size()!=2 or not p.all(func(v): return v is int and absi(v)<=7000): return false
+			if not Plan.valid(furniture(row)): return false
 		if row[STYLE]<0 or row[STYLE]>2: return false
 		if row[TENANT]==-1:
-			if not preview and row!=empty(row[STYLE]): return false
+			if not preview and row.slice(0,6)!=empty(row[STYLE]): return false
 			continue
 		if row[TENANT]<0 or row[TENANT]>8 or seen.has(row[TENANT]): return false
 		seen[row[TENANT]]=true
@@ -43,7 +69,7 @@ static func sign(plots,room,level,who,price,days,bond,day,hour):
 	if room[TENANT]!=who and (room[TENANT]!=-1 or who not in available(plots)): return false
 	var lease=Lease.new()
 	if not lease.acceptable(level,price,days,bond): return false
-	room.assign([room[STYLE],who,price,days,days,lease.next_day(day,hour)])
+	room.assign([room[STYLE],who,price,days,days,lease.next_day(day,hour)]+room.slice(6))
 	return true
 
 # A preview never changes the next collection date. Saves and repeated

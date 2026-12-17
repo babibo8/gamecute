@@ -34,6 +34,10 @@ func act(id):
 	if id=="journalPage":
 		page=1-page
 		return
+	if id=="flatFurnish" and in_apartment() and not g.visiting:
+		suite_edit=true
+		begin_room()
+		return
 	if id=="furnish":
 		begin_room()
 		return
@@ -41,7 +45,7 @@ func act(id):
 
 func begin_room():
 	panel=EDIT
-	floor_room=g.rooms[selected]
+	floor_room=suite if suite_edit else g.rooms[selected]
 	draft=floor_room.plan.spots.duplicate()
 	history.clear()
 	future.clear()
@@ -51,6 +55,12 @@ func begin_room():
 	floor_room.lights(true)
 	g.pressed=false
 	g.dragging=false
+	if suite_edit:
+		floor_room.foreground.visible=false
+		frame_floor()
+		place_lens(1.)
+		queue_redraw()
+		return
 	for room in g.rooms: room.visible=room==floor_room
 	for pet in g.pets: pet.visible=false
 	if g.guest: g.guest.visible=false
@@ -71,9 +81,24 @@ func end_room(accept):
 	if accept:
 		if floor_room.plan.spots!=draft: g.planet.event("design")
 		floor_room.plan.spots=draft.duplicate()
-		g.furnishing_changed(selected)
+		if suite_edit:
+			Flats.furnish(g.layout.plots[indoor][3][level_index],draft)
+		else: g.furnishing_changed(selected)
 	floor_room.arrange(floor_room.plan.spots)
 	floor_room.lights(old_light)
+	if suite_edit:
+		panel="屋内"
+		suite_edit=false
+		floor_room.foreground.visible=true
+		clear_piece()
+		frame_floor()
+		place_lens(1.)
+		if accept:
+			g.chimes.ding([659,784,988])
+			notify("%d 楼家具已布置好"%(level_index+1))
+			g.save()
+		queue_redraw()
+		return
 	for room in g.rooms: room.visible=true
 	for pet in g.pets: pet.visible=not (g.outing and g.outing.inside and g.outing.actor==pet)
 	if g.guest: g.guest.visible=true
@@ -115,7 +140,7 @@ func design_action(id):
 		"nook": revise(Plan.NOOK.duplicate())
 		"garden": revise(Plan.GARDEN.duplicate())
 		"berry": revise(Plan.HOME.duplicate())
-		"default": revise(Plan.DEFAULTS[selected].duplicate())
+		"default": revise(Plan.DEFAULTS[suite.index if suite_edit else selected].duplicate())
 		"stash":
 			if chosen<0 or draft[chosen]==null: return
 			var next=draft.duplicate()
@@ -130,11 +155,15 @@ func design_action(id):
 			clear_piece()
 
 func project(p,y=0.):
+	if suite_edit: return suite_to_screen(Vector3(p.x,level_index*g.H+y,p.y))
 	return g.camera.unproject_position(Vector3(p.x,selected*g.H+y,p.y))
 
 func coords(k,mouse):
-	var ray=g.camera.project_ray_normal(mouse)
-	var a=g.camera.project_ray_origin(mouse)-Vector3.UP*g.H*selected
+	var camera=lens if suite_edit else g.camera
+	var index=level_index if suite_edit else selected
+	var screen=mouse*Vector2(suite_view.size)/Layout.BASE if suite_edit else mouse
+	var ray=camera.project_ray_normal(screen)
+	var a=camera.project_ray_origin(screen)-Vector3.UP*g.H*index
 	if Plan.wall(k):
 		var point=a+ray*((-2.33-a.z)/ray.z)
 		return Vector2(point.x,point.y)
@@ -230,9 +259,10 @@ func _draw():
 		super._draw()
 		return
 	buttons.clear()
+	if suite_edit: draw_texture_rect(suite_view.get_texture(),Rect2(Vector2.ZERO,Layout.BASE),false)
 	var dark=Color("492b2ae8")
 	rect(38,17,1364,62,24,FACE,GOLD,2,7)
-	word(52,48,224,"%d 楼  ·  自由布置"%(selected+1),24)
+	word(52,48,224,"%d 楼  ·  自由布置"%((level_index if suite_edit else selected)+1),24)
 	button("back",259,27,76,42,"撤销",Color("f6dcb6"),INK if history else BROWN,18)
 	button("forward",344,27,76,42,"重做",Color("f6dcb6"),INK if future else BROWN,18)
 	button("default",428,27,89,42,"初始",Color("f6dcb6"),INK,18)

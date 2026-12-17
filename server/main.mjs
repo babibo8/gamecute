@@ -152,7 +152,7 @@ export function createGalaxy(file) {
       let size=0
       for await (const part of req) {
         size+=part.length
-        requireThat(size<=196608,'large',413)
+        requireThat(size<=1048576,'large',413)
         parts.push(part)
       }
       let data

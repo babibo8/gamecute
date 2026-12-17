@@ -197,7 +197,7 @@ func door():
 	sprig(d,-.169,3.412,.451,.623,.91)
 	box(d,0,.048,1.28,2.191,.088,1.518,"fce6847")
 
-func build(i,theme):
+func build(i,theme,zone=0):
 	index=i
 	plan.spots=Plan.DEFAULTS[i].duplicate()
 	box(self,0,-.297,0,14.64,.551,5.69,DARK,.125)
@@ -215,6 +215,7 @@ func build(i,theme):
 	box(self,0,5.135,-2.354,14.29,.344,.42,OAK)
 	foreground=group(self)
 	cottage(foreground)
+	trim(zone)
 	box(foreground,0,5.181,2.484,14.48,.366,.45,WOOD)
 	var last=Vector2(-6.42,5.03)
 	for j in 25:
@@ -250,29 +251,54 @@ func arrange(spots):
 		pieces[k].visible=p!=null
 		if p!=null: pieces[k].position=Vector3(p.x,p.y,-2.33) if Plan.wall(k) else Vector3(p.x,0,p.y)
 
-func roof():
+func roof(zone=0):
 	var top=group(self)
+	var tile=["wb94c42","w207080","w665095"][zone]
+	var lip=["wd7734a","w45aca9","wa47ac2"][zone]
+	var icing=["eaf1ff","9ce6d6","f1dbff"][zone]
 	for s in [-1,1]:
 		var wing=group(top,s*3.819,.54,0)
 		wing.rotation.z=-s*.188
-		box(wing,0,0,0,7.967,.495,6.45,"w843a31",.141)
+		box(wing,0,0,0,7.967,.495,6.45,tile,.141)
 		for i in 10:
-			box(wing,(i-4.5)*.781,.245,0,.85,.377,6.706,"wb94c42",.186)
-		box(wing,0,.54,-.15,7.964,.364,6.169,"c2cfea",.176)
+			box(wing,(i-4.5)*.781,.245,0,.85,.377,6.706,tile,.186)
+		# Rounded banks and exposed tile courses break up the flat gable.
+		box(wing,0,.456,-.51,7.91,.195,5.56,icing,.092)
+		for n in 12:
+			var x=(n-5.5)*.66
+			box(wing,x,.396,2.46,.691,.209,1.192,tile if n%2 else lip,.09)
+			ball(wing,x,.52,2.226+.133*sin(n*1.82),1.134,.28+.089*cos(n*2.8),1.45,icing)
+			ball(wing,x,.54,-2.832,1.163,.269+.152*cos(n*2.11),.973,icing)
 		for j in 17:
-			ball(wing,(j-8.)*.469,.46,2.951,.9,.36+sin(j*3.7)*.196,.357,"d7e1fd")
+			ball(wing,(j-8.)*.469,.46,2.951,.9,.36+sin(j*3.7)*.196,.357,icing)
+			var x=(j-8.)*.463
+			ball(wing,x,.106,3.313,.558,.349,.19,lip if j%2 else tile)
+			ball(wing,x,.113,3.402,.107,.107,.086,GOLD)
+			if j%3==1:
+				drum(wing,x,-.338,3.243,.026,.316,DARK)
+				ball(wing,x,-.536,3.243,.129,.179,.129,LIT)
+				halo(wing,x,-.539,3.31,.67)
+		box(wing,0,-.036,3.423,7.929,.074,.099,GOLD)
+		lantern(wing,s*3.675,-.969,3.33,tile)
 		box(wing,0,-.13,3.192,7.87,.28,.232,WOOD)
+	ball(top,0,1.362,-.259,1.74,.496,6.29,icing)
 	box(top,0,.468,2.54,6.671,1.25,.159,OAK)
 	for i in 3:
 		box(top,0,.919-i*.39,2.61,3.37+4.28*i,.401,.149,WOOD)
 	for i in 6:
 		box(top,4.96,1.015+i*.247,-1.03,1.11,.235,.926,"ac5544")
 	box(top,4.96,2.37,-1.03,1.32,.244,1.14,OAK)
-	box(top,4.96,2.52,-1.03,1.34,.135,1.165,SNOW)
+	box(top,4.96,2.52,-1.03,1.34,.135,1.165,icing)
+	for side in [-1,1]:
+		for j in 3:
+			var x=side*(.91+.364*j)
+			var y=.9-.149*j
+			box(top,x,y,3.485,.38,.172,.184,GOLD).rotation.z=-side*.37
+			ball(top,x,y-.212,3.53,.118,.118,.127,LIT)
 	var signboard=group(top,0,.455,3.451)
 	drum(signboard,0,0,0,1.313,.19,DARK).rotation.x=PI*.5
 	drum(signboard,0,0,.085,1.133,.181,GOLD).rotation.x=PI*.5
-	drum(signboard,0,0,.169,1.008,.115,"a74433").rotation.x=PI*.5
+	drum(signboard,0,0,.169,1.008,.115,tile).rotation.x=PI*.5
 	ball(signboard,0,-.129,.26,.52,.399,.129,CREAM)
 	for j in 4:
 		ball(signboard,(j-1.5)*.177,.158-.089*abs(j-1.5),.259,.138,.185,.121,CREAM)
@@ -400,3 +426,60 @@ func activity_at(x,y):
 	if absf(x+1.35)<1.64 and y>1.79: return "snow"
 	if x>4.45 and y<4.34: return "door"
 	return ""
+
+# Turned lanterns, edge mouldings and a scalloped, tiled cornice. Keep
+# ornaments under the foreground root so they cannot hide edit handles.
+func lantern(parent,x,y,z,shade):
+	var body=group(parent,x,y,z)
+	drum(body,0,.53,0,.051,.52,DARK)
+	drum(body,0,.33,0,.57,.169,shade,.5)
+	drum(body,0,.227,0,.632,.063,GOLD)
+	ball(body,0,0,0,.461,.549,.461,"lffce66")
+	for k in 4:
+		var angle=k*PI*.5+.785
+		drum(body,.246*cos(angle),-.01,.246*sin(angle),.035,.461,DARK)
+	drum(body,0,-.236,0,.516,.073,shade)
+	ball(body,0,-.331,0,.12,.144,.12,GOLD)
+	halo(body,0,0,.32,1.66)
+
+func trim(zone):
+	var border=["w854332","w236778","w64507f"][zone]
+	box(foreground,0,-.306,2.949,14.82,.288,.14,border)
+	box(foreground,0,-.162,3.024,14.84,.041,.069,GOLD)
+	for s in [-1,1]:
+		box(foreground,s*7.039,2.678,2.796,.083,4.52,.068,"we19759")
+		for y in [.31,4.965]:
+			box(foreground,s*7.036,y,2.594,.594,.33,.61,border,.08)
+			for dy in [-.143,.143]:
+				box(foreground,s*7.036,y+dy,2.61,.621,.047,.649,GOLD)
+			ball(foreground,s*7.036,y,2.919,.116,.116,.063,GOLD)
+		box(foreground,s*7.428,4.68,2.495,.934,.104,.185,OAK)
+		lantern(foreground,s*7.68,3.92,2.528,border)
+		for j in range(3):
+			var stem=group(foreground,s*(7.11+j*.166),.047,2.97)
+			stem.rotation.z=-s*(.23+.28*j)
+			var height=.71-.15*j
+			drum(stem,0,height*.5,0,.044,height,"4c8556")
+			if zone==0: daisy(stem,0,height,0,.196)
+			elif zone==1:
+				ball(stem,0,height,0,.239,.65,.16,["ff9377","fc6574","ffc485"][j])
+				ball(stem,.08,height+.173,.071,.188,.188,.188,"ffeede")
+			else: star(stem,0,height,0,.207)
+
+func foundation(zone):
+	var base=group(self)
+	var shade=["w8c4b39","w246778","w68537e"][zone]
+	box(base,0,-.59,.3,15.69,.316,5.97,shade,.151)
+	box(base,0,-.467,.28,15.73,.091,6.08,WOOD)
+	for j in range(3):
+		box(base,5.41,-.466-.15*j,3.19+.374*j,2.55+.162*j,.189,.582,WOOD)
+		box(base,5.41,-.44-.15*j,3.46+.374*j,2.56+.162*j,.05,.045,GOLD)
+	for j in 23:
+		var x=sin(j*2.4)*7.51
+		var puff=cos(j*1.22)*.24
+		if zone==1:
+			ball(base,x,-.797+puff*.3,2.47,.89,.48,1.29,"c89373" if j%2 else "ffe3a6")
+			ball(base,x,-.629,3.276,.213,.213,.213,"fff6eb")
+		else:
+			ball(base,x,-.75+puff,2.811,1.878,.859,1.616,"fff5fc" if j%2 else "d5dffb")
+	return base

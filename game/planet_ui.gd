@@ -493,7 +493,7 @@ func tour_input(e):
 		else:
 			focus-=e.relative/magnify
 			limit_view()
-	if id.begins_with("unit") and in_apartment(): act(id)
+	if (id=="showBlock" or id.begins_with("unit")) and in_apartment(): act(id)
 	if id.begins_with("viewZone"): release_suite()
 	if id=="outRoom":
 		resume_view()

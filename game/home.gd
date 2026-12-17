@@ -115,7 +115,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--land-test":"land","--apartments-test":"apartments",
+	"--land-test":"land","--apartments-test":"apartments","--cutaway-test":"cutaway",
 	"--planet-test":"stars","--cloud-test":"cloud",
 	"--routine-test":"routine_test",
 	"--room-test":"room_test","--catalogue":"catalogue",
@@ -682,7 +682,7 @@ func save():
 	for i in floors:
 		rooms[i].plan.write(cfg,i)
 		cfg.set_value("automatic",str(i),rooms[i].automatic)
-		cfg.set_value("lights",str(i),ui.old_light if ui and ui.panel==ui.EDIT and ui.selected==i else rooms[i].lit)
+		cfg.set_value("lights",str(i),ui.old_light if ui and ui.panel==ui.EDIT and not ui.suite_edit and ui.selected==i else rooms[i].lit)
 	var err=net.store_game(cfg) if online else cfg.save(save_path)
 	if err!=OK and ui: ui.notify("保存失败，请检查磁盘空间")
 	return err
