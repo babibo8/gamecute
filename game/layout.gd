@@ -1,0 +1,129 @@
+extends RefCounted
+
+# The first four slots identify the apartment and the three businesses.
+# Moving them never creates another instance or changes the economy.
+const REGIONS=["雪松森林","珊瑚海","云上花园"]
+const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
+	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
+	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
+	"暖石路","木栈道","星砂路"]
+# Width and height of the painted silhouette, in map coordinates.
+const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
+	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
+	Vector2(43,81),Vector2(81,62),Vector2(164,123),Vector2(182,138),
+	Vector2(103,106),Vector2(96,88),Vector2(85,92),Vector2(191,192),Vector2(150,91),
+	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
+	Vector2(47,30),Vector2(47,30),Vector2(47,30)]
+const ROAD=22
+const LIMIT=420
+const HISTORY=40
+var plots=[]
+var zone=0
+var undo_stack=[]
+var redo_stack=[]
+
+func _init():
+	plots=[
+		[0,0,Vector2(672,398)],[1,0,Vector2(344,449)],
+		[2,0,Vector2(1016,380)],[3,0,Vector2(942,655)],
+		[4,0,Vector2(218,349)],[4,0,Vector2(485,308)],[4,0,Vector2(823,305)],
+		[4,0,Vector2(1177,389)],[4,0,Vector2(1106,613)],[4,0,Vector2(245,662)],
+		[5,0,Vector2(486,448)],[5,0,Vector2(1152,628)],[5,0,Vector2(523,326)],
+		[6,0,Vector2(556,426)],[6,0,Vector2(780,421)],[6,0,Vector2(801,654)],
+		[7,0,Vector2(510,565)],[8,0,Vector2(1193,568)],[9,0,Vector2(594,430)],
+		[10,0,Vector2(1100,423)],[10,0,Vector2(256,473)],[10,0,Vector2(1155,570)],
+		[12,0,Vector2(378,660)],[10,0,Vector2(462,657)],
+		[16,1,Vector2(509,428)],[18,1,Vector2(950,409)],[14,1,Vector2(696,552)],
+		[15,1,Vector2(335,474)],[13,1,Vector2(405,540)],[13,1,Vector2(1072,438)],
+		[15,1,Vector2(835,412)],[17,1,Vector2(1038,591)],[14,1,Vector2(385,326)],
+		[21,2,Vector2(727,476)],[19,2,Vector2(405,350)],[19,2,Vector2(1060,491)],
+		[20,2,Vector2(416,588)],[20,2,Vector2(921,344)],[10,2,Vector2(584,537)],
+		[6,2,Vector2(869,501)]]
+	for k in 10: plots.append([22,0,Vector2(661+sin(k*.58)*23,427+25*k)])
+	for k in 7: plots.append([22,0,Vector2(374+43*k,475+sin(k*.54)*18)])
+	for k in 7: plots.append([22,0,Vector2(719+42*k,487-12*k)])
+	for k in 5: plots.append([22,0,Vector2(676+42*k,622+12*k)])
+
+func write(cfg):
+	cfg.set_value("world","plots",plots.duplicate(true))
+	cfg.set_value("world","zone",zone)
+
+func restore(cfg):
+	var loaded=cfg.get_value("world","plots",[])
+	if not loaded is Array or loaded.size()<4 or loaded.size()>LIMIT: return
+	for i in loaded.size():
+		var item=loaded[i]
+		if not item is Array or item.size()!=3: return
+		if not item[0] is int or item[0]<0 or item[0]>=LABELS.size(): return
+		if not item[1] is int or item[1]<0 or item[1]>2: return
+		if (i<4 or item[0]<4) and item[0]!=i: return
+		if not item[2] is Vector2 or not item[2].is_finite(): return
+	plots=loaded.duplicate(true)
+	zone=clampi(int(cfg.get_value("world","zone",0)),0,2)
+	undo_stack.clear()
+	redo_stack.clear()
+
+static func building(kind):
+	return kind<4 or kind in [16,18,21]
+
+static func bounds(kind,p):
+	var size=SIZE[kind]
+	return Rect2(p-Vector2(size.x*.5,size.y),size)
+
+func blocked(kind,p,skip=-1):
+	if skip<0 and plots.size()>=LIMIT: return "地图已满，先收起一些摆件吧"
+	var box=bounds(kind,p)
+	if not Rect2(22,26,1396,764).encloses(box): return "请往地图里面挪一点"
+	for j in plots.size():
+		var other=plots[j]
+		if j==skip or other[1]!=zone: continue
+		var k=other[0]
+		if kind>=ROAD or k>=ROAD:
+			if k>=ROAD and kind>=ROAD and p.distance_to(other[2])<18.: return "这里已经铺过路了"
+			continue
+		var a=box
+		var b=bounds(k,other[2])
+		if building(kind) and building(k):
+			if a.grow(-10.).intersects(b.grow(-10.)): return "这里放不下两栋房子"
+		else:
+			# Tall foliage may overlap at the crown. Reserve its base and
+			# protect building entrances from being covered by scenery.
+			var dx=absf(p.x-other[2].x)
+			var dy=absf(p.y-other[2].y)
+			if dx<(a.size.x+b.size.x)*.33 and dy<minf(a.size.y,b.size.y)*.38: return "这里已经有东西了"
+			if building(k) and b.grow(-21.).has_point(a.get_center()): return "别挡住屋子啦"
+			if building(kind) and a.grow(-21.).has_point(b.get_center()): return "先挪开这里的摆件吧"
+	return ""
+
+func history(before):
+	if before==plots: return
+	undo_stack.append(before)
+	if undo_stack.size()>HISTORY: undo_stack.pop_front()
+	redo_stack.clear()
+
+func rewind(redo=false):
+	var source=redo_stack if redo else undo_stack
+	var dest=undo_stack if redo else redo_stack
+	if not source: return false
+	dest.append(plots)
+	plots=source.pop_back()
+	return true
+
+func put(kind,p,index=-1,remember=true):
+	if kind<0 or kind>=LABELS.size(): return false
+	if kind<4: index=kind
+	if index>=plots.size() or (index>=0 and plots[index][0]!=kind): return false
+	if blocked(kind,p,index)!="": return false
+	var before=plots.duplicate()
+	var item=[kind,zone,p]
+	if index>=0: plots[index]=item
+	else: plots.append(item)
+	if remember: history(before)
+	return true
+
+func remove(index,remember=true):
+	if index<4 or index>=plots.size(): return false
+	var before=plots.duplicate()
+	plots.remove_at(index)
+	if remember: history(before)
+	return true
