@@ -34,6 +34,7 @@ var ui
 var building=false
 var save_clock=0.
 var demo=false
+var economy=false
 var viewport_size=Vector2(1440,810)
 var chimes=preload("res://game/chimes.gd").new()
 var run_args=OS.get_cmdline_user_args()
@@ -48,11 +49,9 @@ func world():
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("ffe6f2")
 	env.ambient_light_energy=.49
-	env.ssao_enabled=true
 	env.ssao_radius=1.02
 	env.ssao_intensity=3.6
 	env.ssao_detail=1.3
-	env.glow_enabled=true
 	env.glow_intensity=.44
 	env.glow_hdr_threshold=1.2
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
@@ -105,6 +104,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--quality-test":"quality",
 	"--life-test":"life_test","--life-tour":"life_tour",
 	"--staff-test":"staff","--staff-tour":"staff_tour",
 	"--lease-test":"lease_flow","--lease-tour":"lease_tour",
@@ -115,12 +115,38 @@ const TESTS={
 	"--village":"village", "--bunny-test":"bunny", "--portraits":"portraits", "--test-play":"play"
 }
 
+# Keep the layout, picking and gesture coordinates in the same logical space.
+# Only the backing buffer follows the window. Tours use a fixed capture size.
+func fit_window():
+	var w=get_window()
+	if w.mode!=Window.MODE_WINDOWED or w.size!=Vector2i(viewport_size): return
+	var screen=w.current_screen
+	var area=DisplayServer.screen_get_usable_rect(screen)
+	var unit=mini(floori(area.size.x*.95/16.),floori(area.size.y*.925/9.))
+	if unit<=0: return
+	var target=Vector2i(16,9)*mini(unit,roundi(100*DisplayServer.screen_get_scale(screen)))
+	if target!=w.size:
+		w.size=target
+		w.position=area.get_center()-target/2
+
+func apply_quality(reduced):
+	economy=reduced
+	var view=get_viewport()
+	camera.environment.ssao_enabled=not economy
+	camera.environment.glow_enabled=not economy
+	view.msaa_3d=Viewport.MSAA_2X if economy else Viewport.MSAA_4X
+
+func toggle_fullscreen():
+	var w=get_window()
+	w.mode=Window.MODE_WINDOWED if w.mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN] else Window.MODE_FULLSCREEN
+
 func _ready():
 	var test=""
 	if OS.has_feature("editor"):
 		for arg in run_args:
 			if arg in TESTS: test=TESTS[arg]
 	demo=not test.is_empty() or run_args.has("--preview")
+	if test.is_empty(): fit_window()
 	add_child(chimes)
 	var cfg=ConfigFile.new()
 	if not demo and cfg.load(save_path)==OK:
@@ -134,6 +160,7 @@ func _ready():
 	for i in 3: themes[i]=clampi(themes[i],0,2)
 	chimes.muted=cfg.get_value("home","muted",false)
 	world()
+	apply_quality(cfg.get_value("home","economy",false)==true)
 	for i in floors:
 		add_floor(i)
 		rooms[i].lights(cfg.get_value("lights",str(i),true))
@@ -278,6 +305,9 @@ func confine():
 
 func _input(e):
 	if not ui or building: return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
+		toggle_fullscreen()
+		return
 	if ui.panel=="世界地图":
 		ui.world_input(e)
 		return
@@ -510,6 +540,7 @@ func save():
 	friends.write(cfg)
 	ties.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)
+	cfg.set_value("home","economy",economy)
 	for i in floors:
 		cfg.set_value("lights",str(i),rooms[i].lit)
 	var err=cfg.save(save_path)

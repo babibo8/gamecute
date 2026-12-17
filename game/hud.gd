@@ -25,7 +25,11 @@ var pointer=Vector2.ZERO
 func _ready():
 	font.font_names=PackedStringArray(["PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC"])
 	font.font_weight=650
+	font.oversampling=2.
 	mouse_filter=MOUSE_FILTER_IGNORE
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material=ShaderMaterial.new()
+	material.shader=preload("res://game/illustration.gdshader")
 
 func rect(x,y,w,h,r,c,edge=Color.TRANSPARENT,line=0,shade=0):
 	var sb=StyleBoxFlat.new()
@@ -289,7 +293,10 @@ func dialog():
 			button("contracts",514,567,412,47,"租约与续租",TEAL,WHITE,19)
 		"房东手册":
 			for i in 6:
-				word(493,302+i*46,454,["信箱里有心愿，完成后记得领谢礼","在租客档案里请邻居来串门","吃草莓、浇花和看雪能为店铺备货","开店后招店员，账本里看经营报表","滚轮缩放，拖动平移，空格暂停","H 切换沉浸模式，Esc 返回全景"][i],19)
+				word(493,291+i*38,454,["信箱里有心愿，完成后记得领谢礼","在租客档案里请邻居来串门","吃草莓、浇花和看雪能为店铺备货","开店后招店员，账本里看经营报表","滚轮缩放，拖动平移，空格暂停","H 隐藏界面，Esc 返回，F11 全屏"][i],19)
+			button("quality",515,514,194,44,"画质 · 流畅" if g.economy else "画质 · 高清",Color("f4daba"),INK,19)
+			var full=get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
+			button("fullscreen",724,514,201,44,"退出全屏" if full else "全屏显示",Color("f4daba"),INK,19)
 			button("sound",515,567,194,46,"音效关" if g.chimes.muted else "音效开",Color("f4daba"))
 			button("close2",724,567,201,46,"知道了",TEAL,WHITE)
 
@@ -298,6 +305,10 @@ func act(id):
 	match id:
 		"close","close2": panel=""
 		"help": panel="房东手册"
+		"fullscreen": g.toggle_fullscreen()
+		"quality":
+			g.apply_quality(not g.economy)
+			g.save()
 		"sound":
 			g.chimes.muted=not g.chimes.muted
 			g.chimes.ding([784])

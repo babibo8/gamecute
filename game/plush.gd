@@ -55,8 +55,8 @@ func build(index):
 	add_child(pivot)
 	pivot.rotation.x=-.168
 	pivot.add_child(image)
-	image.pixel_size=HEIGHT/528.
-	image.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	image.material_override=ShaderMaterial.new()
+	image.material_override.shader=preload("res://game/coat.gdshader")
 	image.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	image.shaded=false
 	add_child(ground)
@@ -76,6 +76,8 @@ func play_frame(key,number):
 		played=key
 		frame_index=index
 		image.texture=sequence(idx,key)[index]
+		image.pixel_size=HEIGHT/image.texture.get_height()
+		image.material_override.set_shader_parameter("frame",image.texture)
 
 func direct(next,duration=6.):
 	goal=next

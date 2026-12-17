@@ -9,9 +9,8 @@ config/features=PackedStringArray("4.5", "Forward Plus")
 [display]
 window/size/viewport_width=1440
 window/size/viewport_height=810
-window/size/window_width_override=1280
-window/size/window_height_override=720
-window/stretch/mode="viewport"
+window/dpi/allow_hidpi=true
+window/stretch/mode="canvas_items"
 window/vsync/vsync_mode=1
 
 [rendering]
