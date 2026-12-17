@@ -37,5 +37,11 @@ func _init():
 		t.order(i,t.wish(i))
 		t.observe(i,t.wish(i),.12,2)
 		check(t.claim(i,2)==100,"second wish")
+		t.stock[i]=4
+		t.start(i)
+		var expected=t.sales(i,4)+3*24
+		check(t.serve(i,(t.preference(i)+1)%3)==0,"no tip")
+		for j in 3: check(t.serve(i,t.preference(i))==24,"tip")
+		check(t.serve(i,1)==-1 and t.collect(i,2)==expected,"manual settlement")
 	print("TOWN TEST failures=",failures)
 	quit(failures)

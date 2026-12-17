@@ -13,7 +13,7 @@ const CAP=12
 const REQUESTS=[[1,3,4,5,2],[4,5,1,3,2],[5,2,3,4,1]]
 const LETTERS=["","想吃一颗甜甜的草莓。","可以帮我掖一下被角吗？","想读窗边那本故事书。","陪我给小花浇点水吧。","想看看窗外的雪。"]
 const NOTES=["第一炉草莓塔，给房东留了一块。","第一朵小雏菊，送给房东。","今晚最亮的星星，我画进了书里。"]
-const KEYS=["bond","ready","claimed_day","stock","cooldown","level","batch","remaining","sold","position","decor"]
+const KEYS=["bond","ready","claimed_day","stock","cooldown","level","batch","remaining","sold","served","tips","position","decor"]
 var bond=[0,0,0]
 var ready=[false,false,false]
 var claimed_day=[0,0,0]
@@ -23,6 +23,8 @@ var level=[0,0,0]
 var batch=[0,0,0]
 var remaining=[0.,0.,0.]
 var sold=[0,0,0]
+var served=[0,0,0]
+var tips=[0,0,0]
 var position=[1,1,1]
 var decor=[-1,-1,-1]
 var ledger=[]
@@ -82,14 +84,35 @@ func sales(i,n):
 
 func start(i):
 	if not level[i] or batch[i]>0 or stock[i]<=0: return false
+	served[i]=0
+	tips[i]=0
 	batch[i]=quantity(i)
 	stock[i]-=batch[i]
 	remaining[i]=.75+.25*batch[i]
 	return true
 
+func customer(i):
+	return (i+1+(sold[i]+served[i])%2)%3
+
+func preference(i):
+	return (i*7+level[i]+(sold[i]+served[i])*2)%3
+
+func serve(i,pick):
+	if not batch[i] or remaining[i]<=0 or served[i]>=batch[i]: return -1
+	var bonus=12+level[i]*4 if preference(i)==pick else 0
+	tips[i]+=bonus
+	served[i]+=1
+	if served[i]==batch[i]: remaining[i]=0.
+	return bonus
+
+func proceeds(i):
+	return sales(i,batch[i])+tips[i]
+
 func collect(i,day):
 	if batch[i]<=0 or remaining[i]>0.: return 0
-	var pay=sales(i,batch[i])
+	var pay=proceeds(i)
+	tips[i]=0
+	served[i]=0
 	sold[i]+=batch[i]
 	batch[i]=0
 	log_entry(day,SHOPS[i]+"    +%d"%pay)

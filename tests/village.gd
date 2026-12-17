@@ -30,6 +30,7 @@ func shot(tag):
 
 func run(home):
 	g=home
+	g.chimes.muted=true
 	g.set_process(false)
 	var t=g.town
 	var original=g.coins
@@ -76,6 +77,19 @@ func run(home):
 	check(t.sold[0]==1 and g.coins==original+90-160+51,"settle")
 	await press("账本")
 	await shot("ledger")
+	await press("街区")
+	t.stock[0]=2
+	await press("visit")
+	await press("sell")
+	await shot("serve")
+	await press("serve"+str(t.preference(0)))
+	check(t.tips[0]==16 and t.served[0]==1,"manual service")
+	g.ui.cheer_until=0.
+	await press("serve"+str(t.preference(0)))
+	check(t.tips[0]==32 and t.remaining[0]==0.,"second service")
+	await shot("checkout")
+	await press("take")
+	check(t.sold[0]==3 and g.coins==original+90-160+3*51+32,"tips")
 	await press("close")
 	await shot("ornament")
 	print("VILLAGE TEST failures=",fails)

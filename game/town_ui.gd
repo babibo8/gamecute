@@ -133,6 +133,8 @@ func shop_art(i,x,y):
 	rect(x-4,y-4,390,327,7,Color("b6794c"),GOLD,2,4)
 	draw_texture_rect(SCENES[i],Rect2(x,y,382,319),false)
 	snowfall(x,y,382,319,37)
+	if g.town.level[i]:
+		button("visit",x+96,y+256,190,46,"进店接单",FACE,INK,19)
 
 func market():
 	var t=g.town
@@ -163,7 +165,7 @@ func market():
 			word(712,595,412,"上方可调速，回公寓也会继续营业",17,BROWN)
 		else:
 			word(712,495,412,"已售出 %d 份%s"%[n,Town.GOODS[i]],20)
-			button("take",731,553,383,56,"收款   +%d 金币"%t.sales(i,n),TINT[i],WHITE)
+			button("take",731,553,383,56,"收款   +%d 金币"%t.proceeds(i),TINT[i],WHITE)
 		return
 	var count=t.quantity(i)
 	var wait=t.cooldown[i]

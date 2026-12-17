@@ -158,7 +158,7 @@ func frame(dt):
 
 func _process(dt):
 	frame(dt)
-	if ui.panel in ["","街区"] and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	if ui.panel in ["","街区","店内"] and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
 	sun.light_energy=.52+daylight*.65
@@ -167,7 +167,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/town_ui.gd")
+const HUD=preload("res://game/shop_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
