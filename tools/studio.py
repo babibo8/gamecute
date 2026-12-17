@@ -13,6 +13,7 @@ ap.add_argument('--density',type=float,default=1.)
 ap.add_argument('--actor',type=int,default=0)
 ap.add_argument('--out',default='.tools/sample.png')
 ap.add_argument('--blend')
+ap.add_argument('--traveller',type=int,choices=range(9))
 ap.add_argument('--trio',action='store_true')
 ap.add_argument('--clear',action='store_true')
 ap.add_argument('--metal',action='store_true')
@@ -201,6 +202,17 @@ def model(idx):
     if args.clips:
         pivots.update(Doze=head,Cheer=head)
         if idx!=2: pivots["Tongue"]=head
+    if idx==2:
+        pivots['Tail'].rotation_euler.y=-.61
+        pivots['Tail'].rotation_euler.z=.328
+    if idx==1:
+        pivots['Tail'].rotation_euler.y=.191
+        pivots['Tail'].rotation_euler.z=-.255
+    emit(rig,pivots)
+    return pivots
+
+
+def emit(rig,pivots):
     count=0
     for key,anchor in pivots.items():
         chunks=rig.parts[key]
@@ -225,14 +237,13 @@ def model(idx):
         pigment(hair,dye,'CURVE')
         hair.materials.append(pile)
         obj(key+' down',hair,anchor)
-    if idx==2:
-        pivots['Tail'].rotation_euler.y=-.61
-        pivots['Tail'].rotation_euler.z=.328
-    if idx==1:
-        pivots['Tail'].rotation_euler.y=.191
-        pivots['Tail'].rotation_euler.z=-.255
     print('strands',count,flush=True)
 
+
+if args.traveller is not None:
+    from travelling_cast import bake
+    bake(scene,cam,args,obj,light,Studio,emit)
+    quit()
 
 if not args.clear:
     bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.008))
