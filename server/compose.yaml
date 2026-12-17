@@ -1,0 +1,10 @@
+services:
+  galaxy:
+    build: .
+    ports:
+      - "127.0.0.1:8791:8791"
+    volumes:
+      - planets:/data
+    restart: unless-stopped
+volumes:
+  planets:
