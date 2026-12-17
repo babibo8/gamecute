@@ -18,6 +18,13 @@ func tap(x,y):
 	await g.get_tree().process_frame
 	await g.get_tree().process_frame
 
+func tap_raise():
+	if not g.ui.buttons.has("raise"):
+		check(false,"missing add-floor button")
+		return
+	var point=g.ui.buttons["raise"].get_center()
+	await tap(point.x,point.y)
+
 func run(game):
 	g=game
 	await g.capture("start")
@@ -26,7 +33,7 @@ func run(game):
 	check(g.ui.panel=="招租","applicant")
 	await tap(882,552)
 	check(g.ui.panel=="扩建","no room")
-	await tap(705,551)
+	await tap_raise()
 	await g.get_tree().create_timer(2.1).timeout
 	check(g.floors==2 and g.coins==800 and not g.building,"add floor")
 	await tap(550,745)
@@ -56,7 +63,7 @@ func run(game):
 	g.advance(.12)
 	check(g.coins==990,"collect once per day")
 	await tap(661,749)
-	await tap(715,558)
+	await tap_raise()
 	await g.get_tree().create_timer(2.).timeout
 	g.invite()
 	check(g.tenants==3 and g.coins==190 and g.guest==null,"top floor")
