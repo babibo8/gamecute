@@ -4,6 +4,7 @@ from math import sin, cos, pi, tau
 from pathlib import Path
 import bpy
 import crafts
+import nest
 import numpy as np
 from mathutils import Vector
 from sculpt import vec, mix, ramp, rings
@@ -11,7 +12,7 @@ from sculpt import vec, mix, ramp, rings
 FUR = ['b56b3d','ffe0b3','d97731','ffadae','7eb9ec','fff5ed','ffd151','fff1e5','89d8af']
 CREAM, GOLD = 'fff1da','ffbf46'
 PARTS = [(-1,'L'),(1,'R')]
-LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12, **crafts.LENGTH)
+LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12, **crafts.LENGTH, **nest.LENGTH)
 
 
 def body(r,i):
@@ -128,6 +129,7 @@ def bake(scene,cam,args,obj,light,Studio,emit):
         joint(s+'Wing',root,(k*.506,.867,-.174))
         joint(s+'Foot',root,(k*.269,.189,.115))
     bench=crafts.Bench(r,i,SCALE[i],args.clips or LENGTH,obj,pivots)
+    bench.evening=nest.Evening(r,i,args.clips or LENGTH,obj,pivots,root)
     emit(r,pivots)
     scene.render.use_persistent_data=True
     scene.cycles.use_animated_seed=False
@@ -240,8 +242,10 @@ def pose(i,root,head,joints,clip,j,n,bench):
     head.location.z=1.715+.044*idle-.059*work+.083*lift-.057*dip
     hands=bench.pose(clip,j/n if clip=='knead' else t,head)
     # Close about the eye line; the lids meet in an embroidered arc.
+    resting,opening=bench.evening.pose(i,clip,t,head,root)
+    if resting: hands=resting
     blinking=clip=='blink'
-    aperture=(.43,.0,.62)[j] if blinking else 1.
+    aperture=(.43,.0,.62)[j] if blinking else opening
     bpy.data.objects['Eyes'].scale.z=max(.01,aperture)
     bpy.data.objects['Eyes'].location.z=-.025*(1.-aperture)
     if blinking: head.rotation_euler.x-=(.014,.037,.02)[j]
@@ -251,8 +255,9 @@ def pose(i,root,head,joints,clip,j,n,bench):
         lead=k==(-1 if i in (0,2,4,7) else 1)
         reach=envelope(t,.0 if lead else .037,.21 if lead else .25,.81 if lead else .79,1.) if clip=='work' else 0.
         if hands:
-            reach=1. if clip=='knead' else envelope(t,-.05,.145,.81,1.02)
+            reach=1. if resting or clip=='knead' else envelope(t,-.05,.145,.81,1.02)
         joy=envelope(t,.10 if lead else .17,.35 if lead else .42,.68 if lead else .58,1.) if clip=='cheer' else 0.
+        if clip=='nap': idle=.73*u
         if s+'Ear' in joints:
             joints[s+'Ear'].rotation_euler.y=k*(.086+.15*idle+.226*happy+.143*wave)
         if s+'Foot' in joints:
