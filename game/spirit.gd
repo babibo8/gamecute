@@ -177,3 +177,8 @@ func animate(dt):
 	for i in 4:
 		var t=fmod(clock*1.88+i*.25,1.)
 		drops[i].position=Vector3(-.567-.515*t,.316-.51*t*t,.0)
+
+func activity_label():
+	if affection>0.: return "开心"
+	if action==0 and not walking: return "发呆"
+	return ACTIVITIES[action]

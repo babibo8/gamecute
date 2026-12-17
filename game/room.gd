@@ -12,6 +12,7 @@ var palette
 var lit=true
 var index
 var curtain
+var flakes=[]
 var clock=0.
 
 func accent(node,slot):
@@ -60,8 +61,11 @@ func window_pane(x):
 	box(frame,0,0,0,3.03,3.38,.19,OAK,.18)
 	box(frame,0,0,.125,2.77,3.08,.12,"6e90ce",.11)
 	ball(frame,.59,.68,.207,.63,.63,.055,"lffe6a3")
-	for j in 16:
-		ball(frame,sin(j*71.)*1.26,cos(j*2.6)*1.39,.218,.05,.05,.05,"lfff4c3")
+	for j in 21:
+		var d=.018+.009*(j%4)
+		var flake=ball(frame,0,0,.298,d,d,d,"lfff5e8")
+		flake.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flakes.append(flake)
 	for i in 5:
 		var tree=group(frame,i*.54-1.08,-1.52,.238+i*.022)
 		tree.scale=Vector3(.76,.72+cos(i*6.91)*.28,.07)
@@ -197,7 +201,7 @@ func build(i,theme):
 	pendant(4.33,4.362,-.46)
 	lamps.append(lamp(self,-.45,3.673,1.,5.,1.4))
 	pot(self,-6.276,0,1.387,.931)
-	pot(self,3.513,0,.12,.876)
+	pot(self,2.784 if i==0 else 3.513,0,.72 if i==0 else .12,.538 if i==0 else .876)
 	pot(self,-3.059,0,-1.59,.68)
 	accent(ball(self,0,.007,1.09,8.64,.056,3.065,RED),3)
 	ball(self,0,.026,1.09,8.266,.041,2.866,CREAM)
@@ -234,6 +238,10 @@ func roof():
 
 func _process(dt):
 	clock+=dt
+	for i in flakes.size():
+		var fall=clock*(.26+.045*(i%5))+i*1.139
+		flakes[i].position.y=1.49-fposmod(fall,2.98)
+		flakes[i].position.x=1.15*sin(i*71.)+.137*sin(2.*fall+i)
 	for i in plants.size(): plants[i].rotation.z=.048*sin(clock*1.65+i)
 	if curtain: curtain.rotation.z=.019*sin(clock*1.39)
 	if lamps.size()>1: lamps[0].light_energy=1.9+.101*sin(clock*3.)

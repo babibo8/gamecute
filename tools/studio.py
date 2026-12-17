@@ -16,6 +16,9 @@ ap.add_argument('--blend')
 ap.add_argument('--trio',action='store_true')
 ap.add_argument('--clear',action='store_true')
 ap.add_argument('--metal',action='store_true')
+ap.add_argument('--clips',nargs='+',help='Render bunny animation clips or all')
+ap.add_argument('--pick',type=int,nargs='+',help='Only render selected frame indices')
+ap.add_argument('--force',action='store_true')
 args=ap.parse_args()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -169,6 +172,11 @@ def model(idx):
     rig=Studio(idx)
     rig.grooms=defaultdict(list)
     rig.face()
+    if args.clips:
+        # Move the open mouth to its own visibility track without changing
+        # the smile stitches on the cheeks.
+        rig.parts['Tongue']=rig.parts['Head'][-5:-3]
+        del rig.parts['Head'][-5:-3]
     rig.body()
     root=obj('Spirit')
     if args.trio:
@@ -190,6 +198,8 @@ def model(idx):
         pivots[side+'Ear']=ear
         pivots[side+'Arm']=arm
         pivots[side+'Foot']=obj(side+' boot',parent=root,pos=(k*.278,.211,.152))
+    if args.clips:
+        pivots.update(Doze=head,Cheer=head,Tongue=head)
     count=0
     for key,anchor in pivots.items():
         chunks=rig.parts[key]
@@ -257,4 +267,8 @@ else:
     model(args.actor)
 if args.blend:
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(args.blend).absolute()),compress=True)
-bpy.ops.render.render(write_still=True)
+if args.clips:
+    from bunny_motion import render
+    render(scene,cam,args,obj,light)
+else:
+    bpy.ops.render.render(write_still=True)

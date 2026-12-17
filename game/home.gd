@@ -1,5 +1,6 @@
 extends Node3D
 
+const Bunny=preload("res://game/bunny.gd")
 const Room=preload("res://game/room.gd")
 const Spirit=preload("res://game/spirit.gd")
 const H=Room.HEIGHT
@@ -68,11 +69,12 @@ func add_floor(i):
 	rooms.append(room)
 
 func add_pet(i):
-	var pet=Spirit.new()
+	var pet=Bunny.new() if i==0 and not run_args.has("--portraits") else Spirit.new()
 	add_child(pet)
 	pet.position=Vector3(-1.56+i*.51,H*i+.062,1.069)
 	pet.build(i)
-	pet.goal=3
+	pet.goal=0 if pet is Bunny else 3
+	pet.timer=5.8
 	pet.position.x=2.1
 	pets.append(pet)
 	return pet
@@ -93,7 +95,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 func _ready():
-	demo=run_args.has("--portraits") or run_args.has("--preview") or run_args.has("--test-play")
+	demo=run_args.has("--bunny-test") or run_args.has("--portraits") or run_args.has("--preview") or run_args.has("--test-play")
 	add_child(chimes)
 	var cfg=ConfigFile.new()
 	if not demo and cfg.load(save_path)==OK:
@@ -121,6 +123,8 @@ func _ready():
 		await capture("first")
 		get_tree().quit()
 
+	if OS.has_feature("editor") and run_args.has("--bunny-test"):
+		await load("res://tests/bunny.gd").new().run(self)
 	if OS.has_feature("editor") and run_args.has("--portraits"):
 		await load("res://tests/portraits.gd").new().run(self)
 	if OS.has_feature("editor") and run_args.has("--test-play"):
@@ -136,7 +140,7 @@ func capture(tag):
 func frame(dt):
 	var h=maxf(11.34,7.04*floors+3.29)
 	if follow>=0:
-		pan=Vector2(pets[follow].position.x,follow*H+1.23-H*floors*.5)
+		pan=Vector2(pets[follow].position.x-pets[follow].rest*.59,follow*H+1.37-H*floors*.5+.35*pets[follow].rest)
 		confine()
 	var target=Vector3(0,H*floors*.5+.46,0)+Vector3(pan.x,pan.y,0)
 	var blend=1.-exp(-dt*9.)
@@ -194,13 +198,20 @@ func hit(p):
 	if i<0 or i>=floors or absf(v.x)>7.05: return ""
 	var x=v.x
 	var y=v.y-i*H
-	if i<tenants and absf(pets[i].position.x-x)<.93 and y<3.12: return "pet"
+	if i<tenants:
+		var pet=pets[i]
+		if pet is Bunny:
+			var center=pet.position.x-.59*pet.rest
+			var radius=1.49 if pet.rest>=.45 else (.6 if y<1.18 else 1.)
+			if absf(center-x)<radius and y<3.52:
+				if pet.rest<.45 or y>1.25: return "pet"
+		elif absf(pet.position.x-x)<.93 and y<3.12: return "pet"
 	if y>3.76 and (absf(x+5.12)<.84 or absf(x-4.33)<.84): return "light"
 	if y<2.32 and absf(x+.34)<1.39: return ["food","plant","snow"][i]
 	if y<2.62 and x< -3.5: return "bed"
 	if absf(x+1.35)<1.64 and y>1.79: return "snow"
 	if absf(x-2.11)<1.38 and y>1.6: return "read"
-	if absf(x-3.513)<.76 and y<2.24: return "plant"
+	if absf(x-(2.784 if i==0 else 3.513))<.61 and y<1.55: return "plant"
 	if x>4.65 and y<4.04: return "door"
 	return ""
 
@@ -208,7 +219,7 @@ func hint(p):
 	var id=hit(p)
 	if id=="pet":
 		var pet=pets[floori(space(p).y/H)]
-		return "%s · %s  ♡"%[Spirit.NAMES[pet.idx],Spirit.ACTIVITIES[pet.action]]
+		return "%s · %s  ♡"%[Spirit.NAMES[pet.idx],pet.activity_label()]
 	return {"bed":"去休息","snow":"看雪","food":"吃点心","read":"读故事","plant":"照顾花草","guest":"查看入住申请","door":"查看房间","light":"开关灯"}.get(id,"")
 
 func reset_camera():

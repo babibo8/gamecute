@@ -219,7 +219,7 @@ func character_card():
 	word(401,574,188,g.Spirit.KINDS[i],21,INK)
 	button("close",1049,196,45,40,"×",Color("f4daba"),INK,25)
 	word(691,230,290,g.Spirit.NAMES[i],37,INK,HORIZONTAL_ALIGNMENT_LEFT)
-	var info="入住申请" if visitor else "%d 楼    ·    %s"%[i+1,g.Spirit.ACTIVITIES[g.pets[i].action]]
+	var info="入住申请" if visitor else "%d 楼    ·    %s"%[i+1,g.pets[i].activity_label()]
 	word(692,278,370,info+"    ·    日租 %d 金币"%RENTS[i],20,TEAL,HORIZONTAL_ALIGNMENT_LEFT)
 	line(692,310,1073,310,GOLD,1.5)
 	if visitor:
@@ -272,7 +272,7 @@ func dialog():
 			for i in g.floors:
 				var pet=g.pets[i] if i<idx else null
 				var txt="%d 楼     "%(i+1)
-				if pet: txt+=pet.NAMES[i]+"     "+pet.ACTIVITIES[pet.action]+"     "+str(RENTS[i])+" / 日"
+				if pet: txt+=pet.NAMES[i]+"     "+pet.activity_label()+"     "+str(RENTS[i])+" / 日"
 				else: txt+="空房   ·   邀请精灵入住"
 				button("pet"+str(i),510,294+i*76,420,58,txt,Color("f8dfbc"))
 			word(480,564,480,"每天清晨 06:00 收租   ·   合计 %d 金币"%g.income(),19,BROWN)
