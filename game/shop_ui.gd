@@ -2,9 +2,10 @@ extends "res://game/staff_ui.gd"
 const PlushActor=preload("res://game/plush.gd")
 
 func shopper(i):
+	if g.outing and g.outing.inside and g.outing.store==i: return g.outing.actor.idx
 	var pool=off_duty(g.layout.plots[i+1][1])
 	var n=g.town.sold[i]+g.town.served[i]
-	if pool.is_empty() or n%3==2: return g.town.customer(i)
+	if pool.is_empty() or (n%3==2 and g.town.customer(i)>=g.tenants): return g.town.customer(i)
 	return 3+pool[(n-floori(n/3.))%pool.size()]
 
 const OPTIONS=[["杏仁薄片","薄荷叶","奶油花"],["天空蓝","草莓红","蜂蜜金"],["月亮","北斗七星","星云"]]

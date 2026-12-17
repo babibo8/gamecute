@@ -35,6 +35,7 @@ func change(theme):
 func lights(enabled):
 	lit=enabled
 	for light in lamps+warm: light.visible=lit
+	for bulb in bulbs: bulb[0].material_override=bulb[1] if lit else mat("a58d83")
 
 func pot(parent,x,y,z,s=1.):
 	var pot_root=group(parent,x,y,z)
@@ -57,7 +58,7 @@ func pot(parent,x,y,z,s=1.):
 	return pot_root
 
 func pendant(x,y,z):
-	drum(self,x,(y+HEIGHT)/2,z,.045,HEIGHT-y,DARK)
+	drum(self,x,(y+HEIGHT+.63)/2,z,.045,HEIGHT+.63-y,DARK)
 	drum(self,x,y+.123,z,.185,.22,GOLD)
 	accent(drum(self,x,y-.15,z,1.17,.5,RED,.51),3)
 	for j in 12:
@@ -65,9 +66,9 @@ func pendant(x,y,z):
 		accent(ball(self,x+.433*sin(a),y-.211,z+.433*cos(a),.329,.501,.331,RED),3)
 		ball(self,x+.541*sin(a),y-.416,z+.541*cos(a),.152,.103,.148,CREAM)
 	drum(self,x,y+.071,z,.684,.07,GOLD)
-	drum(self,x,y-.393,z,1.193,.069,LIT)
-	ball(self,x,y-.415,z,.42,.302,.42,LIT)
-	halo(self,x,y-.527,z+.62,2.37)
+	switched(drum(self,x,y-.393,z,1.193,.069,LIT))
+	switched(ball(self,x,y-.415,z,.42,.302,.42,LIT))
+	warm.append(halo(self,x,y-.527,z+.62,2.37))
 	lamps.append(lamp(self,x,y-.61,z,5.2,1.9))
 
 func window_pane(x):
@@ -198,6 +199,7 @@ func door():
 
 func build(i,theme):
 	index=i
+	plan.spots=Plan.DEFAULTS[i].duplicate()
 	box(self,0,-.297,0,14.64,.551,5.69,DARK,.125)
 	for k in 11:
 		box(self,0,-.085,(k-5)*.501,14.19,.172,.49,[WOOD,"wb96a40","wca8551"][k%3],.027)

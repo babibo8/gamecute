@@ -12,6 +12,7 @@ func run(home):
 		if Plan.HOME[k]!=null: check(Plan.problem(Plan.HOME,k,Plan.HOME[k])=="","home "+str(k)+" "+Plan.problem(Plan.HOME,k,Plan.HOME[k]))
 	for k in Plan.NOOK.size():
 		if Plan.NOOK[k]!=null: check(Plan.problem(Plan.NOOK,k,Plan.NOOK[k])=="","nook "+str(k)+" "+Plan.problem(Plan.NOOK,k,Plan.NOOK[k]))
+	check(Plan.valid(Plan.GARDEN),"garden")
 	await g.capture("room_before")
 	await button("装修")
 	await button("furnish")

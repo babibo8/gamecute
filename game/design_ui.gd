@@ -14,9 +14,25 @@ var pending=null
 var warning=""
 var old_view=[]
 var old_light=false
+var page=0
 var floor_room
 
 func act(id):
+	if id=="findTenant" or (id=="follow" and g.outing and g.outing.actor.idx==selected and g.outing.inside):
+		if g.outing:
+			district=g.outing.store
+			panel="店内"
+			cheer_until=0.
+			toast_time=0.
+		return
+	if id.begins_with("diary"):
+		selected=int(id.right(1))
+		page=0
+		panel="生活手帐"
+		return
+	if id=="journalPage":
+		page=1-page
+		return
 	if id=="furnish":
 		begin_room()
 		return
@@ -57,7 +73,7 @@ func end_room(accept):
 	floor_room.arrange(floor_room.plan.spots)
 	floor_room.lights(old_light)
 	for room in g.rooms: room.visible=true
-	for pet in g.pets: pet.visible=true
+	for pet in g.pets: pet.visible=not (g.outing and g.outing.inside and g.outing.actor==pet)
 	if g.guest: g.guest.visible=true
 	g.rooms[0].exterior.visible=true
 	g.roof.visible=true
@@ -95,7 +111,9 @@ func design_action(id):
 		"apply": end_room(true)
 		"discard": end_room(false)
 		"nook": revise(Plan.NOOK.duplicate())
-		"default": revise(Plan.HOME.duplicate())
+		"garden": revise(Plan.GARDEN.duplicate())
+		"berry": revise(Plan.HOME.duplicate())
+		"default": revise(Plan.DEFAULTS[selected].duplicate())
 		"stash":
 			if chosen<0 or draft[chosen]==null: return
 			var next=draft.duplicate()
@@ -213,13 +231,14 @@ func _draw():
 	var dark=Color("492b2ae8")
 	rect(38,17,1364,62,24,FACE,GOLD,2,7)
 	word(52,48,224,"%d 楼  ·  自由布置"%(selected+1),24)
-	button("back",283,27,91,42,"撤销",Color("f6dcb6"),INK if history else BROWN,18)
-	button("forward",385,27,91,42,"重做",Color("f6dcb6"),INK if future else BROWN,18)
-	button("default",487,27,132,42,"恢复初始",Color("f6dcb6"),INK,18)
+	button("back",259,27,76,42,"撤销",Color("f6dcb6"),INK if history else BROWN,18)
+	button("forward",344,27,76,42,"重做",Color("f6dcb6"),INK if future else BROWN,18)
+	button("default",428,27,89,42,"初始",Color("f6dcb6"),INK,18)
 	button("stash",886,27,170,42,"暂时收起" if chosen<4 else "收回家具",Color("f6dcb6"),INK if chosen>=0 else BROWN,18)
 	button("discard",1081,27,111,42,"取消",Color("f6dcb6"),INK,18)
 	button("apply",1204,27,177,42,"完成布置",TEAL,WHITE,20)
-	button("nook",634,27,151,42,"壁炉小屋",Color("ffcb89"),INK,18)
+	for k in 3:
+		button(["berry","garden","nook"][k],535+114*k,27,106,42,["莓果屋","花园屋","壁炉屋"][k],PALE[k],INK,18)
 	if chosen>=0:
 		var p=pending if pending!=null else draft[chosen]
 		if p!=null:
@@ -247,3 +266,39 @@ func _draw():
 		if draft[k]==null:
 			dot(x+96,716,11,CORAL if k<4 else WHITE)
 			word(x+85,716,22,"!" if k<4 else "+",16,WHITE if k<4 else TEAL)
+
+func panel_bounds():
+	if panel=="生活手帐": return Rect2(265,152,910,504)
+	return super.panel_bounds()
+
+func dialog():
+	if panel!="生活手帐":
+		super.dialog()
+		return
+	var pet=g.pets[selected]
+	var book=pet.journal
+	var accent=TINT[selected]
+	rect(265,152,910,504,27,FACE,GOLD,3,15)
+	rect(282,169,293,470,22,PALE[selected])
+	word(286,216,285,g.Spirit.NAMES[selected]+"的手帐",29,accent)
+	draw_texture_rect(PORTRAITS[selected],Rect2(317,232,222,222),false)
+	word(287,462,283,pet.activity_label(),22,INK)
+	var wake=book.WAKE[selected]
+	var bed=book.BEDTIME[selected]
+	word(287,506,283,"%02d:%02d 起床  ·  %02d:%02d 入睡"%[int(wake),int(wake*60)%60,int(bed),int(bed*60)%60],17,BROWN)
+	button("follow",310,559,237,53,"去看看",accent,WHITE)
+	word(612,201,383,"冬 %d 日    ·    %02d:%02d"%[g.day,int(g.hour),int(g.hour*60)%60],25,accent,HORIZONTAL_ALIGNMENT_LEFT)
+	button("close",1102,175,45,42,"×",Color("f5dcbd"),INK,22)
+	word(612,248,539,book.PROFILE[selected],18,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+	line(610,277,1132,277,GOLD,1.5)
+	if book.entries.is_empty(): word(605,399,527,"等精灵开始活动，这里就会留下记录。",19,BROWN)
+	for j in 6:
+		if page*6+j>=book.entries.size(): break
+		var entry=book.entries[page*6+j]
+		var y=310+j*45
+		dot(620,y,4.,accent)
+		word(635,y,132,"冬 %d  ·  %s"%[entry[0],entry[1]],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+		word(773,y,362,entry[2],18,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	button("renters",610,563,173,46,"返回租客",Color("f4daba"),INK,18)
+	if book.entries.size()>6:
+		button("journalPage",940,563,193,46,"更早的记录" if page==0 else "最新记录",accent,WHITE,18)

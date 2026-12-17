@@ -148,7 +148,20 @@ func _draw():
 				word(x,p.y-29,222,"房东，还有空房吗？" if g.tenants==g.floors else "房东，我能入住吗？",20)
 				draw_colored_polygon(PackedVector2Array([Vector2(x+100,p.y-8),Vector2(x+118,p.y-8),Vector2(x+108,p.y+5)]),FACE)
 				target("招租申请",x,p.y-54,222,60)
+		if g.outing and g.outing.inside:
+			var going=g.outing.actor
+			var where=g.screen(going,2.6)
+			if where.y>148 and where.y<685:
+				button("findTenant",clampf(where.x-121.,28.,1171.),where.y-28,241,43,going.NAMES[going.idx]+"在"+g.town.SHOPS[g.outing.store]+"  ›",TEAL,WHITE,17)
 		for pet in g.pets:
+			if "journal" in pet and pet.journal.remaining>0. and pet.action!=2 and not g.visit and not g.dragging and pet.affection<=0.:
+				var tip_pos=g.screen(pet,3.06+pet.seated*.57)
+				var thought=pet.journal.thought
+				var wide=font.get_string_size(thought,0,-1,17).x+28
+				var x=clampf(tip_pos.x-wide*.5,13,1427-wide)
+				if tip_pos.y>143 and tip_pos.y<645 and tip_pos.x>0 and tip_pos.x<1440 and (not g.guest or g.screen(g.guest,2.41).distance_to(tip_pos)>210):
+					rect(x,tip_pos.y-32,wide,36,17,FACE,GOLD,1,3)
+					word(x,tip_pos.y-14,wide,thought,17)
 			if pet.action==2:
 				var p=g.screen(pet,2.17)
 				word(p.x,p.y-12*sin(tick*1.9),78,"Z z z",22,WHITE)
@@ -281,14 +294,17 @@ func dialog():
 			for i in 3:
 				var fill=[Color("f7b9b1"),Color("a8d9c4"),Color("c5c5f4")][i]
 				button("style"+str(i),515,349+i*53,410,44,STYLES[i]+("   ✓" if g.themes[selected]==i else ""),fill)
-			button("lamp",515,567,410,46,"关灯" if g.rooms[selected].lit else "开灯",TEAL,WHITE)
+			button("lamp",515,567,158,46,"关灯" if g.rooms[selected].lit else "开灯",Color("f7cc86"),INK,18)
+			var auto=g.rooms[selected].automatic
+			button("autoLight",683,567,242,46,"夜间自动熄灯  ✓" if auto else "夜间自动熄灯  关",TEAL if auto else Color("f4daba"),WHITE if auto else INK,18)
 		"租客":
 			for i in g.floors:
 				var pet=g.pets[i] if i<idx else null
 				var txt="%d 楼     "%(i+1)
 				if pet: txt+=pet.NAMES[i]+"    "+pet.activity_label()+"    "+("待续约" if g.leases.remaining[i]==0 else str(g.leases.rate[i])+" / 日")
 				else: txt+="空房   ·   邀请精灵入住"
-				button("pet"+str(i),510,294+i*76,420,58,txt,Color("f8dfbc"))
+				button("pet"+str(i),510,294+i*76,329 if pet else 420,58,txt,Color("f8dfbc"),INK,17)
+				if pet: button("diary"+str(i),847,294+i*76,84,58,"手帐",TEAL,WHITE,18)
 			word(480,533,480,"每天清晨 06:00 收租   ·   合计 %d 金币"%g.income(),19,BROWN)
 			button("contracts",514,567,412,47,"租约与续租",TEAL,WHITE,19)
 		"房东手册":
@@ -330,6 +346,10 @@ func act(id):
 			panel=""
 			g.expand()
 		"lamp": g.switch_lamp(selected)
+		"autoLight":
+			g.rooms[selected].automatic=not g.rooms[selected].automatic
+			g.sync_light(selected)
+			g.save()
 		"visitHome":
 			panel=""
 			g.invite_neighbor(selected)

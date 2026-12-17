@@ -12,6 +12,8 @@ var layout=preload("res://game/layout.gd").new()
 var ties=preload("res://game/friendship.gd").new()
 var friends=preload("res://game/travellers.gd").new()
 var visit
+const Outing=preload("res://game/outing.gd")
+var outing
 var rooms=[]
 var pets=[]
 var roof
@@ -104,6 +106,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--routine-test":"routine_test",
 	"--room-test":"room_test","--catalogue":"catalogue",
 	"--quality-test":"quality",
 	"--life-test":"life_test","--life-tour":"life_tour",
@@ -167,16 +170,24 @@ func _ready():
 		rooms[i].plan.restore(cfg,i)
 		rooms[i].arrange(rooms[i].plan.spots)
 		rooms[i].lights(cfg.get_value("lights",str(i),true))
+		rooms[i].automatic=cfg.get_value("automatic",str(i),rooms[i].lit)
 	rooms[0].garden()
 	roof=rooms[0].roof()
 	roof.position.y=H*floors
 	for i in tenants:
 		var pet=add_pet(i)
 		pet.needs=cfg.get_value("needs",str(i),pet.needs)
+		if pet is Plush: pet.journal.restore(cfg,i)
 		if cfg.has_section_key("routine",str(i)):
 			var routine=cfg.get_value("routine",str(i))
 			pet.position.x=routine.x
-			pet.direct(int(routine.y),routine.z)
+			if pet is Plush:
+				var task=clampi(int(routine.y),0,6)
+				var item=cfg.get_value("using",str(i),-1)
+				if task==6 and rooms[i].plan.spots[Room.Plan.FIRE]==null: task=0
+				pet.direct(task,routine.z)
+				pet.furniture=item if item in [-1,Room.Plan.TABLE,Room.Plan.BLOOM] else -1
+			else: pet.direct(int(routine.y),routine.z)
 	setup()
 	arrive()
 	frame(1.)
@@ -253,6 +264,7 @@ func outside(p):
 
 func resident_at(v):
 	for pet in pets:
+		if not pet.visible: continue
 		var y=v.y-(pet.position.y-.062)
 		if y<0. or y>=3.52*Plush.ROOM_SCALE+.44*pet.rest: continue
 		var center=pet.position.x-.59*pet.rest
@@ -399,7 +411,7 @@ func click_world(p):
 # Guests choose a free neighbour during an afternoon or evening break.
 # A landlord's explicit interaction, sleep or pending wish takes priority.
 func social_break():
-	if visit or tenants<2 or building or ui.panel!="" or follow>=0 or ties.last_visit>=day: return
+	if visit or outing or tenants<2 or building or ui.panel!="" or follow>=0 or ties.last_visit>=day: return
 	if not ((hour>=14. and hour<16.) or (hour>=19.5 and hour<21.)): return
 	for k in tenants:
 		var i=(day+k)%tenants
@@ -411,10 +423,33 @@ func social_break():
 
 func available(i):
 	var pet=pets[i]
-	return pet.clock>12. and pet.affection<=0. and pet.goal!=2 and pet.rest<=0. and pet.needs.y>27. and town.requested[i]<0
+	return pet.needs.x>28. and pet.clock>12. and pet.affection<=0. and pet.goal!=2 and pet.rest<=0. and pet.needs.y>27. and town.requested[i]<0
+
+func errands(hours):
+	if outing:
+		if outing.step(self,hours):
+			outing=null
+			save()
+		return
+	if visit or building or follow>=0 or hour<9. or hour>=18.: return
+	for k in tenants:
+		var i=(k+day)%tenants
+		var actor=pets[i]
+		if not actor is Plush or not available(i) or actor.goal!=0 or actor.journal.done.get("逛店")==day: continue
+		for j in 3:
+			var shop=(j+i)%3
+			if Outing.open(self,shop):
+				outing=Outing.new(self,actor,shop)
+				return
+
+func call_home():
+	if outing:
+		outing.finish()
+		outing=null
 
 func invite_neighbor(i,manual=true):
 	if tenants<2 or i>=tenants: return
+	call_home()
 	if visit:
 		visit.finish()
 		visit=null
@@ -428,6 +463,7 @@ func invite_neighbor(i,manual=true):
 
 func interact(i,a,furniture=-1):
 	if i<0 or i>=tenants or a<0: return
+	if outing and outing.actor.idx==i: call_home()
 	var pet=pets[i]
 	if a>0:
 		if visit and visit.includes(i):
@@ -446,9 +482,16 @@ func interact(i,a,furniture=-1):
 	if speed==0: speed=1
 
 func switch_lamp(i):
+	rooms[i].automatic=false
 	rooms[i].lights(not rooms[i].lit)
 	chimes.ding([659] if rooms[i].lit else [392])
 	save()
+
+func sync_light(i):
+	var room=rooms[i]
+	if not room.automatic: return
+	var awake=i>=tenants or pets[i].rest<.83 or not pets[i].journal.night(i,hour)
+	if awake!=room.lit: room.lights(awake)
 
 func cost():
 	return [0,450,800,0][floors]
@@ -537,11 +580,13 @@ func advance(hours):
 		pet.look=(ui.pointer-p)*Vector2(1,-1)/310.
 		pet.look=pet.look.limit_length(1.)
 		pet.step(hours*22.,hour,hours)
+		if pet is Plush: sync_light(pet.idx)
 		var event=town.observe(pet.idx,pet.action if pet.affection<=0. else 0,hours,day)
 		if event!="":
 			ui.notify(Spirit.NAMES[pet.idx]+"  ·  "+event)
 			save()
 	social_break()
+	errands(hours)
 	if visit and visit.advance(self,hours*22.): visit=null
 	if guest: guest.animate(hours*22.)
 
@@ -551,6 +596,9 @@ func save():
 	for key in ["day","hour","coins","floors","tenants","themes"]:
 		cfg.set_value("home",key,get(key))
 	for pet in pets:
+		if pet is Plush:
+			pet.journal.write(cfg,pet.idx)
+			cfg.set_value("using",str(pet.idx),pet.furniture)
 		cfg.set_value("needs",str(pet.idx),pet.needs)
 		cfg.set_value("routine",str(pet.idx),Vector3(pet.position.x,pet.goal,pet.timer))
 	town.write(cfg)
@@ -562,6 +610,7 @@ func save():
 	cfg.set_value("home","economy",economy)
 	for i in floors:
 		rooms[i].plan.write(cfg,i)
+		cfg.set_value("automatic",str(i),rooms[i].automatic)
 		cfg.set_value("lights",str(i),ui.old_light if ui and ui.panel==ui.EDIT and ui.selected==i else rooms[i].lit)
 	var err=cfg.save(save_path)
 	if err!=OK and ui: ui.notify("保存失败，请检查磁盘空间")

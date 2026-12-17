@@ -10,6 +10,8 @@ const BACK=[1.43,1.24,.43,.35,1.54,.82,.52,.51,1.07,.56,.55]
 const FRONT=[1.41,1.24,1.05,.35,1.54,.71,.52,.51,.83,.56,.55]
 const HEIGHT=[2.5,2.51,4.43,1.29,.04,1.77,2.31,1.56,1.9,1.12,2.08]
 const NOOK=[Vector2(2.57,-.91),Vector2(-1.45,-.66),Vector2(-5.26,-2.03),Vector2(.41,1.05),Vector2(-1.02,.98),Vector2(-3.62,.09),Vector2(-5.77,-.26),Vector2(.44,-1.12),Vector2(1.27,3.74),Vector2(3.24,3.24),null]
+const GARDEN=[Vector2(-5.13,-.917),Vector2(-.34,-.88),Vector2(2.47,-2.03),Vector2(.73,1.04),Vector2(-.29,.95),Vector2(-2.56,-.66),null,Vector2(3.74,-.27),Vector2(-4.03,3.76),null,Vector2(-6.24,1.09)]
+const DEFAULTS=[HOME,GARDEN,NOOK]
 var spots=HOME.duplicate()
 
 static func wall(k):

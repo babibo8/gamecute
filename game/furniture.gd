@@ -2,10 +2,16 @@ extends "res://game/model.gd"
 
 var fire=[]
 var glow
+var minute_hand
+var hour_hand
 var pendulum
 var windowsill
 var daylight=0.
 var warm=[]
+var bulbs=[]
+
+func switched(node):
+	bulbs.append([node,node.material_override])
 
 func sprig(root,x,y,z,scale_factor,angle):
 	var stem=group(root,x,y,z)
@@ -63,6 +69,7 @@ func halo(root,x,y,z,r):
 	disc.position=Vector3(x,y,z)
 	disc.scale=Vector3.ONE*r
 	root.add_child(disc)
+	return disc
 
 func window_view(frame):
 	var plate=Sprite3D.new()
@@ -162,14 +169,14 @@ func mushroom():
 	shadow(a,0,.035,0,1.56,1.17)
 	drum(a,0,.204,0,.727,.408,WOOD,.83)
 	drum(a,0,.42,0,.71,.068,GOLD)
-	drum(a,0,.753,0,.348,.644,"lffc76f",.691)
+	switched(drum(a,0,.753,0,.348,.644,"lffc76f",.691))
 	ball(a,0,1.145,0,1.054,.845,1.044,"f45934")
-	ball(a,0,1.011,0,1.052,.198,1.054,LIT)
+	switched(ball(a,0,1.011,0,1.052,.198,1.054,LIT))
 	for k in 9:
 		var t=k*TAU/9.
 		ball(a,.482*cos(t),1.199+.08*sin(k*2.),.481*sin(t),.178,.147,.153,MILK)
 	ball(a,.055,1.51,.138,.289,.13,.213,MILK)
-	halo(a,0,.91,.55,2.1)
+	warm.append(halo(a,0,.91,.55,2.1))
 	warm.append(lamp(a,0,.827,.27,2.765,1.03))
 	return a
 
@@ -185,8 +192,10 @@ func clock_case():
 		drum(a,0,0,.202+j*.054,1.-j*.104,.086,[GOLD,CREAM][j]).rotation.x=PI*.5
 	for j in 12:
 		ball(a,sin(j*PI/6.)*.374,cos(j*PI/6.)*.374,.314,.047,.047,.028,DARK)
-	box(a,.11,.092,.333,.045,.316,.024,DARK).rotation.z=-.855
-	box(a,-.074,.051,.336,.045,.237,.026,DARK).rotation.z=.938
+	minute_hand=group(a,0,0,.333)
+	hour_hand=group(a,0,0,.336)
+	box(minute_hand,0,.147,0,.038,.316,.024,DARK)
+	box(hour_hand,0,.094,0,.058,.237,.026,DARK)
 	ball(a,0,0,.35,.108,.107,.052,"ba5533")
 	return a
 
@@ -203,7 +212,11 @@ func wall_art():
 
 func set_time(sunlight,clock):
 	windowsill.modulate=Color("9894c8").lerp(Color("fff8e2"),sunlight)
-	if pendulum.visible and pendulum.is_visible_in_tree(): pendulum.rotation.z=.24*sin(clock*3.38)
+	if pendulum.is_visible_in_tree():
+		pendulum.rotation.z=.24*sin(clock*3.38)
+		var hour=get_parent().hour
+		minute_hand.rotation.z=-TAU*fmod(hour,1.)
+		hour_hand.rotation.z=-TAU*hour/12.
 	if glow.is_visible_in_tree():
 		glow.light_energy=1.21+.27*sin(clock*5.)+.16*sin(clock*11.)
 		for k in fire.size():

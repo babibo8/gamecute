@@ -8,6 +8,7 @@ func run(home):
 	g=home
 	ui=g.ui
 	g.set_process(false)
+	g.set_process_input(false)
 	g.chimes.muted=true
 	for k in [1,2]:
 		g.floors+=1

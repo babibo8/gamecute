@@ -50,6 +50,7 @@ var appear=1.
 var drip=[]
 var seated=0.
 var furniture=-1
+var journal=preload("res://game/routine.gd").new()
 const Plan=preload("res://game/interior.gd")
 
 func build(index):
@@ -83,6 +84,8 @@ func play_frame(key,number):
 		image.material_override.set_shader_parameter("frame",image.texture)
 
 func direct(next,duration=6.,piece=-1):
+	journal.noted=false
+	journal.remaining=0.
 	furniture=piece
 	goal=next
 	timer=duration
@@ -98,6 +101,7 @@ func at_seat():
 	return absf(social_x-position.x)<.005 and turning==0. and rest==0.
 
 func activity_label():
+	if social_clip=="outing": return "去逛店" if visible else "逛店中"
 	if social_clip!="": return "串门中"
 	if goal==5 and furniture==Plan.TABLE: return "观星"
 	if action==3 and seated>.5: return "窝在椅子里读书"
@@ -155,15 +159,33 @@ func animate(dt):
 	display_idle(dt)
 	place(dt)
 
+func choose_next(hour):
+	var home=get_parent()
+	var plan=home.rooms[idx].plan
+	var next=journal.choose(self,hour,home.day,plan)
+	if next==2 and action==2:
+		timer=3. if journal.night(idx,hour) else 8.
+		return
+	var piece=-1
+	if next==4 and idx==1 and home.day%2==0: piece=Plan.TABLE
+	elif next==4 and plan.spots[Plan.BLOOM]!=null and previous!=4: piece=Plan.BLOOM
+	elif next==5 and idx==2 and hour>=18.: piece=Plan.TABLE
+	var duration=[0.,5.9,10.,8.1,5.9,6.3,7.6][next]
+	direct(next,duration,piece)
+
 func step(dt,hour,hours):
 	# Keep the turn, stride and landing events in order during time acceleration.
 	var count=maxi(1,ceili(dt*30.))
 	for i in count:
 		motion(dt/count,hour,hours/count)
+		journal.remaining=maxf(0.,journal.remaining-dt/count)
+		journal.arrived(self,hour,get_parent().day)
 	place(dt)
 
 func motion(dt,hour,hours):
 	needs=life.advance(needs,hours,action)
+	if action==6: needs.y=minf(100.,needs.y+hours*11.)
+	if seated>=1.: needs.z=minf(100.,needs.z+hours*5.)
 	clock+=dt
 	var dx=target_x()-position.x
 	var wants_bed=goal==2 and absf(dx)<.005 and turning<=0. and affection<=0.
@@ -184,8 +206,7 @@ func motion(dt,hour,hours):
 		timer-=dt
 		play_cycle("sleep",phase/PERIOD[2])
 		if timer<=0. and goal==2:
-			var next=life.choose(needs,hour,2,idx)
-			direct(next,10. if next==2 else 5.9)
+			choose_next(hour)
 	elif affection>0.:
 		action=0
 		affection=maxf(0.,affection-dt)
@@ -240,7 +261,6 @@ func motion(dt,hour,hours):
 			play_cycle(CLIPS[action],phase/PERIOD[action])
 		if timer<=0.:
 			if goal==0:
-				var next=life.choose(needs,hour,previous,idx)
-				direct(next,10. if next==2 else 5.9)
+				choose_next(hour)
 			else:
 				idle_for(4.2)

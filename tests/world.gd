@@ -30,6 +30,7 @@ func drag(a,b):
 func tap(p):
 	mouse(p,true)
 	mouse(p,false)
+	ui.queue_redraw()
 	await g.get_tree().process_frame
 	await RenderingServer.frame_post_draw
 
