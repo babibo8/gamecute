@@ -39,7 +39,7 @@ func open_star():
 	badge_page=0
 	g.pressed=false
 	g.dragging=false
-	g.galaxy.refresh(g.planet)
+	if not g.online: g.galaxy.refresh(g.planet)
 	if not nebula:
 		nebula=GradientTexture2D.new()
 		nebula.width=768
@@ -257,7 +257,9 @@ func bar():
 	var hovering=target("planet",923,21,249,59)
 	rect(923,23,249,55,26,SKY.lightened(.13) if hovering else SKY,STARDUST,2,6)
 	planet_icon(960,49,17,p.PAINT[p.skin])
-	word(990,44,160,"我的星球   Lv.%d"%p.level(),18,WHITE)
+	var heading="我的星球"
+	if g.online: heading="云端星球" if g.net.problem=="" else "同步暂停"
+	word(990,44,160,heading+"   Lv.%d"%p.level(),18,WHITE if heading!="同步暂停" else STARDUST)
 	rect(997,60,145,6,3,Color("515076"))
 	rect(997,60,maxf(6.,145.*ratio()),6,3,STARDUST)
 	if p.pending():
@@ -321,22 +323,27 @@ func _draw():
 		word(x-31,776,62,"Lv.%d"%p.SKIN_AT[k] if locked else p.SKINS[k],14,LILAC)
 	rect(601,52,749,704,34,FACE,GOLD,3,14)
 	button("starClose",1275,76,46,44,"×",Color("f3d9b4"),INK,25)
-	for j in 4:
+	var tabs=["每日任务","成就称号","全球榜","好友","云存档"] if g.online else ["每日任务","成就称号","本机星球榜","星球邀请函","星球广场"]
+	for j in tabs.size():
 		var on=tab_index==j
-		button("tab"+str(j),638+j*156,93,144,52,["每日任务","成就称号","本机星球榜","星球邀请函"][j],TEAL if on else Color("f5dfbf"),WHITE if on else INK,19)
-	if p.finished.size()>p.claimed.size(): dot(772,100,7,CORAL)
+		var fill=TEAL if on else (Color("ffda95") if j==4 else Color("f5dfbf"))
+		button("tab"+str(j),632+j*127,93,118,52,tabs[j],fill,WHITE if on else INK,18)
+	if p.finished.size()>p.claimed.size(): dot(741,100,7,CORAL)
 	for i in p.BADGES.size():
 		if p.earned(i) and i not in p.medals:
-			dot(928,100,7,CORAL)
+			dot(868,100,7,CORAL)
 			break
 	if form!="": draw_form()
 	elif tab_index==0: draw_daily(p)
 	elif tab_index==1: draw_badges(p)
-	elif tab_index==2: draw_ranks()
-	else: draw_invites()
+	else: draw_social_tab()
 	if toast_time>0:
 		rect(680,10,575,45,22,TEAL)
 		word(680,32,575,toast,18,WHITE)
+
+func draw_social_tab():
+	if tab_index==2: draw_ranks()
+	else: draw_invites()
 
 func draw_daily(p):
 	word(647,199,380,"冬 %d 日    ·    已完成 %d / 3"%[g.day,p.finished.size()],22,INK,HORIZONTAL_ALIGNMENT_LEFT)
@@ -445,7 +452,7 @@ func draw_tour():
 	if panel=="世界地图": super.dialog()
 	rect(21,20,385,54,26,SKY,STARDUST,2)
 	var rank=g.postcard_rank if g.postcard_rank else g.planet.level()
-	var label="邀请函" if g.postcard_rank else "参观中"
+	var label="好友" if g.visiting_friend else ("邀请函" if g.postcard_rank else "参观中")
 	word(27,47,372,"%s   ·   %s   Lv.%d"%[label,g.planet.name,rank],19,WHITE)
 	for j in 4:
 		var active=panel=="" if j==0 else panel!="" and g.layout.zone==j-1

@@ -69,7 +69,7 @@ export function createGalaxy(file) {
     const token=random()
     sql('DELETE FROM sessions WHERE expires<=?').run(Date.now())
     sql('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),u.id,Date.now()+7*DAY)
-    return {name,token,rev:u.rev,stamp:u.stamp,state:JSON.parse(u.state)}
+    return {name,token,identity:digest(u.salt),rev:u.rev,stamp:u.stamp,state:JSON.parse(u.state)}
   }
 
   function directory(uid,page,mode) {

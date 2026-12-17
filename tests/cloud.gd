@@ -1,0 +1,148 @@
+extends "res://tests/world.gd"
+
+var net
+var other
+
+func snap(tag):
+	ui.toast_time=0.
+	await g.capture("cloud_"+tag)
+
+func wait_ui():
+	while ui.waiting: await g.get_tree().process_frame
+	await g.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+
+func next(n,id):
+	Engine.set_meta("cloud_phase",n)
+	Engine.set_meta("cloud_errors",issues)
+	mouse(ui.buttons[id].get_center(),true)
+
+func run(home):
+	g=home
+	ui=g.ui
+	net=g.net
+	g.set_process(false)
+	g.set_process_input(false)
+	g.chimes.muted=true
+	g._process(0.)
+	var phase=Engine.get_meta("cloud_phase",0)
+	issues=Engine.get_meta("cloud_errors",0)
+	await g.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	print("cloud phase ",phase," online=",g.online," visitor=",g.visiting)
+	if phase==0:
+		check(not g.online,"local mode")
+		await button("planet")
+		await button("tab4")
+		await button("authMode")
+		await snap("register")
+		ui.account.text="maple"
+		ui.password.text="tiny"
+		await button("sign")
+		await wait_ui()
+		check(ui.prompt!="" and ui.password.text=="","reject short password")
+		ui.password.text="Test-password-only"
+		next(1,"sign")
+		return
+	if phase==1:
+		check(g.online and net.username=="maple" and g.planet.xp()==0,"own new account")
+		check(await net.flush(),"initial sync "+net.problem)
+		other=preload("res://game/star_net.gd").new()
+		g.get_tree().root.add_child.call_deferred(other)
+		await g.get_tree().process_frame
+		g.get_tree().set_meta("other_client",other)
+		var root=g.galaxy.root
+		check(await other.authenticate("register","mika","Second-test-only",root)=="","second client")
+		other.state=net.state.duplicate(true)
+		other.state.planet.name="牛奶星"
+		other.state.home.coins=885
+		other.state.home.themes=[2,1,0]
+		other.state.planet.totals.care=1
+		other.stamp=Crypto.new().generate_random_bytes(16).hex_encode()
+		other.dirty=true
+		check(await other.flush(),"other sync "+other.problem)
+		g.planet.name="枫糖星"
+		g.floors+=1
+		g.add_floor(1)
+		g.roof.position.y=g.H*2
+		g.invite()
+		g.coins=1134
+		g.town.upgrade(0,1000,2,1)
+		g.town.hire(0,0,4,1000,1)
+		g.ties.remember(1,2,1,0)
+		g.friends.pet(1,1)
+		g.save()
+		check(await net.flush(),"upload "+net.problem)
+		await button("planet")
+		await button("tab4")
+		await button("push")
+		await wait_ui()
+		await snap("account")
+		await button("tab2")
+		await wait_ui()
+		check(ui.rows.size()==2 and ui.placement==1,"board")
+		await snap("board")
+		await button("link_request_1")
+		await wait_ui()
+		check(ui.rows[1].relation=="sent","request sent")
+		var res=await other.call_api("accept",{"name":"maple"})
+		check(not res.has("error"),"other accepted")
+		res=await other.call_api("visit",{"name":"maple"})
+		check(res.view.floors.size()==2 and not res.view.has("coins") and not res.view.has("leases"),"guest view")
+		await button("tab3")
+		await wait_ui()
+		check(ui.rows.size()==1 and ui.rows[0].relation=="friend","friends")
+		await snap("friends")
+		Engine.set_meta("before_rev",net.revision)
+		next(2,"link_visit_0")
+		return
+	other=g.get_tree().get_meta("other_client")
+	if phase==2:
+		check(g.visiting and g.visiting_friend and g.planet.name=="牛奶星" and g.coins!=885,"visit private")
+		await snap("visit")
+		await button("viewZone2")
+		g.save()
+		check(net.revision==Engine.get_meta("before_rev"),"visit read only")
+		next(3,"returnHome")
+		return
+	if phase==3:
+		check(not g.visiting and g.online and g.coins==1134 and g.tenants==2,"return")
+		check(g.town.team.worker[0]==0 and g.ties.level(1,2)==1,"typed keys and timers")
+		await button("planet")
+		await button("tab4")
+		next(4,"leave")
+		return
+	if phase==4:
+		check(not g.online and g.planet.name=="雪松星" and g.floors==1,"local intact")
+		await button("planet")
+		await button("tab4")
+		ui.account.text="maple"
+		ui.password.text="Test-password-only"
+		next(5,"sign")
+		return
+	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134,"login from server")
+	check(g.town.team.worker[0]==0 and g.town.team.hours[0]==4. and g.ties.level(1,2)==1,"payroll and friends")
+	var second=preload("res://game/star_net.gd").new()
+	g.add_child(second)
+	check(await second.authenticate("login","maple","Test-password-only",g.galaxy.root)=="","same user")
+	g.coins+=5
+	g.save()
+	check(await net.flush(),"advance revision")
+	second.dirty=true
+	second.stamp=Crypto.new().generate_random_bytes(16).hex_encode()
+	check(not await second.flush() and second.problem=="conflict" and second.frozen,"CAS rejected")
+	# A close before the HTTP response must leave an account-specific journal.
+	var dir=g.galaxy.root.path_join("restart")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var restarted=preload("res://game/star_net.gd").new()
+	g.add_child(restarted)
+	check(await restarted.authenticate("login","maple","Test-password-only",dir)=="","login with fresh device")
+	restarted.set_process(false)
+	var cfg=restarted.State.decode(restarted.state)
+	cfg.set_value("home","coins",1165)
+	check(restarted.store_game(cfg)==OK and FileAccess.file_exists(restarted.cache),"persist unsynced")
+	restarted.reset()
+	check(await restarted.authenticate("login","maple","Test-password-only",dir)=="" and restarted.dirty and restarted.state.home.coins==1165,"offline resume")
+	check(await restarted.flush() and not FileAccess.file_exists(restarted.cache),"clear after sync")
+	print("CLOUD TEST failures=",issues)
+	g.get_tree().quit(int(issues>0))

@@ -8,8 +8,11 @@ const Town=preload("res://game/town.gd")
 var town=Town.new()
 var galaxy=preload("res://game/galaxy.gd").new()
 var planet=preload("res://game/planet.gd").new()
+@onready var net=get_node("/root/StarNet")
+var online=false
 var visiting=false
 var postcard_rank=0
+var visiting_friend=false
 var last_xp=0
 var last_rank=1
 const Leases=preload("res://game/leases.gd")
@@ -112,7 +115,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--planet-test":"stars",
+	"--planet-test":"stars","--cloud-test":"cloud",
 	"--routine-test":"routine_test",
 	"--room-test":"room_test","--catalogue":"catalogue",
 	"--quality-test":"quality",
@@ -161,9 +164,10 @@ func _ready():
 		if not get_tree().has_meta("test_planets"):
 			get_tree().set_meta("test_planets","res://.tools/stars_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()])
 		galaxy.root=get_tree().get_meta("test_planets")
-	if test=="stars":
+	if test in ["stars","cloud"]:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(galaxy.root))
-	if not demo or test=="stars": save_path=galaxy.load_active()
+	online=net.token!=""
+	if not online and (not demo or test in ["stars","cloud"]): save_path=galaxy.load_active()
 	var tour=get_tree().get_meta("tour_slot",-1)
 	if tour>=0 and tour<galaxy.COUNT:
 		visiting=true
@@ -178,7 +182,11 @@ func _ready():
 		get_tree().remove_meta("postcard")
 		visiting=true
 		postcard_rank=cfg.get_value("postcard","rank")
-	elif not demo or test=="stars":
+		visiting_friend=cfg.get_value("postcard","friend",false)
+	elif online:
+		if net.state!=null: cfg=net.State.decode(net.state)
+		else: planet.name=net.username.left(8)+"星"
+	elif not demo or test in ["stars","cloud"]:
 		cfg.load(save_path)
 	if cfg.has_section("home"):
 		for key in ["day","hour","coins","floors","tenants","themes"]:
@@ -222,6 +230,11 @@ func _ready():
 	setup()
 	arrive()
 	frame(1.)
+	if online and not visiting:
+		if net.state==null: save()
+		if net.note!="":
+			ui.notify(net.note)
+			net.note=""
 	if run_args.has("--preview"):
 		await capture("first")
 		get_tree().quit()
@@ -266,7 +279,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/planet_ui.gd")
+const HUD=preload("res://game/cloud_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -637,14 +650,14 @@ func advance(hours):
 	if guest: guest.animate(hours*22.)
 
 func save():
-	if visiting: return OK
+	if visiting or (online and net.token==""): return OK
 	planet.sync(self)
 	var current=planet.xp()
 	if current>last_xp and ui:
 		ui.reward(current-last_xp,planet.level()>last_rank)
 		last_xp=current
 		last_rank=planet.level()
-	if demo and save_path==SAVE_PATH: return OK
+	if not online and demo and save_path==SAVE_PATH: return OK
 	var cfg=ConfigFile.new()
 	for key in ["day","hour","coins","floors","tenants","themes"]:
 		cfg.set_value("home",key,get(key))
@@ -666,7 +679,7 @@ func save():
 		rooms[i].plan.write(cfg,i)
 		cfg.set_value("automatic",str(i),rooms[i].automatic)
 		cfg.set_value("lights",str(i),ui.old_light if ui and ui.panel==ui.EDIT and ui.selected==i else rooms[i].lit)
-	var err=cfg.save(save_path)
+	var err=net.store_game(cfg) if online else cfg.save(save_path)
 	if err!=OK and ui: ui.notify("保存失败，请检查磁盘空间")
 	return err
 
