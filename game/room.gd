@@ -1,4 +1,11 @@
-extends "res://game/model.gd"
+extends "res://game/furniture.gd"
+
+const Plan=preload("res://game/interior.gd")
+var plan=Plan.new()
+var pieces=[]
+var foreground
+var exterior
+var automatic=true
 
 const HEIGHT=5.4
 const PALETTE=[
@@ -27,7 +34,7 @@ func change(theme):
 
 func lights(enabled):
 	lit=enabled
-	for light in lamps: light.visible=lit
+	for light in lamps+warm: light.visible=lit
 
 func pot(parent,x,y,z,s=1.):
 	var pot_root=group(parent,x,y,z)
@@ -53,26 +60,27 @@ func pendant(x,y,z):
 	drum(self,x,(y+HEIGHT)/2,z,.045,HEIGHT-y,DARK)
 	drum(self,x,y+.123,z,.185,.22,GOLD)
 	accent(drum(self,x,y-.15,z,1.17,.5,RED,.51),3)
+	for j in 12:
+		var a=j*TAU/12.
+		accent(ball(self,x+.433*sin(a),y-.211,z+.433*cos(a),.329,.501,.331,RED),3)
+		ball(self,x+.541*sin(a),y-.416,z+.541*cos(a),.152,.103,.148,CREAM)
+	drum(self,x,y+.071,z,.684,.07,GOLD)
 	drum(self,x,y-.393,z,1.193,.069,LIT)
 	ball(self,x,y-.415,z,.42,.302,.42,LIT)
+	halo(self,x,y-.527,z+.62,2.37)
 	lamps.append(lamp(self,x,y-.61,z,5.2,1.9))
 
 func window_pane(x):
 	var frame=group(self,x,2.94,-2.46)
 	box(frame,0,0,0,3.03,3.38,.19,OAK,.18)
 	box(frame,0,0,.125,2.77,3.08,.12,"6e90ce",.11)
-	ball(frame,.59,.68,.207,.63,.63,.055,"lffe6a3")
+	window_view(frame)
+	ball(frame,.59,.68,.238,.63,.63,.055,"lffe6a3")
 	for j in 21:
 		var d=.018+.009*(j%4)
 		var flake=ball(frame,0,0,.298,d,d,d,"lfff5e8")
 		flake.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		flakes.append(flake)
-	for i in 5:
-		var tree=group(frame,i*.54-1.08,-1.52,.238+i*.022)
-		tree.scale=Vector3(.76,.72+cos(i*6.91)*.28,.07)
-		for j in 3:
-			drum(tree,0,.37+j*.4,0,1.38-j*.3,.91,"495888",0.)
-			drum(tree,0,.55+j*.4,.26,1.21-j*.3,.76,"b6c8ef",0.)
 	box(frame,0,0,.358,.11,3.09,.13,WOOD)
 	box(frame,0,.163,.358,2.81,.109,.13,WOOD)
 	box(frame,0,-1.62,.31,3.49,.16,.69,WOOD)
@@ -106,6 +114,9 @@ func bed():
 		ball(b,0,2.11,-.98,.94,.89,.24,LIT)
 		accent(ball(b,.154,2.206,-.867,.757,.733,.19,DARK),3)
 
+	upholstered(b)
+	return b
+
 func shelves(x):
 	var rack=group(self,x,0,-2.03)
 	for j in 2:
@@ -127,6 +138,9 @@ func shelves(x):
 		accent(box(rack,s*.675,.814,1.018,1.28,1.052,.1,RED),3)
 		ball(rack,s*.28,.821,1.105,.15,.15,.15,GOLD)
 
+	cabinet(rack)
+	return rack
+
 func bake():
 	var table=group(self,-.34,0,-.88)
 	shadow(table,0,.012,0,3.53,2.69)
@@ -137,7 +151,7 @@ func bake():
 	if index==1:
 		for i in 3:
 			pot(table,(i-1)*.777,1.22,0,.664 if i==1 else .514)
-		return
+		return table
 	if index==2:
 		for i in [-1,1]:
 			box(table,i*.35,1.836,0,.098,1.372,.097,WOOD).rotation.z=i*.49
@@ -146,7 +160,7 @@ func bake():
 		drum(scope,0,0,0,.389,1.64,"2d475f",1.327)
 		for s in [-1,1]: drum(scope,0,s*.724,0,.55,.16,GOLD)
 		ball(scope,0,.832,0,.48,.12,.48,"80c3ec")
-		return
+		return table
 	drum(table,-.336,1.254,0,1.537,.078,CREAM)
 	drum(table,-.336,1.474,0,1.208,.391,"e7a464")
 	drum(table,-.336,1.509,0,1.225,.087,"f77c81")
@@ -157,6 +171,8 @@ func bake():
 	accent(drum(table,.765,1.438,0,.474,.448,LEAF),3)
 	drum(table,.765,1.669,0,.434,.02,"6e3b25")
 	ball(table,1.013,1.435,0,.264,.258,.086,CREAM)
+
+	return table
 
 func door():
 	var d=group(self,5.55,0,-2.34)
@@ -170,6 +186,14 @@ func door():
 	box(d,0,2.548,.566,1.051,.083,.082,CREAM)
 	box(d,0,2.548,.566,.082,1.051,.082,CREAM)
 	ball(d,-.635,1.322,.416,.24,.24,.24,GOLD)
+	for s in [-1,1]:
+		box(d,s*.995,1.924,.157,.166,3.947,.203,OAK)
+		ball(d,s*.995,3.731,.296,.102,.102,.062,GOLD)
+	for j in 10:
+		var a=j*TAU/10.
+		ball(d,.59*cos(a),2.548+.59*sin(a),.491,.073,.073,.041,GOLD)
+	sprig(d,.169,3.412,.451,.623,-.91)
+	sprig(d,-.169,3.412,.451,.623,.91)
 	box(d,0,.048,1.28,2.191,.088,1.518,"fce6847")
 
 func build(i,theme):
@@ -187,27 +211,41 @@ func build(i,theme):
 			box(self,s*6.99,2.57,z,.375,5.42,.413,OAK,.116)
 			box(self,s*6.99,.357,z,.491,.669,.498,WOOD)
 	box(self,0,5.135,-2.354,14.29,.344,.42,OAK)
-	box(self,0,5.181,2.484,14.48,.366,.45,WOOD)
-	for j in 22:
-		var x=(j-10.5)*.63
-		var y=4.908-.34*absf(sin(j*PI/7))
-		drum(self,x,(5.095+y)*.5,2.47,.027,5.095-y,DARK)
-		ball(self,x,y,2.47,.132,.197,.132,"lffe590" if j%2 else "lffb055")
-	bed()
+	foreground=group(self)
+	cottage(foreground)
+	box(foreground,0,5.181,2.484,14.48,.366,.45,WOOD)
+	var last=Vector2(-6.42,5.03)
+	for j in 25:
+		var x=(j-12)*.513
+		var y=5.03-.296*absf(sin((j+.5)*PI/8.33))
+		var point=Vector2(x,y)
+		var center=(point+last)*.5
+		box(foreground,center.x,center.y,2.441,last.distance_to(point)+.016,.028,.028,DARK).rotation.z=(point-last).angle()
+		last=point
+		if j%4==0: star(foreground,x,y-.084,2.47,.134)
+		else: ball(foreground,x,y-.045,2.47,.112,.174,.112,"lffe590" if j%2 else "lffb055")
+		halo(foreground,x,y-.081,2.578,.858)
 	window_pane(-1.35)
-	shelves(2.11)
 	door()
-	bake()
 	pendant(-5.12,4.34,-.47)
 	pendant(4.33,4.362,-.46)
 	lamps.append(lamp(self,-.45,3.673,1.,5.,1.4))
-	pot(self,-6.276,0,1.387,.931)
-	pot(self,2.784,0,.72,.538)
-	pot(self,-3.059,0,-1.59,.68)
-	accent(ball(self,0,.007,1.09,8.64,.056,3.065,RED),3)
-	ball(self,0,.026,1.09,8.266,.041,2.866,CREAM)
-	accent(ball(self,0,.044,1.09,7.944,.031,2.686,RED),2)
+	var rug=group(self)
+	accent(ball(rug,0,.007,0,8.64,.056,3.065,RED),3)
+	ball(rug,0,.026,0,8.266,.041,2.866,CREAM)
+	accent(ball(rug,0,.044,0,7.944,.031,2.686,RED),2)
+	for side in [-1,1]:
+		for j in 11:
+			drum(rug,side*(4.26-.011*(j-5)*(j-5)),.034,(j-5)*.094,.123,.031,CREAM)
+	pieces=[bed(),bake(),shelves(2.11),pot(self,0,0,0,.538),rug,chair(),hearth(),mushroom(),clock_case(),wall_art(),pot(self,0,0,0,.916)]
+	arrange(plan.spots)
 	change(theme)
+
+func arrange(spots):
+	for k in pieces.size():
+		var p=spots[k]
+		pieces[k].visible=p!=null
+		if p!=null: pieces[k].position=Vector3(p.x,p.y,-2.33) if Plan.wall(k) else Vector3(p.x,0,p.y)
 
 func roof():
 	var top=group(self)
@@ -239,6 +277,7 @@ func roof():
 
 func _process(dt):
 	clock+=dt
+	set_time(daylight,clock)
 	for i in flakes.size():
 		var fall=clock*(.26+.045*(i%5))+i*1.139
 		flakes[i].position.y=1.49-fposmod(fall,2.98)
@@ -280,11 +319,12 @@ func fir_mesh(snow):
 	return shapes[key]
 
 func garden():
+	exterior=group(self)
 	for i in 15:
-		box(self,i-7,-.644,2.571,.987,.54,.6,["81758c","93879b","756c87"][i%3],.115)
-	box(self,0,-.875,2.67,15.54,.24,1.9,SNOW,.115)
+		box(exterior,i-7,-.644,2.571,.987,.54,.6,["81758c","93879b","756c87"][i%3],.115)
+	box(exterior,0,-.875,2.67,15.54,.24,1.9,SNOW,.115)
 	for side in [-1,1]:
-		var yard=group(self,side*7.38,-.931,3.176)
+		var yard=group(exterior,side*7.38,-.931,3.176)
 		for i in 6:
 			var x=(i-2.5)*.52
 			box(yard,x,.41,.3,.275,.883,.146,WOOD)
@@ -307,11 +347,11 @@ func garden():
 				tier.rotation.y=i*.875+j*1.23+side
 				part(tier,fir_mesh(false),0,0,0,["29445a","285763","346867","467772"][i])
 				part(tier,fir_mesh(true),0,0,0,["a9bde5","b6c9ee","c5d3f4","d9e5fe"][i])
-	box(self,5.38,-.182,3.08,3.26,.362,1.09,WOOD,.088)
+	box(exterior,5.38,-.182,3.08,3.26,.362,1.09,WOOD,.088)
 	for i in 3:
-		box(self,4.918,-.668-i*.125,3.235+i*.396,2.12+i*.235,.218,.53,WOOD)
+		box(exterior,4.918,-.668-i*.125,3.235+i*.396,2.12+i*.235,.218,.53,WOOD)
 	for i in 19:
-		ball(self,(i-9.)*.455,-.756,3.504,.941,.388+cos(i*1.79)*.151,.972,SNOW)
+		ball(exterior,(i-9.)*.455,-.756,3.504,.941,.388+cos(i*1.79)*.151,.972,SNOW)
 
 # Three anchors keep gifts clear of the bed and the visitor's suitcase.
 func decorate(kind,slot):
