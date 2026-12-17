@@ -1,0 +1,9 @@
+.tools/
+.godot/
+.DS_Store
+.sconsign*
+bin/
+*.os
+*.o
+*.dylib
+out/

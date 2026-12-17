@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "life_init"
+compatibility_minimum = "4.5"
+reloadable = true
+
+[libraries]
+macos = "res://bin/liblife.dylib"
+linux.x86_64 = "res://bin/liblife.so"
+windows.x86_64 = "res://bin/liblife.dll"

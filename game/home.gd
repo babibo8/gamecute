@@ -1,0 +1,391 @@
+extends Node3D
+
+const Room=preload("res://game/room.gd")
+const Spirit=preload("res://game/spirit.gd")
+const H=Room.HEIGHT
+var rooms=[]
+var pets=[]
+var roof
+var camera=Camera3D.new()
+var sun=DirectionalLight3D.new()
+var bg=Sprite3D.new()
+var hour=18.5
+var day=1
+var coins=1250
+var floors=1
+var tenants=1
+var themes=[0,1,2]
+var guest
+var bag
+
+var zoom=1.
+var pan=Vector2.ZERO
+var speed=1
+var ui
+var building=false
+var save_clock=0.
+var demo=false
+var viewport_size=Vector2(1440,810)
+var chimes=preload("res://game/chimes.gd").new()
+var run_args=OS.get_cmdline_user_args()
+
+func world():
+	bg.texture=preload("res://assets/dusk.png")
+	bg.shaded=false
+	bg.position.z=-44
+	camera.add_child(bg)
+	var env=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("ffe6f2")
+	env.ambient_light_energy=.49
+	env.ssao_enabled=true
+	env.ssao_radius=1.02
+	env.ssao_intensity=3.6
+	env.ssao_detail=1.3
+	env.glow_enabled=true
+	env.glow_intensity=.44
+	env.glow_hdr_threshold=1.2
+	env.tonemap_mode=Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure=.825
+	camera.environment=env
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.rotation.x=-.168
+	add_child(camera)
+	sun.rotation_degrees=Vector3(-41,-29,0)
+	sun.light_color=Color("fff3df")
+	sun.light_energy=1.01
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=58.
+	sun.shadow_opacity=.57
+	add_child(sun)
+
+func add_floor(i):
+	var room=Room.new()
+	add_child(room)
+	room.position.y=i*H
+	room.build(i,themes[i])
+	rooms.append(room)
+
+func add_pet(i):
+	var pet=Spirit.new()
+	add_child(pet)
+	pet.position=Vector3(-1.56+i*.51,H*i+.062,1.069)
+	pet.build(i)
+	pet.goal=3
+	pet.position.x=2.1
+	pets.append(pet)
+	return pet
+
+func arrive():
+	if tenants>=3: return
+	guest=Spirit.new()
+	add_child(guest)
+	guest.position=Vector3(5.77,.026,1.791)
+	guest.visitor=true
+	guest.build(tenants)
+	bag=guest.group(guest,-.899,0,.269)
+	guest.box(bag,0,.44,0,1.017,.802,.587,"wbb693e",.112)
+	for s in [-1,1]:
+		guest.box(bag,s*.283,.445,0,.109,.841,.609,Room.DARK)
+		guest.ball(bag,s*.283,.586,.322,.099,.14,.043,Room.GOLD)
+		guest.box(bag,s*.18,.906,0,.068,.204,.096,Room.DARK)
+	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
+
+func _ready():
+	demo=run_args.has("--preview") or run_args.has("--test-play")
+	add_child(chimes)
+	var cfg=ConfigFile.new()
+	if not demo and cfg.load(save_path)==OK:
+		for key in ["day","hour","coins","floors","tenants","themes"]:
+			set(key,cfg.get_value("home",key,get(key)))
+	chimes.muted=cfg.get_value("home","muted",false)
+	world()
+	for i in floors:
+		add_floor(i)
+		rooms[i].lights(cfg.get_value("lights",str(i),true))
+	rooms[0].garden()
+	roof=rooms[0].roof()
+	roof.position.y=H*floors
+	for i in tenants:
+		var pet=add_pet(i)
+		pet.needs=cfg.get_value("needs",str(i),pet.needs)
+		if cfg.has_section_key("routine",str(i)):
+			var routine=cfg.get_value("routine",str(i))
+			pet.position.x=routine.x
+			pet.direct(int(routine.y),routine.z)
+	setup()
+	arrive()
+	frame(1.)
+	if run_args.has("--preview"):
+		await capture("first")
+		get_tree().quit()
+
+	if OS.has_feature("editor") and run_args.has("--test-play"):
+		await load("res://tests/play.gd").new().run(self)
+
+func capture(tag):
+	for i in 6: await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img=get_viewport().get_texture().get_image()
+	var path="res://.tools/" if OS.has_feature("editor") else "user://"
+	img.save_png(path+tag+".png")
+
+func frame(dt):
+	var h=maxf(11.34,7.04*floors+3.29)
+	if follow>=0:
+		pan=Vector2(pets[follow].position.x,follow*H+1.23-H*floors*.5)
+		confine()
+	var target=Vector3(0,H*floors*.5+.46,0)+Vector3(pan.x,pan.y,0)
+	var blend=1.-exp(-dt*9.)
+	camera.size=lerpf(camera.size,h/zoom,blend)
+	camera.position=camera.position.lerp(target+camera.basis.z*29.,blend)
+	bg.pixel_size=camera.size*1.15/bg.texture.get_height()
+	bg.offset=Vector2(-camera.position.x*9,-camera.position.y*2.)
+
+func _process(dt):
+	frame(dt)
+	if ui.panel=="" and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
+	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
+	sun.light_energy=.62+daylight*.71
+	camera.environment.ambient_light_energy=.48+daylight*.17
+	save_clock+=dt
+	if save_clock>=10.:
+		save_clock=0.
+		save()
+const HUD=preload("res://game/hud.gd")
+const SAVE_PATH="user://snowhouse.cfg"
+var dragging=false
+var pressed=false
+var origin=Vector2.ZERO
+var follow=-1
+var last_speed=1
+var save_path=SAVE_PATH
+
+func setup():
+	ui=HUD.new()
+	ui.g=self
+	var layer=CanvasLayer.new()
+	layer.layer=1
+	add_child(layer)
+	layer.add_child(ui)
+	ui.size=viewport_size
+
+func screen(pet,y):
+	return camera.unproject_position(pet.global_position+Vector3.UP*y)
+
+func space(p):
+	var origin3=camera.project_ray_origin(p)
+	var ray=camera.project_ray_normal(p)
+	return origin3+ray*((.9-origin3.z)/ray.z)
+
+func outside(p):
+	var point=space(p)
+	return absf(point.x)>7.32 or point.y>floors*H+1.5-absf(point.x)*.163 or point.y<-.84
+
+func hit(p):
+	if building: return ""
+	var v=space(p)
+	if guest and absf(v.x-5.76)<1.17 and v.y>-.21 and v.y<2.69: return "guest"
+	var i=floori(v.y/H)
+	if i<0 or i>=floors or absf(v.x)>7.05: return ""
+	var x=v.x
+	var y=v.y-i*H
+	if i<tenants and absf(pets[i].position.x-x)<.93 and y<3.12: return "pet"
+	if y>3.76 and (absf(x+5.12)<.84 or absf(x-4.33)<.84): return "light"
+	if y<2.32 and absf(x+.34)<1.39: return ["food","plant","snow"][i]
+	if y<2.62 and x< -3.5: return "bed"
+	if absf(x+1.35)<1.64 and y>1.79: return "snow"
+	if absf(x-2.11)<1.38 and y>1.6: return "read"
+	if absf(x-3.513)<.76 and y<2.24: return "plant"
+	if x>4.65 and y<4.04: return "door"
+	return ""
+
+func hint(p):
+	var id=hit(p)
+	if id=="pet":
+		var pet=pets[floori(space(p).y/H)]
+		return "%s · %s  ♡"%[Spirit.NAMES[pet.idx],Spirit.ACTIVITIES[pet.action]]
+	return {"bed":"去休息","snow":"看雪","food":"吃点心","read":"读故事","plant":"照顾花草","guest":"查看入住申请","door":"查看房间","light":"开关灯"}.get(id,"")
+
+func reset_camera():
+	follow=-1
+	pan=Vector2.ZERO
+	zoom=1.
+
+func watch(i):
+	follow=i
+	zoom=maxf(11.34,7.04*floors+3.29)/5.67
+
+func scale_at(p,k):
+	follow=-1
+	var old=zoom
+	zoom=clampf(zoom*k,1.,maxf(11.34,7.04*floors+3.29)/4.5)
+	pan+=(p-viewport_size*.5)*Vector2(1,-1)*camera.size/810.*(1.-old/zoom)
+	confine()
+
+func confine():
+	var width=maxf(11.34,7.04*floors+3.29)/zoom
+	pan.x=clampf(pan.x,-maxf(0,8.-width*.7),maxf(0,8.-width*.7))
+	pan.y=clampf(pan.y,-maxf(0,H*floors*.5+1.65-width*.42),maxf(0,H*floors*.5+1.65-width*.42))
+
+func _input(e):
+	if not ui or building: return
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_ESCAPE:
+				ui.panel=""
+				ui.immersive=false
+				reset_camera()
+			KEY_H:
+				ui.immersive=not ui.immersive
+				ui.panel=""
+			KEY_SPACE:
+				if speed: last_speed=speed; speed=0
+				else: speed=last_speed
+			KEY_F: reset_camera()
+	if e is InputEventMagnifyGesture:
+		scale_at(e.position,e.factor)
+	if e is InputEventMouseMotion and pressed:
+		if e.position.distance_to(origin)>5: dragging=true
+		if dragging:
+			follow=-1
+			pan+=e.relative*Vector2(-1,1)*camera.size/810.
+			confine()
+	if not e is InputEventMouseButton: return
+	if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:
+		ui.panel=""
+		ui.immersive=false
+		reset_camera()
+		return
+	if e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+		if pressed and not dragging and not ui.immersive: click_world(e.position)
+		pressed=false
+		dragging=false
+		return
+	if not e.pressed: return
+	if e.button_index==MOUSE_BUTTON_LEFT:
+		if ui.immersive:
+			ui.immersive=false
+			return
+		var id=ui.at(e.position)
+		if id!="":
+			ui.act(id)
+			return
+		if ui.panel!="":
+			if not Rect2(468,171,504,474).has_point(e.position): ui.panel=""
+			return
+		if e.double_click and hit(e.position)=="":
+			reset_camera()
+			return
+		pressed=true
+		origin=e.position
+	elif ui.panel=="":
+		if e.button_index==MOUSE_BUTTON_WHEEL_UP: scale_at(e.position,1.15)
+		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN: scale_at(e.position,1./1.15)
+
+func click_world(p):
+	var id=hit(p)
+	var i=floori(space(p).y/H)
+	if id=="": return
+	if id=="guest" or (i>=tenants and id!="light"):
+		ui.panel="招租"
+	elif id=="door":
+		ui.selected=i
+		ui.panel=Spirit.NAMES[i]
+	elif id=="light": switch_lamp(i)
+	else: interact(i,["pet","food","bed","read","plant","snow"].find(id))
+
+func interact(i,a):
+	if i>=tenants or a<0: return
+	var pet=pets[i]
+	if a==0:
+		pet.needs.z=minf(100,pet.needs.z+6)
+		pet.affection=1.21
+		chimes.ding([784,988])
+		ui.feedback.append([pet,1.15])
+		ui.notify(["房东，耳朵也想被摸摸。","尾巴今天很蓬松呢，房东！","呼噜呼噜……"][i])
+	else:
+		pet.direct(a,9. if a==2 else 5.)
+		ui.notify(Spirit.NAMES[i]+"去"+Spirit.ACTIVITIES[a]+"啦")
+	if speed==0: speed=1
+
+func switch_lamp(i):
+	rooms[i].lights(not rooms[i].lit)
+	chimes.ding([659] if rooms[i].lit else [392])
+	save()
+
+func cost():
+	return [0,450,800,0][floors]
+
+func income():
+	var rent=0
+	for i in tenants: rent+=HUD.RENTS[i]
+	return rent
+
+func expand():
+	if building or floors>=3 or coins<cost(): return
+	building=true
+	reset_camera()
+	coins-=cost()
+	floors+=1
+	add_floor(floors-1)
+	var room=rooms.back()
+	room.scale.y=.001
+	save()
+	var tween=create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_property(roof,"position:y",floors*H+.8,.95)
+	tween.parallel().tween_property(room,"scale:y",1.,.95).set_delay(.33)
+	tween.tween_property(roof,"position:y",floors*H,.39)
+	await tween.finished
+	building=false
+	chimes.ding([392,523,659,784])
+	ui.notify("新房间准备好了，点击招租邀请精灵")
+
+func invite():
+	if building or tenants>=floors: return
+	guest.queue_free()
+	guest=null
+	var pet=add_pet(tenants)
+	pet.position.x=5.19
+	pet.goal=4
+	pet.affection=1.
+	tenants+=1
+	chimes.ding([659,784,1047])
+	arrive()
+	ui.notify("欢迎"+Spirit.NAMES[tenants-1]+"住进 "+str(tenants)+" 楼！")
+	save()
+
+func advance(hours):
+	var old=hour
+	hour+=hours
+	if old<6. and hour>=6.:
+		coins+=income()
+		ui.notify("早安，房东！今天收到 %d 金币"%income())
+	if hour>=24.:
+		day+=1
+		hour-=24.
+	for pet in pets:
+		var p=screen(pet,1.67)
+		pet.look=(ui.pointer-p)*Vector2(1,-1)/310.
+		pet.look=pet.look.limit_length(1.)
+		pet.step(hours*22.,hour,hours)
+	if guest: guest.animate(hours*22.)
+
+func save():
+	if demo and save_path==SAVE_PATH: return
+	var cfg=ConfigFile.new()
+	for key in ["day","hour","coins","floors","tenants","themes"]:
+		cfg.set_value("home",key,get(key))
+	for pet in pets:
+		cfg.set_value("needs",str(pet.idx),pet.needs)
+		cfg.set_value("routine",str(pet.idx),Vector3(pet.position.x,pet.goal,pet.timer))
+	cfg.set_value("home","muted",chimes.muted)
+	for i in floors:
+		cfg.set_value("lights",str(i),rooms[i].lit)
+	var err=cfg.save(save_path)
+	if err!=OK and ui: ui.notify("保存失败，请检查磁盘空间")
+
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui: save()
