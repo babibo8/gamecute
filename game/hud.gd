@@ -138,7 +138,7 @@ func _draw():
 	if panel=="":
 		bar()
 		if g.guest:
-			var p=g.screen(g.guest,3.24)
+			var p=g.screen(g.guest,2.41)
 			if p.y>134 and p.y<720 and p.x>0 and p.x<1440:
 				var x=clampf(p.x-111,16,1200)
 				rect(x,p.y-53,222,49,22,FACE,GOLD,2,5)
@@ -147,10 +147,10 @@ func _draw():
 				target("招租申请",x,p.y-54,222,60)
 		for pet in g.pets:
 			if pet.action==2:
-				var p=g.screen(pet,2.6)
+				var p=g.screen(pet,2.17)
 				word(p.x,p.y-12*sin(tick*1.9),78,"Z z z",22,WHITE)
 		for fx in feedback:
-			var p=g.screen(fx[0],2.5)
+			var p=g.screen(fx[0],2.03)
 			word(p.x-68,p.y-60*(1.-fx[1]),136,"♥   ♥",34,CORAL)
 		if hover=="" and not g.dragging:
 			var tip=g.hint(pointer)

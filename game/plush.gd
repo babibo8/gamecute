@@ -2,9 +2,11 @@ extends "res://game/spirit.gd"
 
 # Cycles renders are orthographic. The transparent border encodes the floor
 # contact point, so varying canvas widths never change the apparent size.
+# Render around floor contact. Bed and watering spout anchors stay in room space.
+const ROOM_SCALE=.72
 const HEIGHT=4.26
 const CENTER=1.86
-const STRIDE=1.018
+const STRIDE=1.018*ROOM_SCALE
 const TURN=.185
 const COUNTS={"idle":16,"blink":3,"tilt":12,"pet":14,"right":16,"left":16,
 	"face_r":5,"face_l":5,"eat":13,"sleep":10,"read":11,"water":10,"snow":10}
@@ -62,7 +64,7 @@ func build(index):
 	shadow(ground,0,.024,.118,1.41,1.05)
 	add_child(pillow_shadow)
 	pillow_shadow.position=Vector3(-.68,1.267,-.93)
-	shadow(pillow_shadow,0,.014,0,3.9,2.54)
+	shadow(pillow_shadow,0,.014,0,2.91,1.84)
 	for i in 3:
 		drip.append(ball(self,0,0,0,.046,.065,.046,"9be4f3"))
 	play_frame("idle",0)
@@ -95,7 +97,7 @@ func activity_label():
 
 func target_x():
 	if social_clip!="": return social_x
-	if goal==4: return 3.83
+	if goal==4: return 2.784+1.05*ROOM_SCALE
 	return position.x if goal==0 else POS[goal]
 
 func play_cycle(which,progress):
@@ -116,21 +118,21 @@ func place(dt):
 	var bedding=smoothstep(0.,1.,rest)
 	var arch=sin(PI*rest)
 	var tucked=played=="sleep"
-	var level=2.023 if tucked else CENTER+.259*bedding
+	var level=lerpf(CENTER*ROOM_SCALE,1.31+(2.023-1.31)*ROOM_SCALE,bedding)
 	pivot.position=Vector3(-.68*bedding,level+.535*arch,-.49*bedding)
 	image.rotation.z=0. if tucked else .128*arch
-	image.scale=Vector3.ONE*(.836 if tucked else 1.-.11*bedding)
+	image.scale=Vector3.ONE*ROOM_SCALE*(.836 if tucked else 1.-.11*bedding)
 	pillow_shadow.visible=tucked
 	ground.visible=rest<.38
-	ground.scale=Vector3.ONE*(1.-.24*arch)
+	ground.scale=Vector3.ONE*ROOM_SCALE*(1.-.24*arch)
 	light_level=lerpf(light_level,(1. if visitor or get_parent().rooms[floor_index].lit else .71),minf(dt*6.,1.))
 	appear=minf(1.,appear+dt*3.)
 	image.modulate=Color(.93,.953,1.).lerp(Color.WHITE,light_level)*Color(light_level,light_level,light_level,appear)
 	for i in drip.size():
 		var t=fmod(phase*2.8+float(i)/drip.size(),1.)
 		drip[i].visible=played=="water" and frame_index>=6
-		var lip=.678+.018*(9-frame_index)
-		drip[i].position=Vector3(-1.124-.085*t,lerpf(lip,.455,t*t),.97)
+		var lip=(.678+.018*(9-frame_index))*ROOM_SCALE
+		drip[i].position=Vector3((-1.124-.085*t)*ROOM_SCALE,lerpf(lip,.385,t*t),.97)
 
 func animate(dt):
 	# A guest waits at the door without depleting needs or collecting stock.

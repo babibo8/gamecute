@@ -98,7 +98,7 @@ func scene(i,who,happy,serving):
 		var y=500.-fposmod(tick*(7+j%14)+j*81.51,500.)
 		dot(x,y,1.+sin(j+tick),Color(1.,.86,.49,.4))
 	# Keep the merchant behind the counter by drawing its front edge again.
-	merchant(i,Vector2(716,top+58),449.,happy,true)
+	merchant(i,Vector2(716,top+42),351.,happy,true)
 	var v=top/810.
 	draw_texture_rect_region(photo,Rect2(0,top,1440,810-top),
 			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()))
@@ -109,11 +109,11 @@ func scene(i,who,happy,serving):
 		product(i,(j+1)%3,loc-Vector2(0,35),86.)
 	if serving or happy:
 		var foot=Vector2(449,738)
-		shadow_at(foot,137.)
+		shadow_at(foot,98.)
 		if who>=3:
-			var y=548.+4.*sin(tick*3.)
-			friend_sprite(who-3,1 if happy else 0,Vector2(449,y),361.)
-		else: merchant(who,foot,438.,happy)
+			var y=596.+4.*sin(tick*3.)
+			friend_sprite(who-3,1 if happy else 0,Vector2(449,y),276.)
+		else: merchant(who,foot,346.,happy)
 		if happy:
 			var f=1.-(cheer_until-tick)/1.05
 			var delivery=Vector2(770,top+4).lerp(foot-Vector2(0,113),smoothstep(0.,.75,f))
@@ -123,7 +123,7 @@ func scene(i,who,happy,serving):
 				var dx=cos(j*2.1)*145.
 				word(422+dx,454-f*107-absf(dx)*.3,54,"♥" if j%2 else "✦",22,Color(1.,.87,.54,1.-f))
 		else:
-			var pos=Vector2(326,288 if who>=3 else (316 if who==0 else 343))
+			var pos=Vector2(326,376 if who>=3 else (365 if who==0 else 398))
 			rect(pos.x-193,pos.y,386,64,28,FACE,GOLD,2,8)
 			draw_colored_polygon(PackedVector2Array([pos+Vector2(55,62),pos+Vector2(79,83),pos+Vector2(83,62)]),FACE)
 			word(pos.x-190,pos.y+32,380,REQUEST[i][g.town.preference(i)],21)

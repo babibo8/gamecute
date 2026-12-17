@@ -414,11 +414,12 @@ func draw_walker(i,p):
 	var frames=PlushActor.sequence(i,key)
 	var f=int(phase*11.)%16 if walking else roundi(7.5+7.5*sin(phase*2.7))
 	var tex=frames[f]
-	var w=105.*tex.get_width()/tex.get_height()
+	var h=57.
+	var w=h*tex.get_width()/tex.get_height()
 	draw_set_transform(screen_point(p),0.,Vector2(1.,.24)*magnify)
-	dot(0,0,25,Color(.25,.13,.18,.22))
+	dot(0,0,14,Color(.25,.13,.18,.22))
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
-	draw_texture_rect(tex,Rect2(p.x-w*.5,p.y-98,w,105),false)
+	draw_texture_rect(tex,Rect2(p.x-w*.5,p.y-h*.938,w,h),false)
 
 func panel_bounds():
 	if panel=="世界地图": return Rect2(0,0,1440,810)
@@ -448,7 +449,7 @@ func dialog():
 			if building[1]!=z:
 				if shop[1]!=z: continue
 				building=shop
-			var feet=building[2]+Vector2(-18.+(i*76. if building==layout.plots[0] else 0.),61.)
+			var feet=building[2]+Vector2(-18.+(i*76. if building==layout.plots[0] else 0.),51.)
 			feet.y=minf(767.,feet.y)
 			draw_walker(i,feet)
 		draw_locals()

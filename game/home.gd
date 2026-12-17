@@ -92,7 +92,8 @@ func arrive():
 	guest.position=Vector3(5.64,.026,2.81)
 	guest.visitor=true
 	guest.build(tenants)
-	bag=guest.group(guest,-.899,0,.269)
+	bag=guest.group(guest,-.75,0,.269)
+	bag.scale=Vector3.ONE*.76
 	guest.box(bag,0,.44,0,1.017,.802,.587,"wbb693e",.112)
 	for s in [-1,1]:
 		guest.box(bag,s*.283,.445,0,.109,.841,.609,Room.DARK)
@@ -161,7 +162,7 @@ func frame(dt):
 		var pet=pets[follow]
 		var focus_x=pet.position.x-pet.rest*.59
 		if visit and visit.includes(follow): focus_x=0.
-		pan=Vector2(focus_x,pet.position.y+1.308-H*floors*.5+.35*pet.rest)
+		pan=Vector2(focus_x,pet.position.y+1.07-H*floors*.5+.72*pet.rest)
 		confine()
 	var target=Vector3(0,H*floors*.5+.46,0)+Vector3(pan.x,pan.y,0)
 	var blend=1.-exp(-dt*9.)
@@ -214,16 +215,16 @@ func outside(p):
 func resident_at(v):
 	for pet in pets:
 		var y=v.y-(pet.position.y-.062)
-		if y<0. or y>=3.52: continue
+		if y<0. or y>=3.52*Plush.ROOM_SCALE+.44*pet.rest: continue
 		var center=pet.position.x-.59*pet.rest
-		var radius=1.49 if pet.rest>=.45 else (.6 if y<1.18 else 1.)
+		var radius=1.2 if pet.rest>=.45 else (.53 if y<.84 else .82)
 		if absf(center-v.x)<radius and (pet.rest<.45 or y>1.25): return pet.idx
 	return -1
 
 func hit(p):
 	if building: return ""
 	var v=space(p)
-	if guest and absf(v.x-guest.position.x)<1.23 and v.y>-.38 and v.y<2.69: return "guest"
+	if guest and absf(v.x-guest.position.x)<1.23 and v.y>-.38 and v.y<2.04: return "guest"
 	var i=floori(v.y/H)
 	if i<0 or i>=floors or absf(v.x)>7.05: return ""
 	var x=v.x
@@ -253,7 +254,7 @@ func reset_camera():
 func watch(i):
 	if i<0 or i>=pets.size(): return
 	follow=i
-	zoom=maxf(11.34,7.04*floors+3.29)/5.67
+	zoom=maxf(11.34,7.04*floors+3.29)/4.65
 
 func scale_at(p,k):
 	follow=-1

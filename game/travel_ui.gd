@@ -160,7 +160,7 @@ func world_input(e):
 
 # Space for the first three natives plus six possible guests in each habitat.
 const TRAILS=[
-	[Vector2(589,569),Vector2(710,675),Vector2(770,508)],
+	[Vector2(589,569),Vector2(688,690),Vector2(770,505)],
 	[Vector2(240,336),Vector2(716,272),Vector2(855,601)],
 	[Vector2(441,396),Vector2(1069,211),Vector2(1033,482)]]
 const EXTRA=[Vector2(1087,636),Vector2(316,160),Vector2(548,426),Vector2(1056,153),Vector2(157,517),Vector2(533,673)]
@@ -193,9 +193,9 @@ func plan_trails(z):
 				q=(p+offset).clamp(Vector2(147,177),Vector2(1293,671))
 			var score=p.distance_to(q)
 			for box in buildings:
-				if box.grow_individual(77,48,77,37).has_point(q): score+=1300.
+				if box.grow_individual(66,32,66,28).has_point(q): score+=1300.
 			for other in anchors.values():
-				if abs(q.x-other.x)<193 and abs(q.y-other.y)<122: score+=800.
+				if abs(q.x-other.x)<146 and abs(q.y-other.y)<98: score+=800.
 			if score<best:
 				best=score
 				anchors[i]=q
@@ -211,24 +211,25 @@ func draw_locals():
 		var phase=t*(.5 if habitat==0 else .74)
 		var turn=cos(phase)
 		var moving_now=absf(turn)>.37
-		var size=100. if habitat==0 else 134.
-		p.x+=clampf(sin(phase)*1.08,-1.,1.)*(49. if habitat==0 else 77.)
+		var size=46. if habitat==0 else 56.
+		p.x+=clampf(sin(phase)*1.08,-1.,1.)*(39. if habitat==0 else 63.)
 		var ground=p
 		match habitat:
-			0: p.y-=absf(sin(9.*t))*6. if moving_now else 0.
-			1: p.y+=17.*sin(t*1.7)+6.*sin(t*2.8)
+			0: p.y-=absf(sin(9.*t))*2.4 if moving_now else 0.
+			1: p.y+=11.*sin(t*1.7)+3.*sin(t*2.8)
 			2: p.y+=23.*sin(t*1.3)+6.*cos(t*5.6)
 		var arrival=landed==i and tick-landing_time<2.35
 		if arrival:
 			var blend=smoothstep(.15,2.35,tick-landing_time)
 			p=landing_point.lerp(p,blend)-Vector2(0,56*sin(PI*blend))
 			ground=p
-			size*=lerpf(.56,1.,blend)
+			size*=lerpf(1.08,1.,blend)
 		var center=screen_point(p)
 		var s=size*magnify
-		friend_boxes[i]=Rect2(center-Vector2.ONE*s*.43,Vector2.ONE*s*.86)
+		var radius=maxf(24.,s*.47)
+		friend_boxes[i]=Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.)
 		var lit=friend_boxes[i].has_point(world_cursor) and overlay==""
-		var shadow=screen_point(ground+Vector2(0,size*.48 if habitat==0 else size*.71))
+		var shadow=screen_point(ground+Vector2(0,size*.48 if habitat==0 else size*1.06))
 		draw_set_transform(shadow,0.,Vector2(1.,.21)*magnify)
 		for k in 7: dot(0.,0.,size*(.34-k*.03),Color(.18,.07,.05,.065 if habitat==0 else .033))
 		draw_set_transform(Vector2.ZERO)
