@@ -104,6 +104,7 @@ func run(home):
 	await button("kind1")
 	await tap(Vector2(344,449))
 	check(g.town.level[0]==1 and m.plots[1][1]==0,"shop state")
+	g.town.hire(0,2,4,g.coins,g.day,false)
 	g.town.stock[0]=2
 	check(g.town.start(0),"start pending order")
 	var pending=g.town.remaining[0]

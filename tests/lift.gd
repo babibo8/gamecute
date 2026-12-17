@@ -65,6 +65,7 @@ func run(home):
 	check(copy.location==f.location and copy.visited==f.visited and copy.affection==f.affection,"persist")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	g.town.upgrade(0,g.coins,1)
+	g.town.hire(0,2,4,g.coins,g.day,false)
 	g.town.stock[0]=1
 	g.town.start(0)
 	await tap(Vector2(343,339))

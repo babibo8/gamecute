@@ -1,16 +1,8 @@
-extends "res://game/town_ui.gd"
+extends "res://game/staff_ui.gd"
 const PlushActor=preload("res://game/plush.gd")
 
-const FRIENDS=preload("res://game/travellers.gd")
-const SHEETS=[preload("res://assets/travel/wood.png"),preload("res://assets/travel/wave.png"),preload("res://assets/travel/wind.png")]
-
-func friend_sprite(i,pose,center,size,flip=false):
-	var rect_pos=center-Vector2.ONE*size*.5
-	var dest=Rect2(rect_pos,Vector2(-size if flip else size,size))
-	draw_texture_rect_region(SHEETS[floori(i/3.)],dest,Rect2(418*pose+2,418*(i%3)+2,414,414))
-
 func shopper(i):
-	var pool=g.friends.locals(g.layout.plots[i+1][1])
+	var pool=off_duty(g.layout.plots[i+1][1])
 	var n=g.town.sold[i]+g.town.served[i]
 	if pool.is_empty() or n%3==2: return g.town.customer(i)
 	return 3+pool[(n-floori(n/3.))%pool.size()]
@@ -24,6 +16,10 @@ const TOPICS=["选择塔上的装饰","选择花束丝带","选择随书附赠�
 var cheer_until=0.
 var customer_id=0
 var order_item=0
+var last_shopper=-1
+var last_store=-1
+var last_counter_frame=-1.
+var arrival_time=-5.
 
 func panel_bounds():
 	if panel=="店内": return Rect2(0,0,1440,810)
@@ -98,7 +94,20 @@ func scene(i,who,happy,serving):
 		var y=500.-fposmod(tick*(7+j%14)+j*81.51,500.)
 		dot(x,y,1.+sin(j+tick),Color(1.,.86,.49,.4))
 	# Keep the merchant behind the counter by drawing its front edge again.
-	merchant(i,Vector2(716,top+42),351.,happy,true)
+	var t=g.town
+	var staff=t.team.worker[i]
+	if staff>=0:
+		var cycle=fposmod(tick*Crew.TEMPO[staff],3.25)
+		var size=316. if staff<3 else 356.
+		var y=top-(97. if staff<3 else 81.)
+		var phase=1.-(cheer_until-tick)/1.05 if happy else cycle/1.68
+		var tex=Crew.perform(staff,phase,happy,true) if cycle<1.68 or happy else Crew.breathe(staff,(cycle-1.68)*2.16/1.57)
+		paint_actor(tex,Vector2(716,y),size)
+		if cycle<1.68 and not happy:
+			var reach=sin(phase*PI)
+			product(i,t.preference(i),Vector2(711-55.*reach,top+38.-84.*reach),75.)
+	elif serving or happy:
+		merchant(i,Vector2(716,top+42),351.,happy,true)
 	var v=top/810.
 	draw_texture_rect_region(photo,Rect2(0,top,1440,810-top),
 			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()))
@@ -107,22 +116,41 @@ func scene(i,who,happy,serving):
 		var loc=Vector2(886-j*68.,top+21)
 		shadow_at(loc,49.)
 		product(i,(j+1)%3,loc-Vector2(0,35),86.)
+	# Customers already waiting when entering a shop stay at the counter.
+	# A new local customer approaches on foot, by flight or by swimming.
+	var guest=who if serving or happy else -1
+	if last_store!=i or tick-last_counter_frame>.13 or happy: arrival_time=-5.
+	elif guest!=last_shopper: arrival_time=tick
+	last_store=i
+	last_shopper=guest
+	last_counter_frame=tick
 	if serving or happy:
-		var foot=Vector2(449,738)
+		var elapsed=tick-arrival_time
+		var approach=clampf(elapsed/1.52,0.,1.) if who>=3 else 1.
+		var foot=Vector2(449.-583.*(1.-approach),738)
 		shadow_at(foot,98.)
 		if who>=3:
-			var y=596.+4.*sin(tick*3.)
-			friend_sprite(who-3,1 if happy else 0,Vector2(449,y),276.)
+			var actor=who-3
+			var size=306. if actor<3 else 339.
+			var y=foot.y-size*(Crew.FEET[actor]-.5)
+			if actor>=3: y+=sin(tick*3.)*5.-46.
+			var tex=Crew.perform(actor,1.-(cheer_until-tick)/1.05,true) if happy else Crew.resting(actor,tick)
+			if approach<1.:
+				var stride=583.*approach/(size*.318) if actor<3 else elapsed*1.44
+				tex=Crew.frame(actor,"move",floori(stride*12.)%12)
+			elif elapsed<1.75:
+				tex=Crew.frame(actor,"turn",roundi(4.*(1.75-elapsed)/.23))
+			paint_actor(tex,Vector2(foot.x,y),size)
 		else: merchant(who,foot,346.,happy)
 		if happy:
 			var f=1.-(cheer_until-tick)/1.05
-			var delivery=Vector2(770,top+4).lerp(foot-Vector2(0,113),smoothstep(0.,.75,f))
-			delivery.y-=84.*sin(PI*minf(1.,f/.75))
+			var delivery=Vector2(794,top+4).lerp(foot+Vector2(68,-91),smoothstep(0.,.68,f))
+			delivery.y-=45.*sin(PI*minf(1.,f/.68))
 			product(i,order_item,delivery,92.)
 			for j in 5:
 				var dx=cos(j*2.1)*145.
 				word(422+dx,454-f*107-absf(dx)*.3,54,"♥" if j%2 else "✦",22,Color(1.,.87,.54,1.-f))
-		else:
+		elif approach>.72:
 			var pos=Vector2(326,376 if who>=3 else (365 if who==0 else 398))
 			rect(pos.x-193,pos.y,386,64,28,FACE,GOLD,2,8)
 			draw_colored_polygon(PackedVector2Array([pos+Vector2(55,62),pos+Vector2(79,83),pos+Vector2(83,62)]),FACE)
@@ -146,6 +174,10 @@ func dialog():
 	scene(i,who,happy,serving)
 	button("街区",26,24,129,47,"店铺经营",FACE,INK,18)
 	button("mapBack",166,24,127,47,"世界地图",FACE,INK,18)
+	var who_works=t.team.worker[i]
+	var title="招聘店员" if who_works<0 else FRIENDS.NAMES[who_works]+"  ·  "+shift_clock(i)
+	button("staff",306,24,206,47,title,TEAL,WHITE,18)
+	button("books",525,24,127,47,"经营报表",FACE,INK,18)
 	rect(1001,25,410,717,29,Color("713d29"),Color("522b20"),2,13)
 	rect(1009,32,394,700,24,FACE,GOLD,3)
 	var x=1026
@@ -178,19 +210,25 @@ func dialog():
 				word(x+106,y+37,172,OPTIONS[i][j],21)
 				word(x+280,y+34,45,"›",28,TINT[i])
 		word(x,663,width,"选对搭配，额外获得 %d 金币"%(12+t.level[i]*4),17,TINT[i])
-		word(x,693,width,"来不及接单也会自动售出",16,BROWN)
+		word(x,693,width,"店员将自动收款，材料费每份 %d"%Payroll.MATERIAL[i] if t.team.auto_sell[i] else "收款时每份扣除 %d 金币材料费"%Payroll.MATERIAL[i],16,BROWN)
 	else:
 		product(i,1,Vector2(1205,341),151)
 		if n>0:
 			word(x,454,width,"这一批卖完啦",26)
-			word(x,507,width,"货款 %d    ·    小费 %d"%[t.sales(i,n),t.tips[i]],20,BROWN)
+			word(x,507,width,"货款 %d   小费 %d   材料 −%d"%[t.goods_value(i),t.tips[i],t.supplies[i]],18,BROWN)
 			button("take",x+12,548,336,62,"收款   +%d 金币"%t.proceeds(i),TINT[i],WHITE,22)
+		elif who_works<0:
+			word(x,454,width,"等待店员上班",24)
+			word(x,506,width,"雇一位精灵来备货和招待客人",18,BROWN)
+			button("staffNow",x+12,548,336,62,"招聘店员",TEAL,WHITE,21)
 		else:
 			var q=t.quantity(i)
-			word(x,454,width,"准备下一批吧" if q else "柜台空啦",25)
+			var status="准备下一批吧" if q else "店员备货中   ·   还需 %d 分钟"%ceili(60*t.team.prep[i])
+			if q and t.team.auto_sell[i]: status="即将下班，余货留给下一班"
+			word(x,454,width,status,23)
 			var label=task_text(i,Town.JOBS[i])
-			if q: label="上架 %d 份   ·   预计 %d 金币"%[q,t.sales(i,q)]
+			if q: label="上架 %d 份   ·   净收 %d 金币"%[q,t.sales(i,q)-q*Payroll.MATERIAL[i]]
 			elif t.cooldown[i]>0.: label="备货还需 %d 分钟"%ceili(60*t.cooldown[i])
-			word(x,507,width,"每批最多 %d 份，亲密度会提高售价"%(t.level[i]+1),17,BROWN)
+			word(x,507,width,"每份材料 %d 金币   ·   收款时扣除"%Payroll.MATERIAL[i],18,BROWN)
 			button("sell",x+12,548,336,62,label,TINT[i],WHITE,20)
 		button("close2",x+30,638,300,49,"回雪松公寓",Color("f2dab4"),INK,19)

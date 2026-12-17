@@ -95,7 +95,8 @@ func accounts():
 		var y=407+i*52
 		word(326,y,150,Town.SHOPS[i],19,BROWN)
 		word(486,y,184,"累计售出 %d 份"%t.sold[i] if t.level[i] else "未开店",19)
-	button("contracts",351,571,300,51,"查看租约",TEAL,WHITE)
+	button("contracts",312,571,174,51,"查看租约",Color("f1d8b3"),INK,18)
+	button("books",499,571,188,51,"经营报表",TEAL,WHITE,18)
 	rect(714,257,410,378,22,Color("fae7c9"))
 	word(714,295,410,"最近的收支",23)
 	for i in t.ledger.size(): word(719,348+i*47,400,t.ledger[i],18)
@@ -135,7 +136,8 @@ func shop_art(i,x,y):
 	snowfall(x,y,382,319,37)
 	button("locate",x+12,y+12,184,39,g.layout.REGIONS[g.layout.plots[i+1][1]]+" · 搬迁",FACE,INK,17)
 	if g.town.level[i]:
-		button("visit",x+96,y+256,190,46,"进店接单",FACE,INK,19)
+		button("visit",x+13,y+256,164,46,"进店接单",FACE,INK,18)
+		button("staff",x+188,y+256,181,46,"招聘店员" if g.town.team.worker[i]<0 else "店员与排班",TEAL,WHITE,18)
 
 func market():
 	var t=g.town
@@ -158,19 +160,25 @@ func market():
 		button("upgrade",731,552,383,57,"开店   %d 金币"%t.price(i),TINT[i],WHITE)
 		return
 	var n=t.batch[i]
+	if t.team.worker[i]<0 and not n:
+		word(712,493,412,"店面已就绪，先请一位精灵值班吧",19)
+		button("staffNow",730,543,385,56,"招聘店员",TEAL,WHITE,20)
+		button("books",731,612,182,40,"经营报表",Color("f3debe"),INK,17)
+		if level<Town.MAX_LEVEL: button("upgrade",924,612,190,40,"扩店   %d 金币"%t.price(i),PALE[i],INK,17)
+		return
 	if n>0:
 		if t.remaining[i]>0.:
 			word(712,499,412,"售卖中   ·   还需 %d 分钟（游戏内）"%ceili(t.remaining[i]*60.),19)
 			rect(743,542,356,14,7,Color("eed9b6"))
 			rect(743,542,maxf(5.,356*(1.-t.remaining[i]/(.75+.25*n))),14,7,TINT[i])
-			word(712,595,412,"上方可调速，回公寓也会继续营业",17,BROWN)
+			word(712,595,412,"店员会自动上架和收款" if t.team.auto_sell[i] else "售完请回来收款",17,BROWN)
 		else:
 			word(712,495,412,"已售出 %d 份%s"%[n,Town.GOODS[i]],20)
 			button("take",731,553,383,56,"收款   +%d 金币"%t.proceeds(i),TINT[i],WHITE)
 		return
 	var count=t.quantity(i)
 	var wait=t.cooldown[i]
-	var text="上架 %d 份    ·    预计 %d 金币"%[count,t.sales(i,count)]
+	var text="上架 %d 份    ·    净收 %d 金币"%[count,t.sales(i,count)-count*Town.Payroll.MATERIAL[i]]
 	if count==0: text=task_text(i,Town.JOBS[i]) if wait<=0 else "备货冷却   ·   %d 分钟"%ceili(wait*60)
 	button("sell",730,480,384,54,text,TINT[i],WHITE,19)
 	if level<Town.MAX_LEVEL:
@@ -214,13 +222,13 @@ func act(id):
 			update_room(mail)
 			notify("谢礼 +%d 金币   ·   亲密度 +1"%pay)
 		"upgrade":
-			var cost=t.upgrade(i,g.coins,g.tenants)
+			var cost=t.upgrade(i,g.coins,g.tenants,g.day)
 			if not cost:
 				if g.coins<t.price(i): notify("还差 %d 金币，可以先完成精灵心愿"%(t.price(i)-g.coins))
 				return
 			g.coins-=cost
 			t.log_entry(g.day,Town.SHOPS[i]+"    −%d"%cost)
-			notify(Town.SHOPS[i]+"已开业" if t.level[i]==1 else "扩店完成，售价和容量都提高啦")
+			notify("店面准备好了，招一位精灵来值班吧" if t.level[i]==1 else "扩店完成，售价和容量都提高啦")
 		"sell":
 			if i>=g.tenants or not t.level[i] or t.batch[i]: return
 			if t.stock[i]==0:

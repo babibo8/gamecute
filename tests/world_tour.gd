@@ -66,6 +66,7 @@ func run(home):
 	g.roof.position.y=g.H*3
 	for k in 3:
 		g.town.upgrade(k,g.coins,g.tenants)
+		g.town.hire(k,k,8,g.coins,g.day,false)
 		g.town.stock[k]=2
 	ui.act("world")
 	var record=g.run_args.has("--record")

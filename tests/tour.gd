@@ -47,6 +47,7 @@ func run(g):
 				g.ui.act("area"+str(j))
 				g.town.stock[j]=2
 				g.ui.act("upgrade")
+				g.town.hire(j,j,8,g.coins,g.day,false)
 				g.ui.act("visit")
 				g.ui.act("sell")
 			709,829,949:

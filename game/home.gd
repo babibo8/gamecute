@@ -104,6 +104,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--staff-test":"staff","--staff-tour":"staff_tour",
 	"--lease-test":"lease_flow","--lease-tour":"lease_tour",
 	"--lift-test":"lift","--lift-tour":"lift_tour",
 	"--world-tour":"world_tour",
@@ -445,6 +446,7 @@ func advance_clock(hours):
 	while left>0.:
 		var before=hour
 		var elapsed=minf(left,24.-before)
+		coins+=town.advance(elapsed,day)
 		hour+=elapsed
 		left-=elapsed
 		if before<6. and hour>=6.:
@@ -454,10 +456,11 @@ func advance_clock(hours):
 			day+=1
 			hour=0.
 			ui.notify("新的一天，信箱里有精灵的来信")
-	if settled: save()
+	if settled or town.receipts_changed:
+		town.receipts_changed=false
+		save()
 
 func advance(hours):
-	town.advance(hours)
 	advance_clock(hours)
 	for pet in pets:
 		var p=screen(pet,1.67)

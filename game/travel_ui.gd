@@ -33,7 +33,7 @@ func place_item(p):
 	return placed
 
 func local_group():
-	return g.friends.locals(g.layout.zone)
+	return off_duty(g.layout.zone)
 
 func choose_friend(i):
 	passenger=i
@@ -72,17 +72,25 @@ func act(id):
 				toast_time=0.
 		"dismiss": overlay=""
 		"petFriend":
-			if g.friends.location[passenger]!=z: return
+			if passenger not in local_group(): return
 			joy_until=tick+1.8
 			g.chimes.ding([880,1175])
 			if g.friends.pet(passenger,g.day): g.save()
+		"findStaff":
+			var shop=g.town.team.worker.find(passenger)
+			if shop>=0:
+				overlay=""
+				district=shop
+				map_shop=true
+				panel="店内"
+				cheer_until=0.
 		"meet":
 			region(g.friends.location[passenger])
 			overlay=""
 			landed=-1
 			show_labels=true
 		"inviteRide":
-			if g.friends.location[passenger]!=z: return
+			if passenger not in local_group(): return
 			if g.layout.station(z)<0:
 				act("lift")
 				pending_invite=passenger
@@ -101,7 +109,7 @@ func start_ride(z):
 	var from=g.layout.zone
 	if overlay!="station" or from==z or z not in FRIENDS.ORDER: return
 	if g.layout.station(from)<0 or g.layout.station(z)<0: return
-	if passenger>=0 and g.friends.location[passenger]!=from: return
+	if passenger>=0 and passenger not in local_group(): return
 	destination=z
 	ride_time=0.
 	duration=2.15+1.15*abs(FRIENDS.LEVELS[z]-FRIENDS.LEVELS[from])
@@ -171,7 +179,7 @@ var anchors={}
 
 func plan_trails(z):
 	var layout=g.layout
-	var key=hash([z,layout.plots,g.friends.location])
+	var key=hash([z,layout.plots,g.friends.location,g.town.team.worker])
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
@@ -208,16 +216,12 @@ func draw_locals():
 		var habitat=floori(i/3.)
 		var p=anchors[i]
 		var t=tick+i*2.53
-		var phase=t*(.5 if habitat==0 else .74)
-		var turn=cos(phase)
-		var moving_now=absf(turn)>.37
-		var size=46. if habitat==0 else 56.
-		p.x+=clampf(sin(phase)*1.08,-1.,1.)*(39. if habitat==0 else 63.)
+		var size=[52.,56.,59.,78.,83.,80.,61.,61.,61.][i]
+		var motion=Crew.patrol(i,t,size)
+		p.x+=motion[1]
 		var ground=p
-		match habitat:
-			0: p.y-=absf(sin(9.*t))*2.4 if moving_now else 0.
-			1: p.y+=11.*sin(t*1.7)+3.*sin(t*2.8)
-			2: p.y+=23.*sin(t*1.3)+6.*cos(t*5.6)
+		if habitat==1: p.y+=9.*sin(t*1.7)+2.*sin(t*2.8)
+		if habitat==2: p.y+=19.*sin(t*1.3)+3.*cos(t*5.6)
 		var arrival=landed==i and tick-landing_time<2.35
 		if arrival:
 			var blend=smoothstep(.15,2.35,tick-landing_time)
@@ -229,21 +233,21 @@ func draw_locals():
 		var radius=maxf(24.,s*.47)
 		friend_boxes[i]=Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.)
 		var lit=friend_boxes[i].has_point(world_cursor) and overlay==""
-		var shadow=screen_point(ground+Vector2(0,size*.48 if habitat==0 else size*1.06))
+		var shadow=screen_point(ground+Vector2(0,size*(Crew.FEET[i]-.5) if habitat==0 else size*.79))
 		draw_set_transform(shadow,0.,Vector2(1.,.21)*magnify)
 		for k in 7: dot(0.,0.,size*(.34-k*.03),Color(.18,.07,.05,.065 if habitat==0 else .033))
 		draw_set_transform(Vector2.ZERO)
 		if (habitat==1)!=(z==1):
-			draw_circle(center,s*.55,Color(.55,.92,1.,.24))
-			draw_arc(center,s*.55,0,TAU,50,Color(.87,1.,1.,.87),2.,true)
-			draw_arc(center,s*.47,3.8,4.32,12,WHITE,3.,true)
+			draw_circle(center,s*.47,Color(.55,.92,1.,.24))
+			draw_arc(center,s*.47,0,TAU,50,Color(.87,1.,1.,.87),2.,true)
+			draw_arc(center,s*.412,3.8,4.32,12,WHITE,3.,true)
 		if habitat==1:
 			for k in 3:
 				var u=fposmod(t*.55+k*.33,1.)
 				draw_arc(center+Vector2(.38+sin(k+u*5)*.07,-u*.72)*s,2.+u*4,0,TAU,16,Color(1.,1.,1.,1.-u),1.5,true)
-		var pose=2 if moving_now else 0
-		if arrival or lit or fposmod(t,8.)<.82: pose=1
-		friend_sprite(i,pose,center,s,pose==2 and turn<0)
+		if arrival or lit:
+			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
+		else: paint_actor(motion[0],center,s,motion[2])
 		if show_labels or lit or arrival:
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
@@ -275,8 +279,10 @@ func album():
 	var f=g.friends
 	var z=f.location[i]
 	var accent=SHADES[floori(i/3.)]
-	var here=z==g.layout.zone
+	var workplace=g.town.team.worker.find(i)
+	var here=z==g.layout.zone and workplace<0
 	var happy=tick<joy_until
+	var pose=Crew.perform(i,1.-(joy_until-tick)/1.8,true) if happy else Crew.resting(i,tick)
 	rect(169,84,1102,642,36,Color("743f2c"),GOLD,3,18)
 	rect(178,93,1084,620,30,FACE,GOLD,2)
 	rect(743,109,500,586,27,Color("fffbef"),Color("f0d5af"),2)
@@ -288,13 +294,16 @@ func album():
 		var y=191+row*166
 		var lit=target("passport"+str(j),x,y,156,152) or i==j
 		rect(x,y,156,152,20,Color(["e4f0d7","d7f2f5","f1e3fc"][row]) if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
-		friend_sprite(j,1 if lit and happy and j==i else 0,Vector2(x+78,y+53),94.)
+		paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+78,y+53),94.)
 		word(x,y+111,156,FRIENDS.NAMES[j],19)
-		word(x,y+135,156,Layout.REGIONS[f.location[j]],14,SHADES[f.location[j]])
+		word(x,y+135,156,"值班中" if j in g.town.team.worker else Layout.REGIONS[f.location[j]],14,SHADES[f.location[j]])
 	word(775,157,429,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],27)
 	word(755,196,472,["森林","海洋","云端"][floori(i/3.)]+"精灵     ♥  亲密度 "+str(f.affection[i]),18,accent)
 	shadow_at(Vector2(992,430),95)
-	friend_sprite(i,1 if happy else 0,Vector2(992,324+4.*sin(tick*3.)),218.)
+	var size=262. if i in [3,4,5] else 238.
+	var portrait_y=426.-size*(Crew.FEET[i]-.5)
+	if i>=3: portrait_y=319.+sin(tick*3.)*5.
+	paint_actor(pose,Vector2(992,portrait_y),size)
 	if happy:
 		for k in 7:
 			var phase=fposmod((1.8-joy_until+tick)*.8+k*.19,1.)
@@ -313,7 +322,9 @@ func album():
 		rect(x,505,129,38,17,SHADES[j] if stamped else Color("f3e6d5"))
 		word(x,524,129,("✓ " if stamped else "")+Layout.REGIONS[j],16,WHITE if stamped else BROWN)
 	word(760,572,466,"三站邮戳已集齐" if f.visited[i]==7 else "一起坐电梯，到新领地收集邮戳",17,BROWN)
-	if here:
+	if workplace>=0:
+		button("findStaff",818,606,350,56,"去"+Town.SHOPS[workplace]+"看它值班",accent,WHITE,19)
+	elif here:
 		button("petFriend",778,606,207,56,FRIENDS.PET[i]+("  ♥" if f.last_pet[i]!=g.day else ""),Color("f5d5a6"),INK,20)
 		button("inviteRide",999,606,207,56,"一起乘电梯" if g.layout.station(z)>=0 else "去安装电梯",accent,WHITE,20)
 	else: button("meet",818,606,350,56,"去"+Layout.REGIONS[z]+"找"+FRIENDS.NAMES[i],accent,WHITE,20)
@@ -325,7 +336,8 @@ func cabin(x,y,h,joy=false):
 	draw_texture_rect(CABIN,Rect2(x-599.5*scale_px,y,1199.*scale_px,h),false)
 	if passenger>=0:
 		shadow_at(Vector2(x,y+h*.874),h*.145)
-		friend_sprite(passenger,1 if joy else 0,Vector2(x,y+h*.705+sin(tick*3.)*2.),h*.342)
+		var height=.874-(Crew.FEET[passenger]-.5)*.38 if passenger<3 else .695+sin(tick*3.)*.011
+		paint_actor(Crew.perform(passenger,ride_time if joy else tick,joy),Vector2(x,y+h*height),h*.38)
 
 func station_panel():
 	var z=g.layout.zone
