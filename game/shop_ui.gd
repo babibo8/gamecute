@@ -1,6 +1,20 @@
 extends "res://game/town_ui.gd"
 const PlushActor=preload("res://game/plush.gd")
 
+const FRIENDS=preload("res://game/travellers.gd")
+const SHEETS=[preload("res://assets/travel/wood.png"),preload("res://assets/travel/wave.png"),preload("res://assets/travel/wind.png")]
+
+func friend_sprite(i,pose,center,size,flip=false):
+	var rect_pos=center-Vector2.ONE*size*.5
+	var dest=Rect2(rect_pos,Vector2(-size if flip else size,size))
+	draw_texture_rect_region(SHEETS[floori(i/3.)],dest,Rect2(418*pose+2,418*(i%3)+2,414,414))
+
+func shopper(i):
+	var pool=g.friends.locals(g.layout.plots[i+1][1])
+	var n=g.town.sold[i]+g.town.served[i]
+	if pool.is_empty() or n%3==2: return g.town.customer(i)
+	return 3+pool[(n-floori(n/3.))%pool.size()]
+
 const OPTIONS=[["杏仁薄片","薄荷叶","奶油花"],["天空蓝","草莓红","蜂蜜金"],["月亮","北斗七星","星云"]]
 const REQUEST=[
 	["想加点脆脆的坚果。","放一片清凉的绿叶吧。","想要白云一样的奶香。"],
@@ -25,7 +39,7 @@ func act(id):
 		return
 	if id.begins_with("serve"):
 		if tick<cheer_until: return
-		customer_id=t.customer(i)
+		customer_id=shopper(i)
 		order_item=int(id.right(1))
 		var bonus=t.serve(i,order_item)
 		if bonus<0: return
@@ -96,7 +110,10 @@ func scene(i,who,happy,serving):
 	if serving or happy:
 		var foot=Vector2(449,738)
 		shadow_at(foot,137.)
-		merchant(who,foot,438.,happy)
+		if who>=3:
+			var y=548.+4.*sin(tick*3.)
+			friend_sprite(who-3,1 if happy else 0,Vector2(449,y),361.)
+		else: merchant(who,foot,438.,happy)
 		if happy:
 			var f=1.-(cheer_until-tick)/1.05
 			var delivery=Vector2(770,top+4).lerp(foot-Vector2(0,113),smoothstep(0.,.75,f))
@@ -106,7 +123,7 @@ func scene(i,who,happy,serving):
 				var dx=cos(j*2.1)*145.
 				word(422+dx,454-f*107-absf(dx)*.3,54,"♥" if j%2 else "✦",22,Color(1.,.87,.54,1.-f))
 		else:
-			var pos=Vector2(326,316 if who==0 else 343)
+			var pos=Vector2(326,288 if who>=3 else (316 if who==0 else 343))
 			rect(pos.x-193,pos.y,386,64,28,FACE,GOLD,2,8)
 			draw_colored_polygon(PackedVector2Array([pos+Vector2(55,62),pos+Vector2(79,83),pos+Vector2(83,62)]),FACE)
 			word(pos.x-190,pos.y+32,380,REQUEST[i][g.town.preference(i)],21)
@@ -125,7 +142,7 @@ func dialog():
 	var n=t.batch[i]
 	var serving=n>0 and t.remaining[i]>0.
 	var happy=cheer_until>tick
-	var who=customer_id if happy else t.customer(i)
+	var who=customer_id if happy else shopper(i)
 	scene(i,who,happy,serving)
 	button("街区",26,24,129,47,"店铺经营",FACE,INK,18)
 	button("mapBack",166,24,127,47,"世界地图",FACE,INK,18)
