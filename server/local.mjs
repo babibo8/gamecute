@@ -7,9 +7,12 @@ import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 
 process.umask(0o077)
-const db=join(homedir(),'Library','Application Support','gamecute-server','galaxy.sqlite')
+const windows=process.platform==='win32'
+const dataRoot=windows ? (process.env.LOCALAPPDATA || join(homedir(),'AppData','Local'))
+                       : join(homedir(),'Library','Application Support')
+const db=join(dataRoot,'gamecute-server','galaxy.sqlite')
 const api=createGalaxy(db)
-const executable=fileURLToPath(new URL('../精灵公寓.app/Contents/MacOS/精灵公寓',import.meta.url))
+const executable=fileURLToPath(new URL(windows?'../GameCute.exe':'../精灵公寓.app/Contents/MacOS/精灵公寓',import.meta.url))
 try {
   api.listen(8791,'127.0.0.1')
   await once(api,'listening')

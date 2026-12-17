@@ -11,9 +11,9 @@ node --test server/main.test.mjs
 node server/main.mjs
 ```
 
-默认地址为 `http://127.0.0.1:8791`。可用 `curl -fsS http://127.0.0.1:8791/health` 检查。默认数据库为工作目录下的 `data/galaxy.sqlite`。用 `GALAXY_DB` 指定持久文件位置，`HOST`、`PORT` 指定监听地址和端口。用 Ctrl+C 停止服务。直接运行与 Mac 试玩包共用同一端口，请只启动其中一个。
+默认地址为 `http://127.0.0.1:8791`。可用 `curl -fsS http://127.0.0.1:8791/health` 检查。默认数据库为工作目录下的 `data/galaxy.sqlite`。用 `GALAXY_DB` 指定持久文件位置，`HOST`、`PORT` 指定监听地址和端口。用 Ctrl+C 停止服务。直接运行与本机试玩包共用同一端口，请只启动其中一个。
 
-Mac 包随附启动脚本，同时拉起本机服务和客户端。数据库固定在 `~/Library/Application Support/gamecute-server/galaxy.sqlite`。默认客户端在登录前不会主动联网。测试其他回环端口时可指定 `GAMECUTE_SERVER=http://127.0.0.1:8891`。远程地址仅允许 HTTPS。本次没有部署公网服务。
+Windows 版通过 `Start-Game.cmd` 同时启动本机服务和客户端，数据库位于 `%LOCALAPPDATA%\gamecute-server\galaxy.sqlite`。Mac 版通过「启动星球广场.command」启动，数据库位于 `~/Library/Application Support/gamecute-server/galaxy.sqlite`。默认客户端在登录前不会主动联网。测试其他回环端口时可指定 `GAMECUTE_SERVER=http://127.0.0.1:8891`。远程地址仅允许 HTTPS。本次没有部署公网服务。
 
 ## 使用容器
 
