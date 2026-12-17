@@ -69,6 +69,10 @@ func run(home):
 		ui.name_box.text_changed.emit(ui.name_box.text)
 		await snap("new")
 		Engine.set_meta("xp0",p.xp())
+		var card=ui.Postcard.encode(g)
+		check(not card.is_empty(),"card encode")
+		Engine.set_meta("test_invite",card)
+		Engine.set_meta("rank0",p.level())
 		stage(1)
 		ui.star_action("submit")
 		return
@@ -102,7 +106,54 @@ func run(home):
 		check(not g.visiting and g.galaxy.active==1 and p.name=="月桂星","visitor back")
 		await button("planet")
 		await button("tab2")
+		await button("tab3")
+		await snap("share")
+		await button("invite")
+		ui.name_box.text="STAR1-broken"
+		await button("submit")
+		check(ui.alert!="" and not ui.switching,"bad code")
+		ui.name_box.text=Engine.get_meta("test_invite")
+		Engine.set_meta("before_trip",FileAccess.get_md5(g.galaxy.path(1)))
 		stage(4)
+		ui.star_action("submit")
+		if not ui.switching:
+			printerr("FAIL postcard ",ui.alert)
+			g.get_tree().quit(1)
+		return
+	if s==4:
+		check(g.visiting and g.postcard_rank==Engine.get_meta("rank0") and p.name=="小熊星","postcard destination")
+		check(g.floors==2 and g.tenants==2 and g.coins==1250 and g.town.bond[0]==0,"no finances")
+		await snap("guest")
+		await button("viewZone2")
+		check(g.layout.zone==1,"postcard sea")
+		g.save()
+		check(FileAccess.get_md5(g.galaxy.path(1))==Engine.get_meta("before_trip"),"postcard preserves host")
+		stage(5)
+		mouse(ui.buttons.returnHome.get_center(),true)
+		return
+	if s==5:
+		check(not g.visiting and p.name=="月桂星","return from postcard")
+		await button("planet")
+		await button("tab2")
+		check(g.galaxy.rows.size()==2,"no imported slot")
+		await button("tab3")
+		stage(6)
+		ui.star_action("example")
+		return
+	if s==6:
+		check(g.visiting and p.name=="松饼星" and g.floors==3 and g.tenants==3,"example")
+		await snap("sample")
+		for z in 3:
+			check(g.layout.station(z)>=0 and g.layout.plots[z+1][1]==z,"lift and shop in each territory")
+			await button("viewZone"+str(z+1))
+			await snap("sample"+str(z))
+		stage(7)
+		mouse(ui.buttons.returnHome.get_center(),true)
+		return
+	if s==7:
+		await button("planet")
+		await button("tab2")
+		stage(8)
 		ui.star_action("choose0")
 		return
 	check(g.galaxy.active==0 and p.name=="小熊星" and g.tenants==2 and g.coins==1350,"restore first")

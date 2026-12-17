@@ -9,6 +9,7 @@ var town=Town.new()
 var galaxy=preload("res://game/galaxy.gd").new()
 var planet=preload("res://game/planet.gd").new()
 var visiting=false
+var postcard_rank=0
 var last_xp=0
 var last_rank=1
 const Leases=preload("res://game/leases.gd")
@@ -172,7 +173,14 @@ func _ready():
 		get_tree().set_meta("window_fitted",true)
 	add_child(chimes)
 	var cfg=ConfigFile.new()
-	if (not demo or test=="stars") and cfg.load(save_path)==OK:
+	if get_tree().has_meta("postcard"):
+		cfg=get_tree().get_meta("postcard")
+		get_tree().remove_meta("postcard")
+		visiting=true
+		postcard_rank=cfg.get_value("postcard","rank")
+	elif not demo or test=="stars":
+		cfg.load(save_path)
+	if cfg.has_section("home"):
 		for key in ["day","hour","coins","floors","tenants","themes"]:
 			set(key,cfg.get_value("home",key,get(key)))
 	town.restore(cfg)

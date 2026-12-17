@@ -1,0 +1,123 @@
+extends RefCounted
+
+# Display data only. Never deserialize engine objects or load a save supplied
+# by a visitor. The resulting ConfigFile lives in memory for one visit.
+const Map=preload("res://game/layout.gd")
+const Plan=preload("res://game/interior.gd")
+const Town=preload("res://game/town.gd")
+const PREFIX="STAR1-"
+const MAX_CODE=16384
+const MAX_DATA=49152
+
+static func encode(g):
+	var floors=[]
+	for room in g.rooms:
+		var furniture=[]
+		for spot in room.plan.spots:
+			furniture.append(null if spot==null else [spot.x,spot.y])
+		floors.append([room.lit,furniture])
+	var plots=[]
+	for item in g.layout.plots:
+		plots.append([item[0],item[1],item[2].x,item[2].y])
+	return pack({"name":g.planet.name,"rank":g.planet.level(),"hour":g.hour,"tenants":g.tenants,
+		"themes":g.themes,"level":g.town.level,"position":g.town.position,"decor":g.town.decor,
+		"location":g.friends.location,"floors":floors,"plots":plots})
+
+static func pack(data):
+	var raw=JSON.stringify(data,"",true,true).to_utf8_buffer()
+	if raw.size()>MAX_DATA: return ""
+	var text=Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_GZIP))
+	if text.length()+PREFIX.length()+12>MAX_CODE: return ""
+	return PREFIX+text.sha256_text().left(12)+text
+
+static func decode(code):
+	code=code.strip_edges()
+	if not code.begins_with(PREFIX) or code.length()>MAX_CODE: return null
+	var body=code.substr(PREFIX.length()+12)
+	if body.is_empty() or code.substr(PREFIX.length(),12)!=body.sha256_text().left(12): return null
+	var zipped=Marshalls.base64_to_raw(body)
+	if zipped.is_empty(): return null
+	var bytes=zipped.decompress_dynamic(MAX_DATA,FileAccess.COMPRESSION_GZIP)
+	if bytes.is_empty(): return null
+	var parsed=JSON.new()
+	if parsed.parse(bytes.get_string_from_utf8())!=OK: return null
+	return validate(parsed.data)
+
+static func number(n,low,high):
+	return (n is float or n is int) and n>=low and n<=high
+
+static func whole(n,low,high):
+	return number(n,low,high) and n==int(n)
+
+static func validate(d):
+	if not d is Dictionary: return null
+	var label=d.get("name")
+	if not label is String or label.strip_edges()=="" or label.length()>10: return null
+	for i in label.length():
+		if label.unicode_at(i)<32: return null
+	if not whole(d.get("rank"),1,100) or not number(d.get("hour"),0,24): return null
+	var floors=d.get("floors")
+	if not floors is Array or floors.size()<1 or floors.size()>3: return null
+	if not whole(d.get("tenants"),1,floors.size()): return null
+	var cfg=ConfigFile.new()
+	cfg.set_value("planet","name",label)
+	cfg.set_value("postcard","rank",int(d.rank))
+	cfg.set_value("home","tenants",int(d.tenants))
+	cfg.set_value("home","floors",floors.size())
+	cfg.set_value("home","hour",float(d.hour))
+	for field in [["themes","home",3,0,2],["level","town",3,0,Town.MAX_LEVEL],
+			["position","town",3,0,2],["decor","town",3,-1,2],["location","travellers",9,0,2]]:
+		var items=d.get(field[0])
+		if not items is Array or items.size()!=field[2]: return null
+		var values=[]
+		for item in items:
+			if not whole(item,field[3],field[4]): return null
+			values.append(int(item))
+		cfg.set_value(field[1],field[0],values)
+	for i in floors.size():
+		var room=floors[i]
+		if not room is Array or room.size()!=2 or not room[0] is bool: return null
+		if not room[1] is Array or room[1].size()!=Plan.HOME.size(): return null
+		var spots=[]
+		for xy in room[1]:
+			if xy==null: spots.append(null)
+			else:
+				if not xy is Array or xy.size()!=2 or not number(xy[0],-7,7) or not number(xy[1],-3,5): return null
+				spots.append(Vector2(xy[0],xy[1]))
+		if not Plan.valid(spots): return null
+		cfg.set_value("rooms",str(i),spots)
+		cfg.set_value("lights",str(i),room[0])
+	var plots=d.get("plots")
+	if not plots is Array or plots.size()<4 or plots.size()>Map.LIMIT: return null
+	var placed=[]
+	for item in plots:
+		if not item is Array or item.size()!=4: return null
+		if not whole(item[0],0,Map.LABELS.size()-1) or not whole(item[1],0,2): return null
+		if not number(item[2],0,1440) or not number(item[3],0,810): return null
+		placed.append([int(item[0]),int(item[1]),Vector2(item[2],item[3])])
+	cfg.set_value("world","plots",placed)
+	var layout=Map.new()
+	layout.plots=[]
+	layout.restore(cfg)
+	if layout.plots.is_empty(): return null
+	return cfg
+
+# A built-in postcard so a single player can try visiting immediately.
+static func example():
+	var layout=Map.new()
+	layout.put(Map.LIFT,Vector2(1324,418))
+	layout.zone=1
+	layout.put(2,Vector2(698,366))
+	layout.zone=2
+	layout.put(3,Vector2(1080,454))
+	var g={"layout":layout,"hour":19.5,"tenants":3,"themes":[0,1,2],"rooms":[],
+		"planet":preload("res://game/planet.gd").new(),"town":Town.new(),
+		"friends":preload("res://game/travellers.gd").new()}
+	g.planet.name="松饼星"
+	g.town.level=[2,1,1]
+	g.town.decor=[0,1,2]
+	g.town.position=[0,1,2]
+	for preset in Plan.DEFAULTS: g.rooms.append({"lit":true,"plan":{"spots":preset}})
+	g.planet.sync({"day":1,"floors":3,"tenants":3,"layout":layout,"town":g.town,
+		"friends":g.friends,"ties":{"pairs":{}}},true)
+	return encode(g)

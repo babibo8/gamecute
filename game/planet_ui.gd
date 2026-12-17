@@ -1,5 +1,6 @@
 extends "res://game/design_ui.gd"
 
+const Postcard=preload("res://game/postcard.gd")
 const STAR="我的星球"
 const SKY=Color("24234e")
 const STARDUST=Color("ffda87")
@@ -77,11 +78,11 @@ func start_form(mode):
 	name_box=LineEdit.new()
 	name_box.position=Vector2(709,354)
 	name_box.size=Vector2(492,65)
-	name_box.placeholder_text="输入星球名字"
-	name_box.max_length=10
+	name_box.placeholder_text="在这里粘贴 STAR1- 开头的邀请码" if mode=="invite" else "输入星球名字"
+	name_box.max_length=Postcard.MAX_CODE+1 if mode=="invite" else 10
 	name_box.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	name_box.add_theme_font_override("font",font)
-	name_box.add_theme_font_size_override("font_size",25)
+	name_box.add_theme_font_size_override("font_size",19 if mode=="invite" else 25)
 	name_box.add_theme_color_override("font_color",INK)
 	name_box.add_theme_color_override("font_placeholder_color",BROWN)
 	name_box.add_theme_color_override("caret_color",INK)
@@ -107,6 +108,18 @@ func cancel_form():
 func confirm_form():
 	if switching or form=="": return
 	var label=name_box.text.strip_edges()
+	if form=="invite":
+		var card=Postcard.decode(label)
+		if not card:
+			alert="邀请码无效，请粘贴完整的星球邀请函"
+			return
+		if g.save()!=OK:
+			alert="保存失败，暂时不能出发"
+			return
+		switching=true
+		g.get_tree().set_meta("postcard",card)
+		g.get_tree().reload_current_scene.call_deferred()
+		return
 	alert=g.galaxy.name_error(label,g.galaxy.active if form=="rename" else -1)
 	if alert!="": return
 	if form=="rename":
@@ -172,7 +185,17 @@ func star_action(id):
 	var p=g.planet
 	var n=int(id.right(1))
 	if id=="starClose": close_star()
-	elif id=="rename" or id=="create": start_form(id)
+	elif id in ["rename","create","invite"]: start_form(id)
+	elif id=="example":
+		start_form("invite")
+		name_box.text=Postcard.example()
+		confirm_form()
+	elif id=="share":
+		var code=Postcard.encode(g)
+		if code.is_empty(): notify("星球太大，暂时无法生成邀请函")
+		else:
+			DisplayServer.clipboard_set(code)
+			notify("邀请函已复制，发给朋友就可以了")
 	elif id=="cancelName": cancel_form()
 	elif id=="submit": confirm_form()
 	elif id.begins_with("tab"): tab_index=n
@@ -298,18 +321,19 @@ func _draw():
 		word(x-31,776,62,"Lv.%d"%p.SKIN_AT[k] if locked else p.SKINS[k],14,LILAC)
 	rect(601,52,749,704,34,FACE,GOLD,3,14)
 	button("starClose",1275,76,46,44,"×",Color("f3d9b4"),INK,25)
-	for j in 3:
+	for j in 4:
 		var on=tab_index==j
-		button("tab"+str(j),641+j*191,93,176,52,["每日任务","成就称号","本机星球榜"][j],TEAL if on else Color("f5dfbf"),WHITE if on else INK,21)
-	if p.finished.size()>p.claimed.size(): dot(806,100,7,CORAL)
+		button("tab"+str(j),638+j*156,93,144,52,["每日任务","成就称号","本机星球榜","星球邀请函"][j],TEAL if on else Color("f5dfbf"),WHITE if on else INK,19)
+	if p.finished.size()>p.claimed.size(): dot(772,100,7,CORAL)
 	for i in p.BADGES.size():
 		if p.earned(i) and i not in p.medals:
-			dot(997,100,7,CORAL)
+			dot(928,100,7,CORAL)
 			break
 	if form!="": draw_form()
 	elif tab_index==0: draw_daily(p)
 	elif tab_index==1: draw_badges(p)
-	else: draw_ranks()
+	elif tab_index==2: draw_ranks()
+	else: draw_invites()
 	if toast_time>0:
 		rect(680,10,575,45,22,TEAL)
 		word(680,32,575,toast,18,WHITE)
@@ -379,7 +403,34 @@ func draw_ranks():
 	if g.galaxy.free_slot()>=0: button("create",1100,667,198,51,"＋ 新建星球",TEAL,WHITE,20)
 	else: word(1099,694,204,"已建满 6 颗星球",18,BROWN)
 
+func draw_invites():
+	rect(643,194,664,217,24,Color("fffaf0"),Color("efcb9c"),2)
+	planet_icon(720,274,37,g.planet.PAINT[g.planet.skin])
+	word(794,252,430,"邀请朋友来做客",25,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(794,297,442,"把邀请码发给朋友，分享此刻的公寓和领地。",18,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+	button("share",792,333,366,52,"复制我的星球邀请函",TEAL,WHITE,20)
+	rect(643,432,664,212,24,Color("fffaf0"),Color("efcb9c"),2)
+	rect(675,482,90,63,12,Color("ffe6a3"),Color("cd8b55"),3,4)
+	for side in [-1,1]:
+		line(720+side*40,539,720,507,Color("eeb977"),3)
+		line(720+side*42,488,720,518,Color("cd8b55"),3)
+	dot(720,516,15,Color("b85642"))
+	dot(720,514,14,CORAL)
+	sparkle(720,514,10,STARDUST)
+	word(794,486,430,"去朋友的星球",25,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(794,531,454,"收到邀请码后，粘贴到这里就能出发。",18,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+	button("invite",792,563,366,52,"用邀请码参观",Color("ffda95"),INK,20)
+	word(641,695,433,"离线快照  ·  只读参观，不占名额，不参与排名",17,BROWN)
+	button("example",1083,671,221,46,"参观示范星球「松饼星」",Color("f3d9b4"),INK,17)
+
 func draw_form():
+	if form=="invite":
+		word(640,252,628,"打开星球邀请函",30)
+		word(640,307,628,"粘贴朋友发来的完整邀请码，参观后可返回自己的星球。",18,BROWN)
+		word(640,463,628,alert,17,CORAL)
+		button("cancelName",713,528,219,55,"取消",Color("f4dbbb"))
+		button("submit",971,528,219,55,"出发参观",TEAL,WHITE)
+		return
 	var create=form=="create"
 	word(640,252,628,"创建独立星球" if create else "为星球改名",30)
 	word(640,307,628,"每颗星球拥有独立的房屋、金币、租客与等级。" if create else "更换名字会保留现有进度。",18,BROWN)
@@ -393,7 +444,9 @@ func draw_tour():
 	buttons.clear()
 	if panel=="世界地图": super.dialog()
 	rect(21,20,385,54,26,SKY,STARDUST,2)
-	word(27,47,372,"参观中   ·   "+g.planet.name+"   Lv.%d"%g.planet.level(),20,WHITE)
+	var rank=g.postcard_rank if g.postcard_rank else g.planet.level()
+	var label="邀请函" if g.postcard_rank else "参观中"
+	word(27,47,372,"%s   ·   %s   Lv.%d"%[label,g.planet.name,rank],19,WHITE)
 	for j in 4:
 		var active=panel=="" if j==0 else panel!="" and g.layout.zone==j-1
 		button("viewZone"+str(j),430+155*j,22,146,48,["公寓","雪松森林","珊瑚海","云上花园"][j],TEAL if active else FACE,WHITE if active else INK,19)
