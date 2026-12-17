@@ -247,7 +247,7 @@ func draw_locals():
 				draw_arc(center+Vector2(.38+sin(k+u*5)*.07,-u*.72)*s,2.+u*4,0,TAU,16,Color(1.,1.,1.,1.-u),1.5,true)
 		if arrival or lit:
 			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
-		else: paint_actor(motion[0],center,s,motion[2])
+		else: paint_actor(motion[0],center+Vector2(motion[3]*s,0),s,motion[2])
 		if show_labels or lit or arrival:
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)

@@ -6,6 +6,12 @@ func run(home):
 	g.set_process(false)
 	g.set_process_input(false)
 	g.chimes.muted=true
+	if g.run_args.has("--hands"):
+		await RenderingServer.frame_post_draw
+		await check_cast([0,3,6])
+		print("CONTACT TEST failures=",issues)
+		g.get_tree().quit(issues)
+		return
 	var t=g.town
 	var team=t.team
 	await RenderingServer.frame_post_draw
@@ -22,7 +28,7 @@ func run(home):
 	check(ui.panel=="店内","store")
 	g.advance_clock(.4)
 	await RenderingServer.frame_post_draw
-	ui.tick+=1.8
+	ui.tick+=2.0
 	await shot("clerk")
 	check(t.batch[0]==1,"automatic preparation")
 	await button("serve"+str(t.preference(0)))
@@ -76,12 +82,12 @@ func run(home):
 
 # Compare working poses against the three counter heights at the same
 # point of the serving motion. The player's saved town is never used.
-func check_cast():
+func check_cast(actors=range(9)):
 	ui.set_process(false)
 	ui.toast_time=0.
 	ui.cheer_until=0.
 	ui.panel="店内"
-	for actor in 9:
+	for actor in actors:
 		for clip in ui.Crew.COUNTS:
 			for k in ui.Crew.COUNTS[clip]:
 				var frame=ui.Crew.frame(actor,clip,k)
@@ -97,7 +103,30 @@ func check_cast():
 		await RenderingServer.frame_post_draw
 		var snapshot=g.get_viewport().get_texture().get_image()
 		check(snapshot.save_png("res://.tools/counter_%d.png"%actor)==OK,"save counter")
+		await check_counter(actor,store)
 		if g.run_args.has("--record"): await record_counter(actor,store)
+
+func check_counter(actor,store):
+	var base=ui.tick
+	var last=Vector2.ZERO
+	for index in ui.Crew.COUNTS.work:
+		ui.tick=(3.25*20.+index*1.68/(ui.Crew.COUNTS.work-1))/ui.Crew.TEMPO[actor]
+		ui.queue_redraw()
+		await RenderingServer.frame_post_draw
+		var lift=ui.Crew.tray_lift(index)
+		var item=g.town.preference(store)
+		var contact=ui.on_tray+Vector2(0,ui.BASELINE[store][item]*ui.DISH_ITEM_SIZE)
+		var expected=Vector2(716,ui.COUNTER_Y[store]+8)+Vector2(-11,-32)*lift
+		if index<=5 or index>=16: check(is_zero_approx(lift),"resting plate")
+		if index in [11,12]: check(is_equal_approx(lift,1.),"full lift")
+		check(contact.distance_to(expected)<.1,"plate contact %d/%d"%[actor,index])
+		if index: check(contact.distance_to(last)<14.,"plate jump %d/%d"%[actor,index])
+		last=contact
+		if index in [0,5,8,11,17]:
+			var capture=g.get_viewport().get_texture().get_image()
+			var tile=capture.get_region(Rect2i(524,int(ui.COUNTER_Y[store])-288,396,320))
+			tile.save_png("res://.tools/grip_%d_%d.png"%[actor,index])
+	ui.tick=base
 
 func record_counter(actor,store):
 	var path="res://.tools/staff_cast"

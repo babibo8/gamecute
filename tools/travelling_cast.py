@@ -10,7 +10,7 @@ from sculpt import vec, mix, ramp, rings
 FUR = ['b56b3d','ffe0b3','d97731','ffadae','7eb9ec','fff5ed','ffd151','fff1e5','89d8af']
 CREAM, GOLD = 'fff1da','ffbf46'
 PARTS = [(-1,'L'),(1,'R')]
-LENGTH = dict(idle=10, blink=3, cheer=9, work=9, turn=5, move=12)
+LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12)
 
 
 def body(r,i):
@@ -105,6 +105,12 @@ def bake(scene,cam,args,obj,light,Studio,emit):
     r.grooms=defaultdict(list)
     r.rng=np.random.default_rng(912+i)
     body(r,i)
+    # The forepaw tucks inside the sleeve in the relaxed pose.
+    if i in (0,1,2,8):
+        for k,s in PARTS:
+            r.oval(s+'Paw',(0,0,0),(.164,.159,.192),FUR[i],fur=.022)
+            for d in (-1,0,1):
+                r.oval(s+'Paw',(.071*d,-.018,.133),(.059,.08,.056),FUR[i],fur=.012)
     root=obj('Body pivot')
     marine=i in (3,4,5)
     head=obj('Neck',parent=root,pos=(0,1.715,.038))
@@ -117,13 +123,14 @@ def bake(scene,cam,args,obj,light,Studio,emit):
     for k,s in PARTS:
         joint(s+'Ear',head,(k*(.84 if i==3 else .574),.054 if i==3 else .478,-.095))
         joint(s+'Arm',root,(k*.518,1.288 if marine else .948,.159))
+        joint(s+'Paw',root,(0,0,0))
         joint(s+'Wing',root,(k*.506,.867,-.174))
         joint(s+'Foot',root,(k*.269,.189,.115))
     emit(r,pivots)
     scene.render.use_persistent_data=True
     scene.cycles.use_animated_seed=False
     scene.cycles.seed=377
-    cam.data.ortho_scale=[3.19,3.59,3.66,3.81,4.08,3.95,3.52,3.53,3.52][i]
+    cam.data.ortho_scale=SCALE[i]
     cy=1.41 if i==1 else (1.56 if marine else 1.312)
     cam.location=(0,-9.,cy+.92)
     cam.rotation_euler=(Vector((0,0,cy))-cam.location).to_track_quat('-Z','Y').to_euler()
@@ -140,25 +147,91 @@ def bake(scene,cam,args,obj,light,Studio,emit):
             bpy.ops.render.render(write_still=True)
 
 
+SCALE = [3.19,3.59,3.66,3.81,4.08,3.95,3.52,3.53,3.52]
+
+
+def envelope(t,start,peak,hold,end):
+    return float(ramp((t-start)/(peak-start))*ramp((end-t)/(end-hold)))
+
+
+def gesture(i,k,s,joints,reach,lift,joy,flutter,lead):
+    # Invert the orthographic shop camera at the depth of the serving rim.
+    # Left and right contacts stay on the same rigid dish throughout its lift.
+    marine=i in (3,4,5)
+    bird=i in (6,7)
+    px=(316 if i<3 else 356)/SCALE[i]
+    center=1.56 if marine else (1.41 if i==1 else 1.312)
+    height=97 if i<3 else (92 if marine else 81)
+    depth=.716 if not bird else .614
+    contact=Vector(((k*50.-11.*lift)/px,-depth,
+                    center+(6.-height+32.*lift)/px+.1022*depth))
+    if bird:
+        wing=joints[s+'Wing']
+        # Fold from the shoulder, with the leading feathers following the rim.
+        origin=Vector((k*.506,.174,.867))
+        wing.location=origin.lerp(Vector((k*.54,-.11,.82)),reach)
+        neutral=wing.rotation_euler.to_quaternion()
+        axis=neutral @ Vector((k*.71,-.05,.055))
+        direction=contact-wing.location
+        q=axis.rotation_difference(direction) @ neutral
+        wing.rotation_euler=neutral.slerp(q,reach).to_euler()
+        wing.scale.x=1.+reach*(direction.length/.71-1.)
+        return
+    arm=joints[s+'Arm']
+    neutral=arm.rotation_euler.to_quaternion()
+    if marine:
+        fin=neutral @ Vector((k*.238,-.13,-.395))
+        arm.location.y=-.16-.182*reach
+        arm.location.z=1.288-.106*reach
+        direction=contact-arm.location
+        q=fin.rotation_difference(direction) @ neutral
+        arm.rotation_euler=neutral.slerp(q,reach).to_euler()
+        arm.scale=Vector((1,1,1))*(1.+reach*(min(1.11,direction.length/.49)-1.))
+        return
+    paw=joints[s+'Paw']
+    # Keep the shoulder planted, round the elbow to the outside and turn
+    # the wrist inward. Never slide the whole arm forward through the torso.
+    origin=arm.location.copy()
+    relaxed=neutral @ Vector((0,-.074,-.383))
+    weight=max(reach,joy)
+    wave=Vector((k*(.90+.084*flutter),-.45,1.14+.18*flutter))
+    other=Vector((k*.354,-.676,.827+.058*flutter))
+    goal=contact if reach else (wave if lead else other)
+    hand=(origin+relaxed).lerp(goal,weight)
+    elbow=origin.lerp(hand,.54)+Vector((k*.128,.032,-.094))*weight
+    q=relaxed.rotation_difference(elbow-origin) @ neutral
+    arm.rotation_euler=q.to_euler()
+    arm.scale.z=1.-.08*weight
+    paw.location=hand
+    paw.rotation_euler=Vector((0,-1,0)).rotation_difference(hand-elbow).to_euler()
+    paw.scale=Vector((1,1,1))*(.27+.73*weight)
+    bpy.data.objects[s+'Paw'].hide_render=weight<.01
+
+
 def pose(i,root,head,joints,clip,j,n):
     move=clip=='move'
     u=.5-.5*cos(pi*j/(n-1))
     a=tau*j/n
     walk=move and i<3
     turn=1 if move else u if clip=='turn' else 0
-    happy=u if clip=='cheer' else 0
-    work=u if clip=='work' else 0
+    t=j/(n-1)
+    happy=envelope(t,.02,.39,.59,1.) if clip=='cheer' else 0.
+    work=envelope(t,0.,.27,.75,1.) if clip=='work' else 0.
+    lift=envelope(t,.25,.52,.60,.79) if clip=='work' else 0.
+    flutter=sin(t*tau*2.1)*happy
+    dip=envelope(t,0.,.12,.13,.29) if clip=='cheer' else 0.
+    bounce=envelope(t,.16,.36,.38,.62) if clip=='cheer' else 0.
     idle=u if clip=='idle' else 0
     wave=sin(a) if move else 0
     look=[.18,-.17,.2,-.16,.19,-.17,.17,-.21,.164][i]
     root.rotation_euler=(-.064*turn if i<3 else .094*wave,.048*wave,turn*(1.14 if i<3 else .96))
     root.location.x=.314*turn if i in (3,4,5) else (.54*turn if i==2 else (.20*turn if i==8 else 0.))
     root.location.z=.059*wave**2 if walk else .081*wave
-    root.location.z+=.136*sin(pi*happy)-.044*work
-    head.rotation_euler=(.067+.063*idle-.169*work+.13*happy,
-                         look*(idle+1.25*happy)-.098*wave+.115*work,
-                         -.108*idle-.31*work-.069*wave)
-    head.location.z=1.715+.044*idle-.05*work
+    root.location.z+=.132*bounce-.022*dip
+    head.rotation_euler=(.067+.063*idle+.159*work-.19*lift-.070*happy+.14*dip,
+                         look*(idle+1.25*happy)-.098*wave+.084*work-.085*flutter,
+                         -.108*idle-.121*work-.069*wave+.09*happy)
+    head.location.z=1.715+.044*idle-.059*work+.083*lift-.057*dip
     # Close about the eye line; the lids meet in an embroidered arc.
     blinking=clip=='blink'
     aperture=(.43,.0,.62)[j] if blinking else 1.
@@ -168,23 +241,41 @@ def pose(i,root,head,joints,clip,j,n):
     eyes='Doze' if aperture==0 else 'Cheer' if happy>.23 else 'Eyes'
     for name in ('Eyes','Cheer','Doze'): bpy.data.objects[name].hide_render=name!=eyes
     for k,s in PARTS:
+        lead=k==(-1 if i in (0,2,4,7) else 1)
+        reach=envelope(t,.0 if lead else .037,.21 if lead else .25,.81 if lead else .79,1.) if clip=='work' else 0.
+        joy=envelope(t,.10 if lead else .17,.35 if lead else .42,.68 if lead else .58,1.) if clip=='cheer' else 0.
         if s+'Ear' in joints:
             joints[s+'Ear'].rotation_euler.y=k*(.086+.15*idle+.226*happy+.143*wave)
         if s+'Foot' in joints:
             foot=joints[s+'Foot']
-            foot.location.z=.189+(.195*max(k*wave,0.)-root.location.z if walk else .045*k*wave)
-            foot.location.y=-.115+(.231*k*cos(a) if walk else 0.)
+            foot.location.z=.189+.045*k*wave
+            foot.location.y=-.115
             foot.rotation_euler.x=.35*k*wave
+            if walk:
+                # Swing through, then plant and travel back at a constant rate.
+                phase=(j/n+(.5 if k==1 else 0.))%1.
+                step=(phase*2.)%1.
+                swing=phase>=.5
+                stride=.54
+                forward=stride*(step-.5-sin(tau*step)/tau if swing else .5-step)
+                height=.157*sin(pi*step) if swing else 0.
+                # Cancel the body lean and bounce during ground contact.
+                foot.location.z=.189+height-root.location.z-.064*(.115+forward)+.013*k*wave
+                foot.location.y-=forward
+                foot.rotation_euler.x=.064-(.305*sin(pi*step) if swing else 0.)
         if s+'Arm' in joints:
             arm=joints[s+'Arm']
-            arm.rotation_euler=(-.23-.12*idle-1.59*work-1.36*happy+k*.68*wave,
-                                k*(.17+.75*happy+.31*wave),-k*.88*work)
-            arm.location.y=-.16-.28*work
+            arm.rotation_euler=(-.23-.12*idle+k*.68*wave,k*(.17+.31*wave),0.)
+            if walk:
+                arm.rotation_euler.x=-.36-.54*k*cos(a-.16)
+            arm.location.y=-.16
             if i in (3,4,5):
-                arm.rotation_euler.y+=k*(.361+.304*idle+.16*wave)
-                arm.rotation_euler.x-=.274
+                arm.rotation_euler.y+=k*(.361+.304*idle+.16*wave+.54*joy)
+                arm.rotation_euler.x-=.274+joy*(.52+.43*flutter*(1 if lead else -.56))
         if s+'Wing' in joints:
-            joints[s+'Wing'].rotation_euler=(.14,k*(-.26+.52*wave+.283*idle+.48*happy),-k*(.91*work+.22))
+            wing=joints[s+'Wing']
+            wing.rotation_euler=(.14,k*(-.26+.52*wave+.283*idle+joy*(.12+.56*flutter)),-k*(.22+.23*joy))
+        gesture(i,k,s,joints,reach,lift,joy,flutter,lead)
     if 'Tail' in joints:
         tail=joints['Tail']
         tail.rotation_euler=(.159*wave,.206*wave-.135*idle-.25*happy,.35*wave-.16*idle+1.81*turn)

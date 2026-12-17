@@ -20,6 +20,11 @@ var last_shopper=-1
 var last_store=-1
 var last_counter_frame=-1.
 var arrival_time=-5.
+const WALK_IN=1.60
+const FACE_FRONT=.23
+const TRAVEL=583.
+const COUNTER_X=449.
+const THANKS_TIME=1.05
 
 func panel_bounds():
 	if panel=="店内": return Rect2(0,0,1440,810)
@@ -37,10 +42,11 @@ func act(id):
 		if tick<cheer_until: return
 		customer_id=shopper(i)
 		order_item=int(id.right(1))
+		pickup=on_tray if t.team.worker[i]>=0 else Vector2(794,COUNTER_Y[i]+4)
 		var bonus=t.serve(i,order_item)
 		if bonus<0: return
 		if bonus:
-			cheer_until=tick+1.05
+			cheer_until=maxf(tick,arrival_time+WALK_IN+FACE_FRONT)+THANKS_TIME
 			g.chimes.ding([784,988,1175])
 			notify("正是我想要的！   小费 +%d"%bonus)
 		else:
@@ -62,7 +68,7 @@ func shadow_at(foot,r):
 	for k in 10: dot(0.,0.,r*(1.-k*.062),Color(.18,.047,.043,.078))
 	draw_set_transform(Vector2.ZERO)
 
-func merchant(idx,foot,h,happy,host=false):
+func merchant(idx,foot,h,happy,host=false,elapsed=10.):
 	var time=tick+(.95 if host else 0.)
 	var cycle=fmod(time/2.28,1.)
 	var blink=cycle>.63 and cycle<.695
@@ -73,9 +79,19 @@ func merchant(idx,foot,h,happy,host=false):
 		phase=fmod(time,5.)/1.85
 	if happy:
 		clip="pet"
-		phase=clampf(1.-(cheer_until-tick)/1.05,0.,1.)
+		phase=clampf(1.-(cheer_until-tick)/THANKS_TIME,0.,1.)
+	if elapsed<WALK_IN:
+		clip="right"
+		phase=elapsed/WALK_IN
+	elif elapsed<WALK_IN+FACE_FRONT:
+		clip="face_r"
+		phase=1.-(elapsed-WALK_IN)/FACE_FRONT
 	var seq=PlushActor.sequence(idx,clip)
 	var frame=int((cycle-.63)*45.) if clip=="blink" else roundi((seq.size()-1)*(1.-absf(phase*2.-1.)))
+	if clip=="right":
+		var steps=roundi(TRAVEL*PlushActor.HEIGHT/(h*PlushActor.STRIDE))
+		frame=roundi(phase*steps*seq.size())%seq.size()
+	elif clip=="face_r": frame=roundi(phase*(seq.size()-1))
 	var tex=seq[frame]
 	var w=h*float(tex.get_width())/tex.get_height()
 	draw_texture_rect(tex,Rect2(foot.x-w/2,foot.y-h*.938,w,h),false,Color("fff5e8"))
@@ -84,6 +100,36 @@ func product(i,j,center,diameter):
 	var side=Vector2.ONE*diameter
 	var uv=Rect2(418*j+4,418*i+3,410,410)
 	draw_texture_rect_region(GOODS_ATLAS,Rect2(center-side*.5,side),uv)
+
+# Use the opaque bottom of each item, not the transparent sprite bounds,
+# to seat it on the porcelain. Top of the shop counter is our height datum.
+const BASELINE=[[.376,.376,.410],[.454,.463,.461],[.402,.405,.402]]
+const DISH_ITEM_SIZE=63.
+var pickup=Vector2.ZERO
+var on_tray=Vector2.ZERO
+
+func plate(center,lift):
+	var ground=Vector2(center.x,center.y+8.+lift*32.)
+	draw_set_transform(ground,0.,Vector2(1.,.19))
+	for j in 9:
+		dot(0,0,52.+lift*7.-j*3.,Color(.20,.075,.014,.085-.047*lift))
+	draw_set_transform(Vector2.ZERO)
+	for k in [-1,1]:
+		var inner=center+Vector2(k*37.,1.)
+		var outer=center+Vector2(k*49.,-5.)
+		draw_line(inner,outer,Color("9b542e"),6.,true)
+		draw_line(inner-Vector2(0,1),outer-Vector2(0,1),GOLD,4.,true)
+		draw_line(inner-Vector2(0,2),outer-Vector2(0,2),FACE,1.4,true)
+	draw_set_transform(center,0.,Vector2(1.,.225))
+	dot(0,18,38,Color("8e4427"))
+	dot(0,11,42,Color("c78045"))
+	dot(0,6,44,Color("ffe6ac"))
+	dot(0,0,45,Color("dd923e"))
+	dot(0,0,42,Color("ffefc5"))
+	dot(0,0,36,Color("eabba0"))
+	dot(0,1,34,Color("fff0cf"))
+	draw_set_transform(Vector2.ZERO)
+	shadow_at(center+Vector2(0,1),32.)
 
 func scene(i,who,happy,serving):
 	var top=COUNTER_Y[i]
@@ -95,61 +141,76 @@ func scene(i,who,happy,serving):
 		dot(x,y,1.+sin(j+tick),Color(1.,.86,.49,.4))
 	# Keep the merchant behind the counter by drawing its front edge again.
 	var t=g.town
+	var waiting=happy and cheer_until-tick>THANKS_TIME
 	var staff=t.team.worker[i]
+	var lift=0.
 	if staff>=0:
-		var cycle=fposmod(tick*Crew.TEMPO[staff],3.25)
+		var pose=Crew.counter_pose(staff,tick)
+		lift=pose[1]
 		var size=316. if staff<3 else 356.
-		var marine=staff in [3,4,5]
-		var y=top-(97. if staff<3 else (92. if marine else 81.))
-		var phase=1.-(cheer_until-tick)/1.05 if happy else cycle/1.68
-		var tex=Crew.perform(staff,phase,happy,true) if cycle<1.68 or happy else Crew.breathe(staff,(cycle-1.68)*2.16/1.57)
-		paint_actor(tex,Vector2(716,y),size)
-		if cycle<1.68 and not happy:
-			var reach=sin(phase*PI)
-			var tray=Vector2(-72.,-58.) if marine else Vector2(-55.,-84.)
-			product(i,t.preference(i),Vector2(711,top+38.)+tray*reach,75.)
+		var y=top-(97. if staff<3 else (92. if staff<6 else 81.))
+		paint_actor(pose[0],Vector2(716,y),size)
 	elif serving or happy:
 		merchant(i,Vector2(716,top+42),351.,happy,true)
 	var v=top/810.
 	draw_texture_rect_region(photo,Rect2(0,top,1440,810-top),
 			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()))
+	var tray=Vector2(716,top+8.)+Vector2(-11,-32)*lift
+	var item=t.preference(i)
+	on_tray=tray-Vector2(0,BASELINE[i][item]*DISH_ITEM_SIZE)
+	if staff>=0:
+		plate(tray,lift)
+		if waiting: pickup=tray-Vector2(0,BASELINE[i][order_item]*DISH_ITEM_SIZE)
+		if not happy: product(i,item,on_tray,DISH_ITEM_SIZE)
 	var on_display=clampi(g.town.level[i],1,3)
 	for j in on_display:
-		var loc=Vector2(886-j*68.,top+21)
+		var loc=Vector2([886,803,574][j],top+21)
 		shadow_at(loc,49.)
 		product(i,(j+1)%3,loc-Vector2(0,35),86.)
 	# Customers already waiting when entering a shop stay at the counter.
 	# A new local customer approaches on foot, by flight or by swimming.
 	var guest=who if serving or happy else -1
-	if last_store!=i or tick-last_counter_frame>.13 or happy: arrival_time=-5.
+	if last_store!=i or tick-last_counter_frame>.2: arrival_time=-5.
 	elif guest!=last_shopper: arrival_time=tick
 	last_store=i
 	last_shopper=guest
 	last_counter_frame=tick
 	if serving or happy:
 		var elapsed=tick-arrival_time
-		var approach=clampf(elapsed/1.52,0.,1.) if who>=3 else 1.
-		var foot=Vector2(449.-583.*(1.-approach),738)
+		var approach=clampf(elapsed/WALK_IN,0.,1.)
+		var foot=Vector2(COUNTER_X-TRAVEL*(1.-approach),738)
 		shadow_at(foot,98.)
 		if who>=3:
 			var actor=who-3
 			var size=306. if actor<3 else 339.
 			var y=foot.y-size*(Crew.FEET[actor]-.5)
 			if actor>=3: y+=sin(tick*3.)*5.-46.
-			var tex=Crew.perform(actor,1.-(cheer_until-tick)/1.05,true) if happy else Crew.resting(actor,tick)
+			var tex
+			if happy and not waiting:
+				tex=Crew.perform(actor,1.-(cheer_until-tick)/THANKS_TIME,true)
+			else:
+				var rest=maxf(0.,elapsed-WALK_IN-FACE_FRONT)
+				tex=Crew.breathe(actor,rest*Crew.TEMPO[actor])
+			var shift=0.
 			if approach<1.:
-				var stride=583.*approach/(size*.318) if actor<3 else elapsed*1.44
-				tex=Crew.frame(actor,"move",floori(stride*12.)%12)
-			elif elapsed<1.75:
-				tex=Crew.frame(actor,"turn",roundi(4.*(1.75-elapsed)/.23))
-			paint_actor(tex,Vector2(foot.x,y),size)
-		else: merchant(who,foot,346.,happy)
+				tex=Crew.frame(actor,"move",Crew.step_index(actor,approach,TRAVEL,size,WALK_IN))
+				shift=Crew.PIVOT_X[actor]
+			elif elapsed<WALK_IN+FACE_FRONT:
+				var index=roundi(4.*(WALK_IN+FACE_FRONT-elapsed)/FACE_FRONT)
+				tex=Crew.frame(actor,"turn",index)
+				shift=Crew.turn_shift(actor,index)
+			paint_actor(tex,Vector2(foot.x-shift*size,y),size)
+		else: merchant(who,foot,346.,happy and not waiting,false,elapsed)
 		if happy:
-			var f=1.-(cheer_until-tick)/1.05
-			var delivery=Vector2(794,top+4).lerp(foot+Vector2(68,-91),smoothstep(0.,.68,f))
-			delivery.y-=45.*sin(PI*minf(1.,f/.68))
-			product(i,order_item,delivery,92.)
-			for j in 5:
+			var f=maxf(0.,1.-(cheer_until-tick)/THANKS_TIME)
+			var progress=smoothstep(0.,.68,f)
+			var receive=Vector2(55,-91)
+			if who in [6,7,8]: receive=Vector2(49,-115)
+			elif who>=9: receive=Vector2(48,-137)
+			var delivery=pickup.lerp(foot+receive,progress)
+			delivery.y-=32.*sin(PI*progress)
+			product(i,order_item,delivery,lerpf(DISH_ITEM_SIZE,88.,progress))
+			for j in (0 if waiting else 5):
 				var dx=cos(j*2.1)*145.
 				word(422+dx,454-f*107-absf(dx)*.3,54,"♥" if j%2 else "✦",22,Color(1.,.87,.54,1.-f))
 		elif approach>.72:
@@ -157,7 +218,7 @@ func scene(i,who,happy,serving):
 			rect(pos.x-193,pos.y,386,64,28,FACE,GOLD,2,8)
 			draw_colored_polygon(PackedVector2Array([pos+Vector2(55,62),pos+Vector2(79,83),pos+Vector2(83,62)]),FACE)
 			word(pos.x-190,pos.y+32,380,REQUEST[i][g.town.preference(i)],21)
-	else:
+	elif staff<0:
 		for j in 3:
 			var loc=Vector2(532+j*67,top+22)
 			shadow_at(loc,44.)
