@@ -6,6 +6,8 @@ const Spirit=preload("res://game/spirit.gd")
 const H=Room.HEIGHT
 const Town=preload("res://game/town.gd")
 var town=Town.new()
+const Leases=preload("res://game/leases.gd")
+var leases=Leases.new()
 var layout=preload("res://game/layout.gd").new()
 var friends=preload("res://game/travellers.gd").new()
 var visit
@@ -102,6 +104,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--lease-test":"lease_flow",
 	"--lift-test":"lift","--lift-tour":"lift_tour",
 	"--world-tour":"world_tour",
 	"--world-test":"world",
@@ -121,6 +124,7 @@ func _ready():
 		for key in ["day","hour","coins","floors","tenants","themes"]:
 			set(key,cfg.get_value("home",key,get(key)))
 	town.restore(cfg)
+	leases.restore(cfg,tenants,day,hour)
 	layout.restore(cfg)
 	friends.restore(cfg)
 	for i in 3: themes[i]=clampi(themes[i],0,2)
@@ -379,9 +383,7 @@ func cost():
 	return [0,450,800,0][floors]
 
 func income():
-	var rent=0
-	for i in tenants: rent+=HUD.RENTS[i]
-	return rent
+	return leases.income(tenants)
 
 func expand():
 	if building or floors>=3 or coins<cost(): return
@@ -404,7 +406,17 @@ func expand():
 	ui.notify("新房间准备好了，点击招租邀请精灵")
 
 func invite():
-	if building or tenants>=floors: return
+	if tenants>=floors: return false
+	return agree(tenants,Leases.BASE[tenants],Leases.PREFERRED[tenants])
+
+func agree(i,price,length):
+	if building or i<0 or i>tenants or i>=floors: return false
+	if not leases.sign(i,price,length,town.bond[i],day,hour): return false
+	if i<tenants:
+		chimes.ding([659,784,1047])
+		ui.notify(Spirit.NAMES[i]+"签好租约啦，每天 %d 金币，共 %d 天"%[price,length])
+		save()
+		return true
 	guest.queue_free()
 	guest=null
 	var pet=add_pet(tenants)
@@ -416,20 +428,37 @@ func invite():
 	arrive()
 	ui.notify("欢迎"+Spirit.NAMES[tenants-1]+"住进 "+str(tenants)+" 楼！")
 	save()
+	return true
+
+func dawn():
+	var paid=leases.collect(day,tenants)
+	if paid>0:
+		town.log_entry(day,"公寓租金    +%d"%paid)
+		coins+=paid
+	var note="清晨收租   +%d 金币"%paid
+	if leases.pending(tenants): note+="    ·    有租约到期，等你续谈"
+	ui.notify(note)
+
+func advance_clock(hours):
+	var settled=false
+	var left=hours
+	while left>0.:
+		var before=hour
+		var elapsed=minf(left,24.-before)
+		hour+=elapsed
+		left-=elapsed
+		if before<6. and hour>=6.:
+			dawn()
+			settled=true
+		if hour>=24.:
+			day+=1
+			hour=0.
+			ui.notify("新的一天，信箱里有精灵的来信")
+	if settled: save()
 
 func advance(hours):
 	town.advance(hours)
-	var old=hour
-	hour+=hours
-	if old<6. and hour>=6.:
-		var paid=income()
-		town.log_entry(day,"公寓租金    +%d"%paid)
-		coins+=paid
-		ui.notify("早安，房东！今天收到 %d 金币"%income())
-	if hour>=24.:
-		day+=1
-		ui.notify("新的一天，信箱里有精灵的来信")
-		hour-=24.
+	advance_clock(hours)
 	for pet in pets:
 		var p=screen(pet,1.67)
 		pet.look=(ui.pointer-p)*Vector2(1,-1)/310.
@@ -451,6 +480,7 @@ func save():
 		cfg.set_value("needs",str(pet.idx),pet.needs)
 		cfg.set_value("routine",str(pet.idx),Vector3(pet.position.x,pet.goal,pet.timer))
 	town.write(cfg)
+	leases.write(cfg)
 	layout.write(cfg)
 	friends.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)

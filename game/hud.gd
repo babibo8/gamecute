@@ -7,7 +7,6 @@ const INK=Color("5b3328")
 const BROWN=Color("9c6850")
 const CORAL=Color("d4544e")
 const TEAL=Color("387975")
-const RENTS=[80,110,150]
 const STYLES=["莓果奶油","薄荷森林","星空蓝莓"]
 var font=SystemFont.new()
 var g
@@ -186,7 +185,7 @@ func bar():
 		rect(x,y,103,81,22,FACE,GOLD,3,5)
 		icon(s,x+51,y+28)
 		word(x,y+61,103,s,20)
-		if i==0 and g.guest:
+		if (i==0 and g.guest) or (i==3 and g.leases.pending(g.tenants)):
 			dot(x+92,y+8,10,WHITE)
 			dot(x+92,y+8,8,CORAL)
 	button("view",25,742,126,43,"全景" if g.zoom>1.01 else "近看",FACE,INK,18)
@@ -215,20 +214,23 @@ func character_card():
 		word([383,574,375,552,605,393][j],[271,532,478,243,316,529][j],24,"✦",16+j*2,WHITE)
 	rect(401,514,188,12,6,shade)
 	draw_texture_rect(PORTRAITS[i],Rect2(340,223 if i==0 else 237,310,310),false)
-	rect(401,554,188,41,20,FACE)
-	word(401,574,188,g.Spirit.KINDS[i],21,INK)
+	if visitor:
+		rect(401,554,188,41,20,FACE)
+		word(401,574,188,g.Spirit.KINDS[i],21,INK)
+	else: word(350,603,288,g.Spirit.KINDS[i],18,INK)
 	button("close",1049,196,45,40,"×",Color("f4daba"),INK,25)
 	word(691,230,290,g.Spirit.NAMES[i],37,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	if not visitor: word(862,230,171,"亲密度  %d"%g.town.bond[i],18,CORAL)
 	var info="入住申请" if visitor else "%d 楼    ·    %s"%[i+1,g.pets[i].activity_label()]
-	word(692,278,370,info+"    ·    日租 %d 金币"%RENTS[i],20,TEAL,HORIZONTAL_ALIGNMENT_LEFT)
+	word(692,278,370,info+("    ·    期望日租 %d"%g.Leases.BASE[i] if visitor else ("    ·    待续约" if g.leases.remaining[i]==0 else "    ·    日租 %d 金币"%g.leases.rate[i])),20,TEAL,HORIZONTAL_ALIGNMENT_LEFT)
 	line(692,310,1073,310,GOLD,1.5)
 	if visitor:
 		word(681,373,391,["","“ 房东，我想住在有花的房间里。”","“ 房东，我想每天都能看见星星。”"][i],20)
 		var avail=g.floors>i
 		word(683,462,391,"还有 %d 间空房"%(g.floors-i) if avail else "房间住满了，扩建后可以入住。",20,BROWN)
-		button("invite" if avail else "build",686,529,390,63,"邀请入住" if avail else "去加盖一层",TEAL,WHITE)
+		button("invite" if avail else "build",686,529,390,63,"商量房租和租期" if avail else "去加盖一层",TEAL,WHITE)
 	else:
+		button("contract"+str(i),383,538,224,42,"查看租约" if g.leases.remaining[i]>0 else ("商量续租" if g.leases.remaining[i]==0 else "商量租约"),TEAL,WHITE,19)
 		for k in 3:
 			var value=g.pets[i].needs[k]
 			var y=353+k*46
@@ -275,10 +277,11 @@ func dialog():
 			for i in g.floors:
 				var pet=g.pets[i] if i<idx else null
 				var txt="%d 楼     "%(i+1)
-				if pet: txt+=pet.NAMES[i]+"     "+pet.activity_label()+"     "+str(RENTS[i])+" / 日"
+				if pet: txt+=pet.NAMES[i]+"    "+pet.activity_label()+"    "+("待续约" if g.leases.remaining[i]==0 else str(g.leases.rate[i])+" / 日")
 				else: txt+="空房   ·   邀请精灵入住"
 				button("pet"+str(i),510,294+i*76,420,58,txt,Color("f8dfbc"))
-			word(480,564,480,"每天清晨 06:00 收租   ·   合计 %d 金币"%g.income(),19,BROWN)
+			word(480,533,480,"每天清晨 06:00 收租   ·   合计 %d 金币"%g.income(),19,BROWN)
+			button("contracts",514,567,412,47,"租约与续租",TEAL,WHITE,19)
 		"房东手册":
 			for i in 6:
 				word(493,302+i*46,454,["信箱里有心愿，完成后记得领谢礼","在租客档案里请邻居来串门","吃草莓、浇花和看雪能为店铺备货","街区可开店接单，账本可查看收支","滚轮缩放，拖动平移，空格暂停","H 切换沉浸模式，Esc 返回全景"][i],19)
@@ -306,13 +309,10 @@ func act(id):
 		"raise":
 			if g.floors>=3: return
 			if g.coins<g.cost():
-				notify("还差 %d 金币，清晨六点会收到租金"%(g.cost()-g.coins))
+				notify("还差 %d 金币，可以先完成心愿或经营店铺"%(g.cost()-g.coins))
 				return
 			panel=""
 			g.expand()
-		"invite":
-			panel=""
-			g.invite()
 		"lamp": g.switch_lamp(selected)
 		"visitHome":
 			panel=""

@@ -32,6 +32,8 @@ var map_shop=false
 func bar():
 	super.bar()
 	button("world",345,27,181,47,"       世界地图",FACE,INK,19)
+	var due=g.leases.pending(g.tenants)
+	button("contracts",539,27,138,47,"待续租" if due else "租约",CORAL if due else FACE,WHITE if due else INK,19)
 	draw_texture_rect_region(HOUSES,Rect2(355,28,43,43),Rect2(0,0,627,627))
 
 func open_world():

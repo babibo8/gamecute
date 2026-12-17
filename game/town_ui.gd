@@ -1,4 +1,4 @@
-extends "res://game/hud.gd"
+extends "res://game/lease_ui.gd"
 
 const Town=preload("res://game/town.gd")
 const TINT=[Color("cc514f"),Color("408676"),Color("635796")]
@@ -95,7 +95,7 @@ func accounts():
 		var y=407+i*52
 		word(326,y,150,Town.SHOPS[i],19,BROWN)
 		word(486,y,184,"累计售出 %d 份"%t.sold[i] if t.level[i] else "未开店",19)
-	button("街区",351,571,300,51,"去街区看看",TEAL,WHITE)
+	button("contracts",351,571,300,51,"查看租约",TEAL,WHITE)
 	rect(714,257,410,378,22,Color("fae7c9"))
 	word(714,295,410,"最近的收支",23)
 	for i in t.ledger.size(): word(719,348+i*47,400,t.ledger[i],18)

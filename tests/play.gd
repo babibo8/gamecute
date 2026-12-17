@@ -31,6 +31,9 @@ func run(game):
 	check(g.floors==2 and g.coins==800 and not g.building,"add floor")
 	await tap(550,745)
 	await tap(882,550)
+	check(g.tenants==1 and g.ui.panel=="商量租约","negotiate before entry")
+	await tap(1010,652)
+	await tap(1010,652)
 	check(g.tenants==2,"move in")
 	g.ui.toast_time=0.
 	await g.capture("two")
@@ -48,6 +51,7 @@ func run(game):
 	g.advance(.15)
 	g.advance(.038)
 	check(g.pets[0].action==2,"sleep")
+	g.day+=1
 	g.hour=5.95
 	g.advance(.12)
 	check(g.coins==990,"collect once per day")
