@@ -219,6 +219,7 @@ func character_card():
 	word(401,574,188,g.Spirit.KINDS[i],21,INK)
 	button("close",1049,196,45,40,"×",Color("f4daba"),INK,25)
 	word(691,230,290,g.Spirit.NAMES[i],37,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	if not visitor: word(862,230,171,"亲密度  %d"%g.town.bond[i],18,CORAL)
 	var info="入住申请" if visitor else "%d 楼    ·    %s"%[i+1,g.pets[i].activity_label()]
 	word(692,278,370,info+"    ·    日租 %d 金币"%RENTS[i],20,TEAL,HORIZONTAL_ALIGNMENT_LEFT)
 	line(692,310,1073,310,GOLD,1.5)
@@ -236,7 +237,9 @@ func character_card():
 			rect(764,y-8,maxf(3.,value*2.38),16,8,[CORAL,TEAL,Color("e6a23e")][k])
 			word(1010,y,62,str(roundi(value)),18)
 			button("do"+str(k),686+k*133,496,123,48,["摸摸头","喂草莓","休息"][k],Color("f6d7b4"),INK,19)
-		button("follow",686,561,390,48,"近距离观察",TEAL,WHITE)
+		button("follow",686,561,188 if g.tenants>=2 else 390,48,"近距离观察",TEAL,WHITE)
+		if g.tenants>=2:
+			button("visitHome",886,561,190,48,"请"+g.Spirit.NAMES[(i+1)%g.tenants]+"串门",Color("ffce89"),INK,18)
 
 func dialog():
 	if has_portrait():
@@ -278,7 +281,7 @@ func dialog():
 			word(480,564,480,"每天清晨 06:00 收租   ·   合计 %d 金币"%g.income(),19,BROWN)
 		"房东手册":
 			for i in 6:
-				word(493,302+i*46,454,["点击精灵摸摸头，点床或点心桌互动","点击书架、盆栽、窗户或吊灯试试","滚轮缩放，拖动平移，双击空白复位","空格暂停，左上角调整时间速度","H 键切换沉浸模式，Esc 返回","自动存档   ·   每天 06:00 收租"][i],19)
+				word(493,302+i*46,454,["信箱里有心愿，完成后记得领谢礼","在租客档案里请邻居来串门","吃草莓、浇花和看雪能为店铺备货","街区可开店接单，账本可查看收支","滚轮缩放，拖动平移，空格暂停","H 切换沉浸模式，Esc 返回全景"][i],19)
 			button("sound",515,567,194,46,"音效关" if g.chimes.muted else "音效开",Color("f4daba"))
 			button("close2",724,567,201,46,"知道了",TEAL,WHITE)
 
@@ -311,6 +314,9 @@ func act(id):
 			panel=""
 			g.invite()
 		"lamp": g.switch_lamp(selected)
+		"visitHome":
+			panel=""
+			g.invite_neighbor(selected)
 		"follow":
 			panel=""
 			g.watch(selected)

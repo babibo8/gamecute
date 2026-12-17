@@ -30,7 +30,7 @@ func run(g):
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dest))
 	var total=0
 	for key in pet.COUNTS:
-		for texture in pet.frames[key]:
+		for texture in g.Plush.sequence(0,key):
 			if not texture:
 				verify(false,"Missing "+key)
 				continue

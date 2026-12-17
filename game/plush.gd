@@ -10,7 +10,23 @@ const COUNTS={"idle":16,"blink":3,"tilt":12,"pet":14,"right":16,"left":16,
 	"face_r":5,"face_l":5,"eat":13,"sleep":10,"read":11,"water":10,"snow":10}
 const CLIPS=["idle","eat","sleep","read","water","snow"]
 const PERIOD=[2.28,1.45,2.81,2.08,1.66,2.37]
-static var frames={}
+const FOLDERS=["naifu","lili","xingmian"]
+# Share clips across visitor, resident and shop views. Keep only recent clips
+# so the full 423-frame collection doesn't have to be uploaded at startup.
+static var cache=[{},{},{}]
+
+static func sequence(actor,key):
+	var seen=cache[actor]
+	var frames=seen.get(key,[])
+	if frames.is_empty():
+		for n in COUNTS[key]:
+			frames.append(load("res://assets/%s/%s/%02d.png"%[FOLDERS[actor],key,n]))
+		if seen.size()>=7: seen.erase(seen.keys()[0])
+	else:
+		seen.erase(key)
+	seen[key]=frames
+	return frames
+
 var image=Sprite3D.new()
 var pivot=Node3D.new()
 var pillow_shadow=Node3D.new()
@@ -25,16 +41,15 @@ var frame_index=-1
 var awake=0.
 var light_level=1.
 var previous=0
+var floor_index=0
+var social_clip=""
+var social_x=0.
+var appear=1.
 var drip=[]
 
 func build(index):
 	idx=index
-	if frames.is_empty():
-		for clip in COUNTS:
-			var sequence=[]
-			for i in COUNTS[clip]:
-				sequence.append(load("res://assets/naifu/%s/%02d.png"%[clip,i]))
-			frames[clip]=sequence
+	floor_index=idx
 	add_child(pivot)
 	pivot.rotation.x=-.168
 	pivot.add_child(image)
@@ -58,7 +73,7 @@ func play_frame(key,number):
 	if played!=key or frame_index!=index:
 		played=key
 		frame_index=index
-		image.texture=frames[key][index]
+		image.texture=sequence(idx,key)[index]
 
 func direct(next,duration=6.):
 	goal=next
@@ -71,7 +86,15 @@ func idle_for(seconds):
 	previous=goal
 	direct(0,seconds)
 
+func at_seat():
+	return absf(social_x-position.x)<.005 and turning==0. and rest==0.
+
+func activity_label():
+	if social_clip!="": return "串门中"
+	return super.activity_label()
+
 func target_x():
+	if social_clip!="": return social_x
 	if goal==4: return 3.83
 	return position.x if goal==0 else POS[goal]
 
@@ -81,11 +104,11 @@ func play_cycle(which,progress):
 	play_frame(which,span-absi(span-tick))
 
 func display_idle(dt):
-	awake+=dt
+	awake=fmod(awake+dt*[1.,1.09,.89][idx],4.86)
 	if awake>=2.28 and awake<3.79:
 		play_cycle("tilt",(awake-2.28)/1.51)
-	elif fmod(awake,3.79)>.38 and fmod(awake,3.79)<.53:
-		play_frame("blink",int((fmod(awake,3.79)-.38)*20.))
+	elif awake>.38 and awake<.53:
+		play_frame("blink",int((awake-.38)*20.))
 	else:
 		play_cycle("idle",awake/2.28)
 
@@ -100,13 +123,19 @@ func place(dt):
 	pillow_shadow.visible=tucked
 	ground.visible=rest<.38
 	ground.scale=Vector3.ONE*(1.-.24*arch)
-	light_level=lerpf(light_level,(1. if get_parent().rooms[0].lit else .71),minf(dt*6.,1.))
-	image.modulate=Color(.93,.953,1.).lerp(Color.WHITE,light_level)*Color(light_level,light_level,light_level,1.)
+	light_level=lerpf(light_level,(1. if visitor or get_parent().rooms[floor_index].lit else .71),minf(dt*6.,1.))
+	appear=minf(1.,appear+dt*3.)
+	image.modulate=Color(.93,.953,1.).lerp(Color.WHITE,light_level)*Color(light_level,light_level,light_level,appear)
 	for i in drip.size():
 		var t=fmod(phase*2.8+float(i)/drip.size(),1.)
 		drip[i].visible=played=="water" and frame_index>=6
 		var lip=.678+.018*(9-frame_index)
 		drip[i].position=Vector3(-1.124-.085*t,lerpf(lip,.455,t*t),.97)
+
+func animate(dt):
+	# A guest waits at the door without depleting needs or collecting stock.
+	display_idle(dt)
+	place(dt)
 
 func step(dt,hour,hours):
 	# Keep the turn, stride and landing events in order during time acceleration.
@@ -135,6 +164,7 @@ func motion(dt,hour,hours):
 			var next=life.choose(needs,hour,2,idx)
 			direct(next,10. if next==2 else 5.9)
 	elif affection>0.:
+		action=0
 		affection=maxf(0.,affection-dt)
 		play_cycle("pet",1.-affection/1.21)
 	elif rest>0.:
@@ -162,6 +192,14 @@ func motion(dt,hour,hours):
 		turning=maxf(turning-dt,0.)
 		play_frame("face_l" if direction<0 else "face_r",roundi(4.*turning/TURN))
 		if turning<=0.: direction=0
+	elif social_clip!="":
+		action=0
+		phase+=dt
+		match social_clip:
+			"eat": play_cycle("eat",phase/PERIOD[1])
+			"read": play_cycle("read",phase/PERIOD[3])
+			"pet": play_cycle("pet",phase/1.2)
+			_: display_idle(dt)
 	else:
 		if goal==5 and window_turn<TURN:
 			window_turn=minf(TURN,window_turn+dt)

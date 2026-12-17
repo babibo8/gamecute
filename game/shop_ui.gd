@@ -1,5 +1,5 @@
 extends "res://game/town_ui.gd"
-const PlushActor=preload("res://game/bunny.gd")
+const PlushActor=preload("res://game/plush.gd")
 
 const OPTIONS=[["杏仁薄片","薄荷叶","奶油花"],["天空蓝","草莓红","蜂蜜金"],["月亮","北斗七星","星云"]]
 const REQUEST=[
@@ -43,15 +43,14 @@ func draw_customer(idx,happy):
 	draw_set_transform(foot,0.,Vector2(1.,.18))
 	for k in 9: dot(0.,0.,128.-k*8,Color(.22,.073,.117,.062))
 	draw_set_transform(Vector2.ZERO)
-	var who=g.pets[idx] if idx<g.tenants else g.guest
-	if who and who.idx==idx and who is PlushActor:
-		var seq=who.frames["pet" if happy else "idle"]
-		var phase=1.-(cheer_until-tick)/1.05 if happy else fmod(tick/2.28,1.)
-		var tex=seq[roundi((seq.size()-1)*(1.-absf(phase*2.-1.)))]
-		var w=h*float(tex.get_width())/tex.get_height()
-		draw_texture_rect(tex,Rect2(foot.x-w/2,foot.y-h*.938,w,h),false)
-	else:
-		draw_texture_rect(PORTRAITS[idx],Rect2(foot.x-176,foot.y-314,352,352),false)
+	var cycle=fmod(tick/2.28,1.)
+	var blink=cycle>.63 and cycle<.695 and not happy
+	var seq=PlushActor.sequence(idx,"pet" if happy else ("blink" if blink else "idle"))
+	var phase=1.-(cheer_until-tick)/1.05 if happy else cycle
+	var frame=int((cycle-.63)*45.) if blink else roundi((seq.size()-1)*(1.-absf(phase*2.-1.)))
+	var tex=seq[frame]
+	var w=h*float(tex.get_width())/tex.get_height()
+	draw_texture_rect(tex,Rect2(foot.x-w/2,foot.y-h*.938,w,h),false)
 
 func dialog():
 	if panel!="店内":

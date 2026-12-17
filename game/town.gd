@@ -13,7 +13,7 @@ const CAP=12
 const REQUESTS=[[1,3,4,5,2],[4,5,1,3,2],[5,2,3,4,1]]
 const LETTERS=["","想吃一颗甜甜的草莓。","可以帮我掖一下被角吗？","想读窗边那本故事书。","陪我给小花浇点水吧。","想看看窗外的雪。"]
 const NOTES=["第一炉草莓塔，给房东留了一块。","第一朵小雏菊，送给房东。","今晚最亮的星星，我画进了书里。"]
-const KEYS=["bond","ready","claimed_day","stock","cooldown","level","batch","remaining","sold","served","tips","position","decor"]
+const KEYS=["bond","ready","claimed_day","stock","cooldown","level","batch","remaining","sold","served","tips","position","decor","requested"]
 var bond=[0,0,0]
 var ready=[false,false,false]
 var claimed_day=[0,0,0]
@@ -28,7 +28,6 @@ var tips=[0,0,0]
 var position=[1,1,1]
 var decor=[-1,-1,-1]
 var ledger=[]
-var last_rent=0
 # Requests are credited only after the resident performs the requested action.
 var requested=[-1,-1,-1]
 var active=[0.,0.,0.]
@@ -38,14 +37,12 @@ var last=[-1,-1,-1]
 func write(cfg):
 	for key in KEYS: cfg.set_value("town",key,get(key).duplicate())
 	cfg.set_value("town","ledger",ledger.duplicate())
-	cfg.set_value("town","last_rent",last_rent)
 
 func restore(cfg):
 	for key in KEYS:
 		var saved=cfg.get_value("town",key,[])
 		if saved is Array and saved.size()==3: set(key,saved.duplicate())
 	ledger=cfg.get_value("town","ledger",[]).duplicate()
-	last_rent=cfg.get_value("town","last_rent",0)
 
 func log_entry(day,text):
 	ledger.push_front("冬 %d 日    %s"%[day,text])

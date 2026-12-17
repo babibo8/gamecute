@@ -202,7 +202,7 @@ func build(i,theme):
 	pendant(4.33,4.362,-.46)
 	lamps.append(lamp(self,-.45,3.673,1.,5.,1.4))
 	pot(self,-6.276,0,1.387,.931)
-	pot(self,2.784 if i==0 else 3.513,0,.72 if i==0 else .12,.538 if i==0 else .876)
+	pot(self,2.784,0,.72,.538)
 	pot(self,-3.059,0,-1.59,.68)
 	accent(ball(self,0,.007,1.09,8.64,.056,3.065,RED),3)
 	ball(self,0,.026,1.09,8.266,.041,2.866,CREAM)
