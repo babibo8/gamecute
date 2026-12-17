@@ -248,6 +248,37 @@ func _process(dt):
 	if lamps.size()>1: lamps[0].light_energy=1.9+.101*sin(clock*3.)
 
 
+# A rolled lip and drooping tips break up the straight silhouette. Both
+# layers share the same branch angles so the snow rests on the needles.
+func fir_mesh(snow):
+	var key="fir_snow" if snow else "fir_tips"
+	if shapes.has(key): return shapes[key]
+	var profile=[Vector2(.03,.02),Vector2(.89,.01),Vector2(1.,.08),Vector2(.90,.27),
+		Vector2(.59,.65),Vector2(.29,1.14),Vector2(.074,1.55),Vector2(.001,1.60)]
+	if snow:
+		profile=[Vector2(.07,.23),Vector2(.78,.22),Vector2(.94,.29),Vector2(.95,.39),
+			Vector2(.83,.55),Vector2(.56,.86),Vector2(.32,1.24),Vector2(.136,1.56),
+			Vector2(.075,1.65),Vector2(.001,1.69)]
+	var steps=96
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in profile.size():
+		var section=profile[row]
+		for k in steps:
+			var angle=k*TAU/steps
+			var tip=.5+.5*cos(angle*9.+.65*sin(angle*4.))
+			var variation=.54*tip+.25*sin(5.*angle)+.21*cos(2.*angle)
+			var r=section.x*(.967+variation*.146)
+			var h=section.y-section.x*section.x*(variation*.31+.058*sin(3.*angle))
+			st.add_vertex(Vector3(r*cos(angle),h,r*sin(angle)))
+			if row>0:
+				var a=(row-1)*steps+k
+				var b=(row-1)*steps+(k+1)%steps
+				for idx in [a,b,a+steps,a+steps,b,b+steps]: st.add_index(idx)
+	st.generate_normals()
+	shapes[key]=st.commit()
+	return shapes[key]
+
 func garden():
 	for i in 15:
 		box(self,i-7,-.644,2.571,.987,.54,.6,["81758c","93879b","756c87"][i%3],.115)
@@ -267,12 +298,15 @@ func garden():
 			ball(yard,x+.048,y+.144,.743,.122,.112,.119,RED)
 		for j in 3:
 			var fir=group(yard,side*(.65+j*.81),0,-2.81-j*.2)
-			fir.scale=Vector3.ONE*[1.,1.31,.85][j]
+			fir.scale=Vector3.ONE*([1.,1.31,.85][j]+.054*side*sin(j*7.))
+			fir.rotation.z=.04*side*cos(j*5.)
 			for i in 4:
-				var w=2.415-.42*i
-				drum(fir,0,.85+.711*i,0,w,1.772,"33505a",0.)
-				drum(fir,0,1.076+.711*i,0,w*.956,1.58,"c2cce9",0.)
-				ball(fir,0,.328+.711*i,0,w*.943,.276,w*.943,"c2cce9")
+				var w=1.21-.21*i
+				var tier=group(fir,0,.08+.711*i,0)
+				tier.scale=Vector3(w,1.,w)
+				tier.rotation.y=i*.875+j*1.23+side
+				part(tier,fir_mesh(false),0,0,0,["29445a","285763","346867","467772"][i])
+				part(tier,fir_mesh(true),0,0,0,["a9bde5","b6c9ee","c5d3f4","d9e5fe"][i])
 	box(self,5.38,-.182,3.08,3.26,.362,1.09,WOOD,.088)
 	for i in 3:
 		box(self,4.918,-.668-i*.125,3.235+i*.396,2.12+i*.235,.218,.53,WOOD)

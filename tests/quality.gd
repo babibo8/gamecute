@@ -79,9 +79,27 @@ func run(home):
 	g.frame(2.)
 	await g.capture("new_close")
 	var pet=g.pets[0]
+	# A neighbour fades in at the door. The custom sprite material must
+	# preserve Sprite3D modulation, including partial alpha.
+	var center=Vector2i(g.screen(pet,1.2))
+	var patch=Rect2i(center-Vector2i(50,50),Vector2i(100,100))
+	var opaque=pixels().get_region(patch).get_data()
+	pet.image.modulate.a=0.
+	await settle()
+	var clear=pixels().get_region(patch).get_data()
+	pet.image.visible=false
+	await settle()
+	var hidden=pixels().get_region(patch).get_data()
+	check(opaque!=clear and clear==hidden,"visitor fade")
+	pet.image.visible=true
+	pet.image.modulate.a=1.
 	var old=pet.image.pixel_size*pet.image.texture.get_height()
 	for clip in pet.COUNTS:
 		pet.play_frame(clip,0)
+		var height=792 if clip in ["idle","blink","tilt"] else 528
+		for actor in 3:
+			for frame in g.Plush.sequence(actor,clip):
+				check(frame.get_height()==height,"frame height "+frame.resource_path)
 		check(is_equal_approx(old,pet.image.pixel_size*pet.image.texture.get_height()),"scale "+clip)
 	pet.play_frame("idle",0)
 	ui.act("world")

@@ -6,7 +6,10 @@ cd "$(dirname "$0")/.."
 studio="${STUDIO_PYTHON:-.tools/studio/bin/python}"
 godot="${GODOT:-.tools/Godot.app/Contents/MacOS/Godot}"
 for actor in 0 1 2; do
-    for group in 'idle blink tilt pet' 'right left face_r face_l' 'eat sleep read' 'water snow'; do
+    # Close-ups spend most of their time on the breathing/tilt cycle.
+    "$studio" tools/studio.py --size 792 --clear --samples 16 --density .93 \
+        --actor "$actor" --clips idle blink tilt "$@"
+    for group in 'pet right left face_r face_l' 'eat sleep read' 'water snow'; do
         "$studio" tools/studio.py --size 528 --clear --samples 14 --density .93 \
             --actor "$actor" --clips $group "$@"
     done
