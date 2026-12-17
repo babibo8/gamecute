@@ -94,6 +94,7 @@ func act(id):
 		region(g.layout.plots[district+1][1])
 		return
 	if panel!="世界地图":
+		if id in ["招租","follow","letterAction","home","visitHome","build"]: map_shop=false
 		if id in ["close","close2","街区"] and map_shop:
 			map_shop=false
 			if id=="close":
@@ -469,6 +470,10 @@ func dialog():
 		elif tool>=Layout.ROAD: hint="按住拖动铺路"
 		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
 		if gesture=="moving": hint="松开鼠标放置   ·   红色位置不可用"
+		if folded and tool<0: hint="拖动物件，或展开素材选择新物件"
+		if tool>=0 and tool<Layout.ROAD and valid_field(world_cursor):
+			var obstacle=layout.blocked(tool,ghost_pos(world_cursor),moving)
+			if obstacle!="": hint=obstacle
 		var w=font.get_string_size(hint,0,-1,17).x+40
 		rect(720-w/2,91,w,36,18,Color("472e29dc"))
 		word(720-w/2,109,w,hint,17,WHITE)

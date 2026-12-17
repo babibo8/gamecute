@@ -100,6 +100,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--world-tour":"world_tour",
 	"--world-test":"world",
 	"--tour":"tour", "--fox-test":"residents", "--residents":"residents",
 	"--village":"village", "--bunny-test":"bunny", "--portraits":"portraits", "--test-play":"play"

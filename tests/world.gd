@@ -104,6 +104,19 @@ func run(home):
 	await button("kind1")
 	await tap(Vector2(344,449))
 	check(g.town.level[0]==1 and m.plots[1][1]==0,"shop state")
+	g.town.stock[0]=2
+	check(g.town.start(0),"start pending order")
+	var pending=g.town.remaining[0]
+	await button("kind1")
+	await button("zone2")
+	await tap(Vector2(1088,470))
+	check(m.plots[1][1]==2 and g.town.batch[0]==2 and g.town.remaining[0]==pending,"live order moved")
+	await button("fold")
+	await button("fold")
+	await button("design")
+	await button("manage")
+	await button("locate")
+	check(ui.panel=="世界地图" and ui.tool==1 and m.zone==2,"district relocation shortcut")
 	g.save_path="user://test-layout.cfg"
 	g.save()
 	var cfg=ConfigFile.new()
