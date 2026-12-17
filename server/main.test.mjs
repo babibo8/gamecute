@@ -1,3 +1,4 @@
+import { inspect } from './planet.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync,rmSync } from 'node:fs'
@@ -88,8 +89,7 @@ test('accounts, CAS, rank, friendship, visits, restart and logout',async t=>{
   await call('board',{},first.token,401)
 })
 
-test('additional apartments preserve independent tenancies and redact payments for visitors', async()=>{
-  const {inspect}=await import('./planet.mjs')
+test('additional apartments preserve independent tenancies and redact payments for visitors', ()=>{
   const state=structuredClone(save)
   const plots=state.world.plots
   plots.push([26,1,[458,540],[[1,3,80,14,14,2],[2,-1,0,0,0,0]]],
@@ -100,4 +100,16 @@ test('additional apartments preserve independent tenancies and redact payments f
     plots.at(-1)[3][0]=row
     assert.throws(()=>inspect(state),/invalid_save/)
   }
+})
+
+test('public suites share furniture without exposing private logs or lease terms',()=>{
+  const state=structuredClone(save)
+  state.household={1:{log:['今天认识了新邻居'],mood:76}}
+  const furniture=[[-5130,-917],[-340,-880],[2470,-2030],[2784,720],null,null,null,null,null,null,null]
+  state.world.plots.push([26,1,[670,450],[[2,1,80,7,6,2,furniture]]])
+  const view=inspect(state).view
+  assert.equal(view.household,undefined)
+  assert.deepEqual(view.plots.at(-1)[4],[[2,1,furniture]])
+  furniture[0]=null
+  assert.throws(()=>inspect(state),/invalid_save/)
 })

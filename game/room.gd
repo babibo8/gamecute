@@ -483,3 +483,38 @@ func foundation(zone):
 		else:
 			ball(base,x,-.75+puff,2.811,1.878,.859,1.616,"fff5fc" if j%2 else "d5dffb")
 	return base
+
+# The sleeper sits behind a raised three-dimensional quilt. The lit seam
+# and fabric roll occlude the feet without masking the face or ears.
+var blanket
+var sleeper
+func bedding(frame,tuck,breath,angle):
+	if tuck<=0.:
+		if sleeper: sleeper.visible=false
+		if blanket: blanket.visible=false
+		return
+	var bed_frame=pieces[Plan.BED]
+	if not sleeper:
+		sleeper=Sprite3D.new()
+		bed_frame.add_child(sleeper)
+		sleeper.material_override=ShaderMaterial.new()
+		sleeper.material_override.shader=preload("res://game/coat.gdshader")
+		sleeper.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		blanket=group(bed_frame)
+		box(blanket,0,0,.584,3.102,.623,1.579,palette[2],.285)
+		box(blanket,0,.245,.194,3.064,.287,.603,CREAM,.133)
+		for j in 11:
+			ball(blanket,(j-5)*.26,.231,.49,.297,.116,.122,MILK)
+		for k in [-1,1]:
+			box(blanket,k*1.269,.312,.892,.057,.044,.727,palette[3])
+	sleeper.visible=true
+	blanket.visible=true
+	blanket.position.y=.891+.378*tuck+.021*breath
+	sleeper.rotation.x=angle
+	sleeper.rotation.z=.12*tuck
+	sleeper.position=Vector3(0,2.61-.391*tuck,-.239)
+	sleeper.pixel_size=(2.93-.17*tuck)/frame.get_height()
+	sleeper.modulate=Color.WHITE.lerp(Color("e3dcff"),tuck)
+	if sleeper.texture!=frame:
+		sleeper.texture=frame
+		sleeper.material_override.set_shader_parameter("frame",frame)

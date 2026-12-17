@@ -19,7 +19,8 @@ var renter=-1
 var quoted_rent=0
 var nights=0
 var counter=-1
-var celebrating=-10.
+const Life=preload("res://game/household.gd")
+var diary_open=false
 var building_page=0
 
 func buildings():
@@ -67,6 +68,7 @@ func enter_room(j):
 	super.enter_room(j)
 	if not in_apartment(): return
 	var units=g.layout.plots[j][3]
+	g.household.sync(g)
 	var initial=0
 	if not g.visiting:
 		for i in units.size():
@@ -78,7 +80,7 @@ func enter_room(j):
 func select_suite(i):
 	level_index=i
 	var row=g.layout.plots[indoor][3][i]
-	celebrating=-10.
+	diary_open=false
 	counter=-1
 	renter=row[Flats.TENANT]
 	if not g.visiting:
@@ -166,7 +168,8 @@ func place_lens(weight):
 	scene_floor=lerpf(scene_floor,y,weight)
 	lens.position=Vector3(0,scene_floor,0)+lens.basis.z*29.
 	backdrop.pixel_size=lens.size*1.03/backdrop.texture.get_height()
-	backdrop.modulate=Color("c9bfde").lerp(Color.WHITE,g.rooms[0].daylight)
+	var light=smoothstep(5.,8.,g.hour)*(1.-smoothstep(16.,20.,g.hour))
+	backdrop.modulate=Color("7778b4").lerp(Color.WHITE,light)
 
 func suite_to_screen(pos):
 	return lens.unproject_position(pos)*Layout.BASE/Vector2(suite_view.size)
@@ -178,8 +181,22 @@ func _process(dt):
 		release_suite()
 		return
 	place_lens(1.-exp(-dt*14.))
-	suite_sun.light_energy=g.sun.light_energy
-	for room in stories: room.daylight=g.rooms[0].daylight
+	suite_sun.light_energy=.28+g.rooms[0].daylight*.82
+	if suite_edit:
+		suite.bedding(null,0.,0.,0.)
+		return
+	for i in stories.size():
+		var room=stories[i]
+		room.daylight=g.rooms[0].daylight
+		var who=g.layout.plots[indoor][3][i][Flats.TENANT]
+		var resident=g.household.tenants.get(who)
+		var tuck=0.
+		if resident and resident.bed and resident.seat>.57 and not resident.away:
+			tuck=smoothstep(.57,1.,resident.seat)
+			room.bedding(g.household.pose(resident)[0],tuck,sin(resident.elapsed*2.),lens.rotation.x)
+		else: room.bedding(null,0.,0.,0.)
+		var asleep=tuck>.92
+		if room.lit==asleep: room.lights(not asleep)
 
 func release_suite():
 	if not suite_view: return
@@ -222,6 +239,21 @@ func act(id):
 			enter_room(j)
 			focus_suite(mini(int(id.right(1)),plot[3].size()-1))
 			return
+	if in_apartment() and not g.visiting:
+		match id:
+			"suiteSpeed":
+				g.speed=(g.speed+1)%4
+				return
+			"flatDiary","closeDiary":
+				diary_open=not diary_open
+				return
+			"flatInvite","diaryInvite":
+				if g.household.invite(renter,g):
+					diary_open=false
+					if g.speed==0: g.speed=1
+					notify("邻居正在准备过来啦")
+				else: notify("需要同栋有两位醒着又空闲的租客")
+				return
 	if not in_apartment() or id=="mapBack":
 		super.act(id)
 		return
@@ -255,9 +287,15 @@ func act(id):
 			build_cutaway()
 		"flatPet":
 			if renter<0 or row[Flats.TENANT]!=renter: return
-			celebrating=tick
+			var pet=g.household.tenants.get(renter)
+			if not pet or pet.away: return
+			if pet.goal==Life.NAP:
+				notify("轻一点，"+FRIENDS.NAMES[renter]+"睡着啦")
+				return
+			pet.happy=1.
 			if g.friends.pet(renter,g.day):
 				g.planet.mark("travel")
+				pet.data.mood=minf(100.,pet.data.mood+6.)
 				notify(FRIENDS.NAMES[renter]+" 亲密度 +1")
 			else: notify(FRIENDS.THANKS[renter])
 		_:
@@ -290,7 +328,8 @@ func act(id):
 						notify("房东，每天 %d 金币可以吗？"%counter)
 						return
 					counter=-1
-					celebrating=tick
+					g.household.sync(g)
+					g.household.tenants[renter].happy=1.
 					notify("%s 签好了 %d 天的租约"%[FRIENDS.NAMES[renter],nights])
 					g.chimes.ding([659,784,1047])
 				_: return
@@ -298,40 +337,96 @@ func act(id):
 	if id in ["flatRaise","flatSign"]:
 		g.layout.undo_stack.clear()
 		g.layout.redo_stack.clear()
+	g.household.sync(g)
 	g.save()
+
+func resident_spot(p):
+	var spot=Vector3(p.x,p.floor*Suite.HEIGHT+.065,2.12)
+	if p.seat>0.:
+		var bed=p.bed
+		var pos=p.spots[Suite.Plan.BED if bed else Suite.Plan.CHAIR]
+		if pos!=null:
+			var ease=smoothstep(0.,1.,p.seat)
+			spot.z=lerpf(spot.z,pos.y+.44,ease)
+			spot.y+=(1.24 if bed else .68)*ease+.31*sin(PI*ease)
+	return spot
+
+func draw_resident(p,scale_factor):
+	if p.away: return
+	var i=p.floor
+	if i>=stories.size() or not stories[i].visible: return
+	var pose=g.household.pose(p)
+	var h=(3.12 if p.id<3 else 3.52)*scale_factor
+	var foot=suite_to_screen(resident_spot(p))
+	var lift=(.43+sin(p.clock*2.75)*.065)*(1.-p.seat) if p.id>=3 else 0.
+	var center=foot-Vector2((-1 if pose[1] else 1)*pose[2]*h,h*(Crew.FEET[p.id]-.5)+lift*scale_factor)
+	var tucked=p.bed and p.seat>.57
+	if not tucked: shadow_at(foot,scale_factor*(.83-.19*lift))
+	var tint=Color.WHITE if stories[i].lit else Color("beb2dc")
+	tint.a=clampf(p.fade,0.,1.)
+	if not tucked: draw_texture_rect(pose[0],Rect2(center-Vector2.ONE*h*.5,Vector2(-h if pose[1] else h,h)),false,tint)
+	if not overview and not g.visiting and p.id==renter and not diary_open:
+		target("flatPet",center.x-103,center.y-100,206,200)
+	if p.goal==Life.NAP and p.seat>.9:
+		for j in 3:
+			var t=fposmod(p.clock*.43+j*.333,1.)
+			var a=center+Vector2(.24+.09*sin(PI*t),-.15-.21*t)*h
+			word(a.x-14,a.y,28,"z",roundi(clampf(h*.109,15.,26.)*(1.-.25*t)),Color(1.,.96,.78,sin(PI*t)))
+	elif not overview:
+		var say=g.household.speech(p)
+		if say!="":
+			var x=clampf(center.x-119,18.,1184.)
+			rect(x,center.y-178,238,45,20,FACE,GOLD,2,5)
+			word(x,center.y-156,238,say,18)
 
 func draw_tenants(units):
 	var scale_factor=810./lens.size
 	for i in units.size():
-		if not stories[i].visible: continue
-		var resident=units[i][Flats.TENANT]
-		var who=resident
-		if i==level_index and not overview: who=renter
-		var at_work=resident>=0 and not g.visiting and resident in g.town.team.worker
-		var floor_y=i*Suite.HEIGHT
-		var center=suite_to_screen(Vector3(0,floor_y+2.45,2.))
+		var who=units[i][Flats.TENANT]
+		var resident=g.household.tenants.get(who)
 		if overview and not g.visiting:
+			var center=suite_to_screen(Vector3(0,i*Suite.HEIGHT+2.45,2.))
 			var left=center.x-7.35*scale_factor
 			var y=center.y
-			var name="空房" if resident<0 else FRIENDS.NAMES[resident]
-			var description="待招租" if resident<0 else ("上班中" if at_work else "在家")
+			var name="空房" if who<0 else FRIENDS.NAMES[who]
+			var description="待招租" if not resident else g.household.label(resident)
 			var x=left-188.
 			rect(x,y-37,151,74,20,FACE,TEAL if i==level_index else GOLD,3,6)
 			word(x,y-13,151,"%d楼  %s"%[i+1,name],18)
 			word(x,y+14,151,description,16,TEAL)
 			target("focusSuite"+str(i),x,y-36,151,72)
 			target("roomZoom"+str(i),left,y-scale_factor*2.52,14.7*scale_factor,scale_factor*5.15)
-		if who<0 or at_work: continue
-		var elapsed=tick-celebrating if i==level_index else 10.
-		var h=(3.12 if who<3 else 3.52)*scale_factor
-		var pose=Crew.patrol(who,tick+who,300.) if resident>=0 and elapsed>1. else [Crew.perform(who,elapsed if elapsed<1. else tick,elapsed<1.),0.,false,0.]
-		var foot=suite_to_screen(Vector3(pose[1]/84.,floor_y+.062,2.06))
-		var actor=foot-Vector2(pose[3]*h,h*(Crew.FEET[who]-.5))
-		if who>=3: actor.y+=(sin(tick*2.7)*.068-.43)*scale_factor
-		shadow_at(foot,scale_factor*.89)
-		paint_actor(pose[0],actor,h,pose[2])
-		if not overview and resident>=0 and not g.visiting:
-			target("flatPet",actor.x-117,actor.y-110,234,225)
+		if resident: draw_resident(resident,scale_factor)
+	if renter>=0 and not overview and units[level_index][Flats.TENANT]<0:
+		var foot=suite_to_screen(Vector3(0,level_index*Suite.HEIGHT+.06,2.06))
+		var size=(3.12 if renter<3 else 3.52)*scale_factor
+		var center=foot-Vector2(0.,size*(Crew.FEET[renter]-.5))
+		if renter>=3: center.y+=sin(tick*2.7)*6.-35.
+		shadow_at(foot,scale_factor*.84)
+		paint_actor(Crew.resting(renter,tick),center,size)
+
+func draw_diary(p):
+	var d=p.data
+	var x=1024
+	rect(x,143,390,482,28,FACE,GOLD,2,9)
+	word(x+12,183,315,FRIENDS.NAMES[p.id]+"   ·   "+g.household.label(p),23,TEAL)
+	button("closeDiary",x+331,158,40,38,"×",HONEY,INK,23)
+	word(x+10,221,370,Life.PROFILE[p.id],18)
+	var times=[Life.WAKE[p.id],Life.BEDTIME[p.id]]
+	word(x+10,252,370,"%02d:%02d 起床    ·    %02d:%02d 睡觉"%[int(times[0]),int(times[0]*60)%60,int(times[1]),int(times[1]*60)%60],17,BROWN)
+	for k in 3:
+		var pos=x+26+116*k
+		var score=[d.full,d.energy,d.mood][k]
+		word(pos,297,102,["饱腹","精力","心情"][k]+"  "+str(roundi(score)),16)
+		rect(pos,316,101,9,4,Color("eed8b8"))
+		rect(pos,316,maxf(1.,score),9,4,[CORAL,TEAL,Color("d49737")][k])
+	line(x+28,352,x+362,352,GOLD,1.)
+	for j in mini(d.log.size(),4): word(x+15,381+j*32,360,d.log[j],16,BROWN)
+	if d.log.is_empty(): word(x+15,415,360,"今天的第一件趣事会是什么呢？",18,BROWN)
+	var friend=g.household.partner(p,g)
+	var can_invite=not p.busy and not p.away and p.goal!=Life.NAP and not g.household.night(p,g.hour) and friend>=0
+	var text="邀请"+FRIENDS.NAMES[friend]+"喝茶" if can_invite else "等邻居和我都有空再约吧"
+	button("diaryInvite",x+34,543,322,52,text,TEAL if can_invite else HONEY,WHITE if can_invite else BROWN,18)
 
 func draw_room():
 	if not in_apartment():
@@ -354,7 +449,9 @@ func draw_room():
 	button("flatFurnish",196,24,160,49,"自由布置",TEAL,WHITE,19)
 	button("mapBack",25,24,160,49,"‹  世界地图",FACE,INK,20)
 	rect(1176,23,239,51,24,FACE,GOLD,2,6)
-	word(1176,48,239,"%d 金币"%g.coins,21)
+	word(1178,48,127,"%d 金币"%g.coins,18)
+	button("suiteSpeed",1306,29,100,37,"%02d:%02d  %s"%[int(g.hour),int(g.hour*60)%60,["Ⅱ","1×","3×","8×"][g.speed]],TEAL,WHITE,14)
+	if occupied and diary_open and g.household.tenants.has(renter): draw_diary(g.household.tenants[renter])
 	rect(75,664,1290,109,30,FACE,GOLD,2,7)
 	button("flatStyle",93,681,188,74,"风格 · "+STYLES[row[0]],WASH[row[0]],INK,18)
 	if units.size()<3:
@@ -365,7 +462,10 @@ func draw_room():
 		return
 	var name=FRIENDS.NAMES[renter]
 	if row[Flats.LEFT]>0:
-		word(300,718,820,"%s%s    ·    %d 金币 / 天    ·    剩余 %d 天    ·    每天 06:00 收租"%[name,"（上班中）" if renter in g.town.team.worker else "",row[2],row[4]],22)
+		var status=g.household.label(g.household.tenants[renter])
+		word(292,718,495,"%s  ·  %s     %d 金币 / 天  ·  剩 %d 天"%[name,status,row[2],row[4]],19)
+		button("flatDiary",799,689,149,57,"生活手帐",HONEY,INK,18)
+		button("flatInvite",964,689,157,57,"请邻居喝茶",TEAL,WHITE,18)
 		return
 	if occupied:
 		word(298,698,191,name+" · 到期",19)

@@ -72,6 +72,8 @@ func run(home):
 		g.add_floor(1)
 		g.roof.position.y=g.H*2
 		g.invite()
+		g.household.sync(g)
+		g.household.state(2).log.append("今天认识了新邻居")
 		g.coins=1134
 		g.town.upgrade(0,1000,2,1)
 		g.town.hire(0,0,4,1000,1)
@@ -96,7 +98,7 @@ func run(home):
 		res=await other.call_api("visit",{"name":"maple"})
 		var guest=ui.Postcard.validate(res.view)
 		check(guest and guest.get_value("world","plots").slice(0,-1)==g.layout.plots.slice(0,-1) and guest.get_value("world","plots")[-1][3]==[[0,2,g.layout.plots[-1][3][0][6]]] and guest.get_value("world","sides")==[2,1,1],"expanded friend")
-		check(res.view.floors.size()==2 and not res.view.has("coins") and not res.view.has("leases"),"guest view")
+		check(res.view.floors.size()==2 and not res.view.has("coins") and not res.view.has("leases") and not res.view.has("household"),"guest view")
 		await button("tab3")
 		await wait_ui()
 		check(ui.rows.size()==1 and ui.rows[0].relation=="friend","friends")
@@ -129,6 +131,7 @@ func run(home):
 		next(5,"sign")
 		return
 	check(g.layout.sides==[2,1,1] and g.layout.plots[-2]==[0,0,Vector2(2550,1170),1] and g.layout.plots[-1][3][0].slice(0,6)==[0,2,80,7,7,2] and g.layout.Flats.furniture(g.layout.plots[-1][3][0])[0].is_equal_approx(ui.Plan.NOOK[0]),"cloud land reload")
+	check(g.household.state(2).log.has("今天认识了新邻居"),"daily life round trip")
 	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134,"login from server")
 	check(g.town.team.worker[0]==0 and g.town.team.hours[0]==4. and g.ties.level(1,2)==1,"payroll and friends")
 	var second=preload("res://game/star_net.gd").new()

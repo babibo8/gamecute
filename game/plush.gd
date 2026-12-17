@@ -38,6 +38,7 @@ var direction=0
 var turning=0.
 var window_turn=0.
 var distance=0.
+var pace=0.
 var played=""
 var frame_index=-1
 var awake=0.
@@ -228,14 +229,18 @@ func motion(dt,hour,hours):
 		if turning<TURN:
 			play_frame("face_l" if direction<0 else "face_r",roundi(4.*turning/TURN))
 		else:
-			var travel=minf(absf(dx),dt*1.94)
+			var desired=minf(2.06,sqrt(18.*absf(dx)))
+			pace=move_toward(pace,desired,dt*9.)
+			var travel=minf(absf(dx),dt*pace)
 			distance+=travel
 			position.x+=direction*travel
 			play_frame("right" if direction>0 else "left",roundi(distance*16./STRIDE)%16)
 	elif turning>0.:
 		turning=maxf(turning-dt,0.)
 		play_frame("face_l" if direction<0 else "face_r",roundi(4.*turning/TURN))
-		if turning<=0.: direction=0
+		if turning<=0.:
+			direction=0
+			pace=0.
 	elif social_clip!="":
 		action=0
 		phase+=dt

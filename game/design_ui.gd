@@ -83,6 +83,7 @@ func end_room(accept):
 		floor_room.plan.spots=draft.duplicate()
 		if suite_edit:
 			Flats.furnish(g.layout.plots[indoor][3][level_index],draft)
+			g.household.sync(g)
 		else: g.furnishing_changed(selected)
 	floor_room.arrange(floor_room.plan.spots)
 	floor_room.lights(old_light)

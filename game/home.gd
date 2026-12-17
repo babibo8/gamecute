@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var layout=preload("res://game/layout.gd").new()
+var household=preload("res://game/household.gd").new()
 var ties=preload("res://game/friendship.gd").new()
 var friends=preload("res://game/travellers.gd").new()
 var visit
@@ -115,7 +116,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--land-test":"land","--apartments-test":"apartments","--cutaway-test":"cutaway",
+	"--land-test":"land","--apartments-test":"apartments","--cutaway-test":"cutaway","--household-test":"household","--household-tour":"household_tour",
 	"--planet-test":"stars","--cloud-test":"cloud",
 	"--routine-test":"routine_test",
 	"--room-test":"room_test","--catalogue":"catalogue",
@@ -197,6 +198,8 @@ func _ready():
 	layout.restore(cfg)
 	friends.restore(cfg)
 	ties.restore(cfg)
+	household.restore(cfg)
+	household.sync(self)
 	planet.restore(cfg)
 	planet.sync(self,true)
 	last_xp=planet.xp()
@@ -270,7 +273,7 @@ func _process(dt):
 	if visiting:
 		for pet in pets: pet.step(dt,hour,0.)
 		if guest: guest.animate(dt)
-	elif ui.panel in ["","街区","店内","世界地图"] and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif (ui.panel in ["","街区","店内","世界地图"] or ui.in_apartment()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -638,6 +641,7 @@ func advance_clock(hours):
 
 func advance(hours):
 	advance_clock(hours)
+	household.advance(self,hours)
 	for pet in pets:
 		var p=screen(pet,1.67)
 		pet.look=(ui.pointer-p)*Vector2(1,-1)/310.
@@ -676,6 +680,7 @@ func save():
 	layout.write(cfg)
 	friends.write(cfg)
 	ties.write(cfg)
+	household.write(cfg)
 	planet.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)
 	cfg.set_value("home","economy",economy)
