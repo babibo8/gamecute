@@ -9,3 +9,6 @@ bin/
 out/
 __pycache__/
 *.blend1
+
+/data/
+/server/data/
