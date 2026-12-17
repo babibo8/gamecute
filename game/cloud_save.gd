@@ -45,9 +45,8 @@ static func decode(raw):
 		plots.append([row[0],row[1],row[2][0],row[2][1]]+row.slice(3))
 	var cfg=Card.validate({"name":d.planet.get("name"),"rank":1,"hour":h.get("hour"),"tenants":h.get("tenants"),
 		"themes":h.get("themes"),"level":d.town.get("level"),"position":d.town.get("position"),
-		"decor":d.town.get("decor"),"location":d.travellers.get("location"),"floors":floors,"plots":plots,"sides":d.world.get("sides",[1,1,1])})
+		"decor":d.town.get("decor"),"location":d.travellers.get("location"),"floors":floors,"plots":plots,"sides":d.world.get("sides",[1,1,1])},true)
 	if not cfg: return null
-	cfg.erase_section("postcard")
 	for key in ["day","coins","economy","muted"]:
 		if h.has(key): cfg.set_value("home",key,h[key])
 	cfg.set_value("world","zone",d.world.get("zone",0))

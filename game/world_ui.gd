@@ -10,7 +10,7 @@ const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[1
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
-const ERASE=26
+const ERASE=27
 var editing=false
 var folded=false
 var shelf=0
@@ -38,7 +38,7 @@ var fresh_drop=null
 func bar():
 	super.bar()
 	button("world",345,27,181,47,"       世界地图",FACE,INK,19)
-	var due=g.leases.pending(g.tenants)
+	var due=g.leases.pending(g.tenants) or g.layout.pending_rent()
 	button("contracts",539,27,138,47,"待续租" if due else "租约",CORAL if due else FACE,WHITE if due else INK,19)
 	draw_texture_rect_region(HOUSES,Rect2(355,28,43,43),Rect2(0,0,627,627))
 
@@ -132,6 +132,11 @@ func region(z):
 	g.save()
 
 func act(id):
+	if id=="addApartment":
+		open_world()
+		editing=true
+		tool=Layout.APARTMENT
+		return
 	if id=="world":
 		if destination_plot==0 and not map_camera.is_empty(): resume_view()
 		else: open_world()
@@ -280,7 +285,7 @@ func dab(pos):
 		var j=hit_map(pos)
 		if j>=4:
 			if g.layout.plots[j][0]==Layout.LIFT: notify("已收起三座车站，可以撤销")
-			g.layout.remove(j,false)
+			if not g.layout.remove(j,false): notify("这栋公寓还有租客，租约到期退房后才能收起")
 		elif j>=0: notify("主建筑可以搬家，不能收起")
 	elif stroke_tool():
 		g.layout.put(tool,pos+Vector2(0,15),-1,false)
@@ -300,7 +305,7 @@ func visit_item(j):
 	if j==0:
 		remember_view(j)
 		act("home")
-	elif k in [0,16,18,21]:
+	elif k in [0,16,18,21,Layout.APARTMENT]:
 		remember_view(j)
 		enter_room(j)
 	elif k<4:
@@ -391,6 +396,7 @@ func world_input(e):
 		drag_id=-1
 
 func art(kind):
+	if kind==Layout.APARTMENT: kind=0
 	if kind==Layout.LIFT: return [CABIN,Rect2(132,0,933,1312)]
 	if kind<4: return [HOUSES,Rect2((kind%2)*627,(kind>>1)*627,627,627)]
 	if kind<13:
@@ -461,7 +467,7 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 		box.position.y-=w*.055
 	# Match the opaque silhouette to the footprint, allowing for atlas gutters.
 	var scale_fix=1.04
-	if kind==0: scale_fix=1.06
+	if kind in [0,Layout.APARTMENT]: scale_fix=1.06
 	if kind in [4,6,9,12,19]: scale_fix=1.1
 	var dimensions=art(kind)[1].size
 	var ratio=maxf(box.size.x/dimensions.x,box.size.y/dimensions.y)
@@ -476,7 +482,7 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 		var name=building_name(index)
 		var ready=kind>0 and kind<4 and g.town.batch[kind-1]>0 and g.town.remaining[kind-1]<=0.
 		if ready: name="可收款"
-		if show_labels or ready or box.has_point(map_point(world_cursor)):
+		if show_labels or ready or kind==Layout.APARTMENT or box.has_point(map_point(world_cursor)):
 			var span=font.get_string_size(name,0,-1,17).x+34
 			rect(p.x-span*.5,p.y+1,span,32,16,FACE,GOLD,1.8,5)
 			word(p.x-span*.5,p.y+17,span,name,17)
@@ -509,6 +515,14 @@ func draw_locals():
 func building_name(index):
 	if index<0: return ""
 	var k=g.layout.plots[index][0]
+	if k==Layout.APARTMENT:
+		var units=g.layout.plots[index][3]
+		var number=2
+		for j in range(4,index):
+			if g.layout.plots[j][0]==Layout.APARTMENT: number+=1
+		var label="精灵公寓 %d 号楼"%number
+		if not g.visiting and Layout.Flats.due(units): label+=" · 待续租"
+		return label
 	if index>=4 and k==0: return "精灵别馆"
 	if index>=4 and k<4: return Layout.LABELS[k]+"分店"
 	return Layout.LABELS[k]
@@ -628,6 +642,7 @@ func dialog():
 		if tool in [0,1,2,3]:
 			if moving>=0: hint="搬迁原建筑    ·    在空地上点击放下"
 			else: hint="新建精灵别馆    ·    可连续放置，右键取消" if tool==0 else "新建分店    ·    和总店共享员工、库存与账本"
+		if tool==Layout.APARTMENT and moving<0: hint="新建精灵公寓    ·    可连续放置，完成布置后进楼招租"
 		if tool==Layout.LIFT and moving<0: hint="选择空地免费安装，另两个领地自动设站"
 		if gesture=="moving": hint="松开鼠标放置   ·   红色位置不可用"
 		if folded and tool<0: hint="拖动物件，或展开素材选择新物件"
@@ -648,6 +663,7 @@ func tray(accent):
 	button("clear",1082,644,123,36,"移动",accent if tool<0 else Color("f4dfc0"),WHITE if tool<0 else INK,17)
 	button("remove",1215,644,124,36,"收起",CORAL if tool==ERASE else Color("f4dfc0"),WHITE if tool==ERASE else INK,17)
 	var list=TRAYS[shelf]
+	if shelf==0 and not relocate: list=[Layout.APARTMENT]+list
 	var left=720-list.size()*67
 	for j in list.size():
 		var k=list[j]

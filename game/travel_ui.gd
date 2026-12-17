@@ -1,4 +1,4 @@
-extends "res://game/venues.gd"
+extends "res://game/apartment_ui.gd"
 
 var lift_number=0
 

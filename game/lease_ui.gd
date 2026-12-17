@@ -91,7 +91,7 @@ func book():
 	rect(288,114,864,582,32,FACE,GOLD,3,14)
 	word(334,166,350,"雪松公寓   ·   租约",29,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	button("close",1076,140,45,41,"×",Color("f4daba"),INK,25)
-	word(647,168,406,"每天 06:00 收租     ·     共 %d 金币"%g.income(),18,TEAL)
+	word(647,168,406,"全星球每天 06:00 收租   ·   %d 金币"%g.income(),18,TEAL)
 	for i in 3:
 		var y=217+i*126
 		rect(318,y,804,114,20,PAPER,Color("efd6ae"),2)
@@ -119,7 +119,7 @@ func book():
 			else:
 				rect(934,y+32,157,51,17,WASH[i])
 				word(934,y+58,157,"履约中",19,ACCENT[i])
-	word(309,638,822,"最后一次收租后可续签。到期的精灵会等你回来商量。",18,BROWN)
+	if not g.layout.has_apartments(): word(318,638,584,"最后一次收租后可续签。到期的精灵会等你回来商量。",18,BROWN)
 
 func speaker(i):
 	var elapsed=tick-reaction_start

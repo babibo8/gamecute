@@ -58,7 +58,7 @@ func pot(parent,x,y,z,s=1.):
 	return pot_root
 
 func pendant(x,y,z):
-	drum(self,x,(y+HEIGHT+.63)/2,z,.045,HEIGHT+.63-y,DARK)
+	drum(self,x,(y+HEIGHT)/2,z,.045,HEIGHT-y,DARK)
 	drum(self,x,y+.123,z,.185,.22,GOLD)
 	accent(drum(self,x,y-.15,z,1.17,.5,RED,.51),3)
 	for j in 12:

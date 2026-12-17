@@ -37,12 +37,31 @@ export function inspect(save) {
   const sides=w.sides===undefined?[1,1,1]:w.sides
   requireThat(ints(sides,3,1,3))
   const stops=[0,0,0]
+  const residents=new Set()
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
-    requireThat(integer(kind,0,25) && integer(zone,0,2) && (i===kind || i>=4))
+    requireThat(integer(kind,0,26) && integer(zone,0,2) && (i===kind || i>=4))
     requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
     if (kind===25) stops[zone]++
+    if (kind===26) {
+      requireThat(Array.isArray(row[3]) && range(row[3].length,1,3))
+      const units=row[3].map((unit,floor)=>{
+        requireThat(ints(unit,6,-1,1000001))
+        const [style,who,rate,term,left,next]=unit
+        requireThat(integer(style,0,2) && integer(who,-1,8))
+        if (who===-1) requireThat(unit.slice(2).every(n=>n===0))
+        else {
+          const base=[80,110,150][floor], slot=[3,7,14].indexOf(term)
+          requireThat(slot>=0 && rate%5===0 && rate>=base-30 &&
+            rate<=base+[[0,5,15],[5,15,0],[20,10,0]][floor][slot]+15)
+          requireThat(range(left,0,term) && range(next,1,h.day+1) && !residents.has(who))
+          residents.add(who)
+        }
+        return [style,who]
+      })
+      return [kind,zone,...xy,units]
+    }
     if (row.length===4) {
       requireThat(i>=4 && kind===0 && integer(row[3],0,8))
       return [kind,zone,...xy,row[3]]

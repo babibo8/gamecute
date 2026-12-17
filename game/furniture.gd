@@ -210,11 +210,13 @@ func wall_art():
 		star(a,-.456+i*.185,.176+.11*sin(i*3.8),.199,.044)
 	return a
 
+var clock_source
+
 func set_time(sunlight,clock):
 	windowsill.modulate=Color("9894c8").lerp(Color("fff8e2"),sunlight)
 	if pendulum.is_visible_in_tree():
 		pendulum.rotation.z=.24*sin(clock*3.38)
-		var hour=get_parent().hour
+		var hour=clock_source.hour if clock_source else get_parent().hour
 		minute_hand.rotation.z=-TAU*fmod(hour,1.)
 		hour_hand.rotation.z=-TAU*hour/12.
 	if glow.is_visible_in_tree():

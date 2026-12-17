@@ -18,7 +18,9 @@ static func encode(g):
 		floors.append([room.lit,furniture])
 	var plots=[]
 	for item in g.layout.plots:
-		plots.append([item[0],item[1],item[2].x,item[2].y]+item.slice(3))
+		var extra=item.slice(3)
+		if item[0]==Map.APARTMENT: extra=[item[3].map(func(r): return r.slice(0,2))]
+		plots.append([item[0],item[1],item[2].x,item[2].y]+extra)
 	return pack({"name":g.planet.name,"rank":g.planet.level(),"hour":g.hour,"tenants":g.tenants,
 		"themes":g.themes,"level":g.town.level,"position":g.town.position,"decor":g.town.decor,
 		"location":g.friends.location,"floors":floors,"plots":plots,"sides":g.layout.sides})
@@ -49,7 +51,7 @@ static func number(n,low,high):
 static func whole(n,low,high):
 	return number(n,low,high) and n==int(n)
 
-static func validate(d):
+static func validate(d,private_save=false):
 	if not d is Dictionary: return null
 	var label=d.get("name")
 	if not label is String or label.strip_edges()=="" or label.length()>10: return null
@@ -103,13 +105,22 @@ static func validate(d):
 		var edge=Map.BASE*sides[int(item[1])]
 		if not number(item[2],0,edge.x) or not number(item[3],0,edge.y): return null
 		var plot=[int(item[0]),int(item[1]),Vector2(item[2],item[3])]
-		if item.size()==5:
+		if plot[0]==Map.APARTMENT:
+			if item.size()!=5 or not item[4] is Array or item[4].size() not in [1,2,3]: return null
+			var units=[]
+			for row in item[4]:
+				if not row is Array or row.size()!=(6 if private_save else 2): return null
+				if not row.all(func(v): return whole(v,-1,1000001)): return null
+				units.append(row.map(func(v): return int(v)))
+			plot.append(units)
+		elif item.size()==5:
 			if not whole(item[4],0,8): return null
 			plot.append(int(item[4]))
 		placed.append(plot)
 	cfg.set_value("world","plots",placed)
 	var layout=Map.new()
 	layout.plots=[]
+	if private_save: cfg.erase_section("postcard")
 	layout.restore(cfg)
 	if layout.plots.is_empty(): return null
 	return cfg

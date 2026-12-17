@@ -283,11 +283,12 @@ func dialog():
 			word(480,314,480,"雪松公寓   ·   %d 层"%g.floors,26,TEAL)
 			if g.floors==3:
 				word(480,405,480,"已经盖到顶层啦。",22,BROWN)
-				button("街区",515,530,410,60,"前往街区开店",TEAL,WHITE)
+				button("街区",515,465,410,60,"前往街区开店",TEAL,WHITE)
 			else:
 				word(477,376,486,"新增 1 间套房   ·   %s"%STYLES[g.floors],21)
-				word(480,437,480,"建造费用   %d 金币"%g.cost(),22,BROWN)
-				button("raise",515,530,410,60,"确认加盖第 %d 层"%(g.floors+1),TEAL,WHITE)
+				word(480,419,480,"建造费用   %d 金币"%g.cost(),22,BROWN)
+				button("raise",515,465,410,60,"确认加盖第 %d 层"%(g.floors+1),TEAL,WHITE)
+			button("addApartment",515,539,410,58,"＋  在地图新建一栋公寓",Color("f4d59c"),INK,21)
 		"装修":
 			for i in g.floors:
 				button("floor"+str(i),515+i*140,288,130,44,"%d 楼"%(i+1),TEAL if selected==i else Color("f4daba"),WHITE if selected==i else INK)

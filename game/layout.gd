@@ -2,18 +2,20 @@ extends RefCounted
 
 # The first four slots stay stable for resident routes and the shared shop ledger.
 # Copies have their own footprint. Optional fourth field stores a lodge guest.
+const Flats=preload("res://game/apartments.gd")
+const APARTMENT=Flats.KIND
 const REGIONS=["雪松森林","珊瑚海","云上花园"]
 const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
 	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
 	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
-	"暖石路","木栈道","星砂路","星铃电梯"]
+	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓"]
 # Width and height of the painted silhouette, in map coordinates.
 const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
 	Vector2(43,81),Vector2(81,62),Vector2(164,123),Vector2(182,138),
 	Vector2(103,106),Vector2(96,88),Vector2(85,92),Vector2(191,192),Vector2(150,91),
 	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
-	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194)]
+	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284)]
 const ROAD=22
 const LIFT=25
 const LIMIT=1260
@@ -49,6 +51,12 @@ func _init():
 	for k in 7: plots.append([22,0,Vector2(719+42*k,487-12*k)])
 	for k in 5: plots.append([22,0,Vector2(676+42*k,622+12*k)])
 
+func has_apartments():
+	return plots.any(func(p): return p[0]==APARTMENT)
+
+func pending_rent():
+	return plots.any(func(p): return p[0]==APARTMENT and Flats.due(p[3]))
+
 func extent(z=zone):
 	return BASE*sides[z]
 
@@ -70,6 +78,7 @@ func restore(cfg):
 	if not sizes is Array or sizes.size()!=3: return
 	for n in sizes:
 		if not n is int or n<1 or n>MAX_SIDE: return
+	var residents={}
 	var stops=[0,0,0]
 	for i in loaded.size():
 		var item=loaded[i]
@@ -77,7 +86,9 @@ func restore(cfg):
 		if not item[0] is int or item[0]<0 or item[0]>=LABELS.size(): return
 		if not item[1] is int or item[1]<0 or item[1]>2: return
 		if i<4 and item[0]!=i: return
-		if item.size()==4 and (i<4 or item[0]!=0 or not item[3] is int or item[3]<0 or item[3]>=9): return
+		if item[0]==APARTMENT:
+			if item.size()!=4 or not Flats.valid(item[3],residents,cfg.has_section("postcard")): return
+		elif item.size()==4 and (i<4 or item[0]!=0 or not item[3] is int or item[3]<0 or item[3]>=9): return
 		if not item[2] is Vector2 or not item[2].is_finite(): return
 		var edge=BASE*sizes[item[1]]
 		if item[2].x<0 or item[2].y<0 or item[2].x>edge.x or item[2].y>edge.y: return
@@ -92,7 +103,7 @@ func restore(cfg):
 	redo_stack.clear()
 
 static func building(kind):
-	return kind<4 or kind in [16,18,21,LIFT]
+	return kind<4 or kind in [16,18,21,LIFT,APARTMENT]
 
 static func bounds(kind,p):
 	var size=SIZE[kind]
@@ -176,6 +187,7 @@ func put(kind,p,index=-1,remember=true):
 	var before=plots.duplicate()
 	var item=[kind,zone,p]
 	if index>=0 and plots[index].size()==4: item.append(plots[index][3])
+	if kind==APARTMENT and index<0: item.append([Flats.empty(zone)])
 	if kind==LIFT and index<0:
 		var stops=[item]
 		for z in 3:
@@ -191,6 +203,7 @@ func put(kind,p,index=-1,remember=true):
 
 func remove(index,remember=true):
 	if index<4 or index>=plots.size(): return false
+	if plots[index][0]==APARTMENT and Flats.occupied(plots[index][3]): return false
 	var before=plots.duplicate()
 	if plots[index][0]==LIFT:
 		var number=station_number(index)

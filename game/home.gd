@@ -115,7 +115,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--land-test":"land",
+	"--land-test":"land","--apartments-test":"apartments",
 	"--planet-test":"stars","--cloud-test":"cloud",
 	"--routine-test":"routine_test",
 	"--room-test":"room_test","--catalogue":"catalogue",
@@ -557,7 +557,7 @@ func cost():
 	return [0,450,800,0][floors]
 
 func income():
-	return leases.income(tenants)
+	return leases.income(tenants)+layout.Flats.rent(layout.plots)
 
 func expand():
 	if building or floors>=3 or coins<cost(): return
@@ -605,12 +605,12 @@ func agree(i,price,length):
 	return true
 
 func dawn():
-	var paid=leases.collect(day,tenants)
+	var paid=leases.collect(day,tenants)+layout.Flats.rent(layout.plots,day)
 	if paid>0:
 		town.log_entry(day,"公寓租金    +%d"%paid)
 		coins+=paid
 	var note="清晨收租   +%d 金币"%paid
-	if leases.pending(tenants): note+="    ·    有租约到期，等你续谈"
+	if leases.pending(tenants) or layout.pending_rent(): note+="    ·    有租约到期，等你续谈"
 	ui.notify(note)
 
 func advance_clock(hours):

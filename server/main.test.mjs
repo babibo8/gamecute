@@ -87,3 +87,17 @@ test('accounts, CAS, rank, friendship, visits, restart and logout',async t=>{
   await call('logout',{},first.token)
   await call('board',{},first.token,401)
 })
+
+test('additional apartments preserve independent tenancies and redact payments for visitors', async()=>{
+  const {inspect}=await import('./planet.mjs')
+  const state=structuredClone(save)
+  const plots=state.world.plots
+  plots.push([26,1,[458,540],[[1,3,80,14,14,2],[2,-1,0,0,0,0]]],
+             [26,2,[680,460],[[0,6,90,14,13,2]]])
+  assert.deepEqual(inspect(state).view.plots.slice(-2),[
+    [26,1,458,540,[[1,3],[2,-1]]],[26,2,680,460,[[0,6]]]])
+  for (const row of [[1,3,80,14,14,2],[2,7,1000,14,14,2],[1,-1,80,14,12,2],[0,7,80,3,5,2]]) {
+    plots.at(-1)[3][0]=row
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+})
