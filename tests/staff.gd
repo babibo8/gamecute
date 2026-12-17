@@ -69,5 +69,49 @@ func run(home):
 	await button("hire")
 	check(team.worker[0]==4,"second shift")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
+	await check_cast()
 	print("STAFF TEST failures=",issues)
 	g.get_tree().quit(issues)
+
+
+# Compare working poses against the three counter heights at the same
+# point of the serving motion. The player's saved town is never used.
+func check_cast():
+	ui.set_process(false)
+	ui.toast_time=0.
+	ui.cheer_until=0.
+	ui.panel="店内"
+	for actor in 9:
+		for clip in ui.Crew.COUNTS:
+			for k in ui.Crew.COUNTS[clip]:
+				var frame=ui.Crew.frame(actor,clip,k)
+				check(frame and frame.get_width()==352 and frame.get_height()==352,"frame %d/%s/%d"%[actor,clip,k])
+		var store=actor%3
+		g.town=g.Town.new()
+		g.town.upgrade(store,1000,3)
+		g.town.hire(store,actor,4,1000,1)
+		g.town.advance(.4)
+		ui.district=store
+		ui.tick=(3.25*20.+.84)/ui.Crew.TEMPO[actor]
+		ui.queue_redraw()
+		await RenderingServer.frame_post_draw
+		var snapshot=g.get_viewport().get_texture().get_image()
+		check(snapshot.save_png("res://.tools/counter_%d.png"%actor)==OK,"save counter")
+		if g.run_args.has("--record"): await record_counter(actor,store)
+
+func record_counter(actor,store):
+	var path="res://.tools/staff_cast"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	var top=int(ui.COUNTER_Y[store])
+	var start=ui.tick-.5+actor*.104
+	for k in 144:
+		ui.tick=start+k/24.
+		if k==99+actor*2:
+			ui.act("serve"+str(g.town.preference(store)))
+			ui.toast_time=0.
+		ui.queue_redraw()
+		await RenderingServer.frame_post_draw
+		var image=g.get_viewport().get_texture().get_image()
+		var tile=image.get_region(Rect2i(524,top-288,396,320))
+		check(tile.save_jpg("%s/%d_%03d.jpg"%[path,actor,k],.99)==OK,"save close-up")
+	ui.cheer_until=0.

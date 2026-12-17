@@ -1,6 +1,6 @@
 # 星铃电梯和精灵手册素材
 
-使用内置 ImageGen 生成，保留透明背景。游戏按行读取每个角色的三种姿态，再由 Godot 处理位置、朝向、投影、粒子、乘梯和到站动作。这一批使用精灵图集，无独立的 Blender 骨骼工程。以下为生成提示词。
+从 0.8 版起，九位旅行伙伴使用 [Blender 分件模型](../tools/travelling_cast.py) 和 [Cycles 预渲染序列](../assets/crew)，通过 [渲染脚本](../tools/render_travellers.sh) 可以重建。下方保留早期 ImageGen 三姿态图集的设计记录，游戏仅继续使用其中的电梯轿厢素材。
 
 ## [森林](../assets/travel/wood.png)
 

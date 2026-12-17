@@ -99,13 +99,15 @@ func scene(i,who,happy,serving):
 	if staff>=0:
 		var cycle=fposmod(tick*Crew.TEMPO[staff],3.25)
 		var size=316. if staff<3 else 356.
-		var y=top-(97. if staff<3 else 81.)
+		var marine=staff in [3,4,5]
+		var y=top-(97. if staff<3 else (92. if marine else 81.))
 		var phase=1.-(cheer_until-tick)/1.05 if happy else cycle/1.68
 		var tex=Crew.perform(staff,phase,happy,true) if cycle<1.68 or happy else Crew.breathe(staff,(cycle-1.68)*2.16/1.57)
 		paint_actor(tex,Vector2(716,y),size)
 		if cycle<1.68 and not happy:
 			var reach=sin(phase*PI)
-			product(i,t.preference(i),Vector2(711-55.*reach,top+38.-84.*reach),75.)
+			var tray=Vector2(-72.,-58.) if marine else Vector2(-55.,-84.)
+			product(i,t.preference(i),Vector2(711,top+38.)+tray*reach,75.)
 	elif serving or happy:
 		merchant(i,Vector2(716,top+42),351.,happy,true)
 	var v=top/810.
