@@ -21,6 +21,7 @@ func act(id):
 	if id=="findTenant" or (id=="follow" and g.outing and g.outing.actor.idx==selected and g.outing.inside):
 		if g.outing:
 			district=g.outing.store
+			shop_plot=g.Outing.destination(g,district)
 			panel="店内"
 			cheer_until=0.
 			toast_time=0.

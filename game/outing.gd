@@ -9,9 +9,17 @@ var slot
 var elapsed=0.
 var inside=false
 
+static func destination(g,i):
+	var plots=g.layout.plots
+	var home=plots[0][1]
+	if plots[i+1][1]!=home:
+		for j in range(4,plots.size()):
+			if plots[j][0]==i+1 and plots[j][1]==home: return j
+	return i+1
+
 static func open(g,i):
 	var t=g.town
-	var zone=g.layout.plots[i+1][1]
+	var zone=g.layout.plots[destination(g,i)][1]
 	return (zone==g.layout.plots[0][1] or g.layout.station(zone)>=0) and t.team.worker[i]>=0 and t.team.auto_sell[i] and t.batch[i]>t.served[i] and t.remaining[i]>.61 and t.team.hours[i]>.61
 
 func _init(g,pet,i):
@@ -42,7 +50,7 @@ func purchase(g):
 
 func step(g,hours):
 	var t=g.town
-	var zone=g.layout.plots[store+1][1]
+	var zone=g.layout.plots[destination(g,store)][1]
 	if t.sold[store]!=sold or t.served[store]!=slot or t.remaining[store]<=0.:
 		if inside: purchase(g)
 		else: finish()

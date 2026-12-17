@@ -62,6 +62,7 @@ func run(home):
 	await button("design")
 	await shot("edit")
 	var original=m.plots.duplicate(true)
+	await button("moveMain")
 	await button("kind1")
 	await button("zone1")
 	await tap(Vector2(710,356))
@@ -92,7 +93,7 @@ func run(home):
 	await shot("zoom")
 	await button("resetMap")
 	await tap(m.plots[1][2]-Vector2(0,87))
-	check(ui.panel=="街区" and ui.district==0,"shop link")
+	check(ui.panel=="店内" and ui.district==0,"shop link")
 	await button("upgrade")
 	check(g.town.level[0]==1,"open shop")
 	await button("close")
@@ -102,6 +103,7 @@ func run(home):
 	await button("close")
 	await button("zone0")
 	await button("design")
+	await button("moveMain")
 	await button("kind1")
 	await tap(Vector2(344,449))
 	check(g.town.level[0]==1 and m.plots[1][1]==0,"shop state")
@@ -109,6 +111,7 @@ func run(home):
 	g.town.stock[0]=2
 	check(g.town.start(0),"start pending order")
 	var pending=g.town.remaining[0]
+	await button("moveMain")
 	await button("kind1")
 	await button("zone2")
 	await tap(Vector2(1088,470))

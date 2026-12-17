@@ -1,4 +1,6 @@
-extends "res://game/world_ui.gd"
+extends "res://game/venues.gd"
+
+var lift_number=0
 
 # The map editor and its undo history stay independent of passenger progress.
 const Meetup=preload("res://game/meetup.gd")
@@ -54,14 +56,15 @@ func choose_friend(i):
 	overlay="album"
 	toast_time=0.
 
-func boarding(i=-1):
+func boarding(i=-1,number=0):
+	lift_number=number
 	var group=local_group()
 	passenger=i if i in group else (-1 if group.is_empty() else group[0])
 	overlay="station"
 	toast_time=0.
 
 func visit_item(j):
-	if j>=0 and g.layout.plots[j][0]==Layout.LIFT: boarding()
+	if j>=0 and g.layout.plots[j][0]==Layout.LIFT: boarding(-1,g.layout.station_number(j))
 	else: super.visit_item(j)
 
 func act(id):
@@ -159,9 +162,11 @@ func finish_ride():
 			g.town.log_entry(g.day,FRIENDS.NAMES[passenger]+"的旅行谢礼    +%d"%gain)
 			msg+=("    ·    集齐三站" if gain==40 else "    ·    新邮戳")+"  +%d 金币"%gain
 	landed=passenger
-	landing_point=g.layout.plots[g.layout.station(z)][2]-Vector2(0,52)
+	var stop=g.layout.station(z,lift_number)
+	landing_point=g.layout.plots[stop][2]-Vector2(0,52)
 	landing_time=tick
 	region(z)
+	if g.layout.sides[z]>1: center_plot(stop)
 	g.chimes.ding([1047,1319,1568])
 	notify(msg)
 
@@ -250,7 +255,7 @@ var anchors={}
 
 func plan_trails(z):
 	var layout=g.layout
-	var key=hash([z,layout.plots,g.friends.location,g.town.team.worker])
+	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.team.worker])
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
@@ -258,18 +263,26 @@ func plan_trails(z):
 	for plot in layout.plots:
 		if plot[1]==z and Layout.building(plot[0]):
 			buildings.append(Layout.bounds(plot[0],plot[2]))
+	var stops=[]
+	if layout.sides[z]>1:
+		for j in range(4,layout.plots.size()):
+			var house=layout.plots[j]
+			if house[1]==z and Layout.building(house[0]) and house[0]!=Layout.LIFT: stops.append(house[2])
 	var guests=0
 	for i in local_group():
 		var habitat=floori(i/3.)
 		var home=habitat==z
 		var p=TRAILS[z][i%3] if home else EXTRA[guests]
 		if not home: guests+=1
+		if layout.sides[z]>1:
+			if stops.size()>0 and i%3!=0: p=stops[(i-1)%stops.size()]+Vector2(0,67)
+			p=p.clamp(Vector2(147,177),layout.extent()-Vector2(147,139))
 		var best=INF
 		for attempt in 49:
 			var q=p
 			if attempt>0:
 				var offset=Vector2.from_angle(attempt*2.4)*sqrt(attempt)*85.
-				q=(p+offset).clamp(Vector2(147,177),Vector2(1293,671))
+				q=(p+offset).clamp(Vector2(147,177),layout.extent()-Vector2(147,139))
 			var score=p.distance_to(q)
 			for box in buildings:
 				if box.grow_individual(66,32,66,28).has_point(q): score+=1300.
@@ -306,7 +319,7 @@ func draw_locals():
 			size*=lerpf(1.08,1.,blend)
 		var center=screen_point(p)
 		var s=size*magnify
-		var radius=maxf(24.,s*.47)
+		var radius=maxf(14.,s*.47)
 		friend_boxes[i]=Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.)
 		var lit=friend_boxes[i].has_point(world_cursor) and overlay==""
 		var shadow=screen_point(ground+Vector2(0,size*(Crew.FEET[i]-.5) if habitat==0 else size*.79))
@@ -324,7 +337,7 @@ func draw_locals():
 		if arrival or (lit and not social):
 			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
 		else: paint_actor(motion[0],center+Vector2(motion[3]*s,0),s,motion[2])
-		if show_labels or lit or arrival:
+		if (show_labels and magnify>=.7) or lit or arrival:
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
 			word(center.x-w*.5,center.y+s*.46+15,w,FRIENDS.NAMES[i],16,WHITE)

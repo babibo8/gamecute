@@ -49,7 +49,8 @@ func plan(ui,a,b):
 	zone=g.layout.zone
 	map_key=hash(g.layout.plots)
 	var grid=AStarGrid2D.new()
-	grid.region=Rect2i(3,5,55,25)
+	var extent=g.layout.extent()
+	grid.region=Rect2i(Vector2i(3,5),Vector2i((extent/GRID).floor())-Vector2i(5,8))
 	grid.cell_size=Vector2.ONE*GRID
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
@@ -69,7 +70,7 @@ func plan(ui,a,b):
 	var midpoint=(starts[0]+starts[1])*.5
 	for n in 62:
 		var candidate=midpoint+Vector2.from_angle(2.4*n)*sqrt(n)*43.
-		center=candidate.clamp(Vector2(165,213),Vector2(1275,648))
+		center=candidate.clamp(Vector2(165,213),extent-Vector2(165,162))
 		if grid.is_point_solid(grid_id(center)): continue
 		var crowded=false
 		for i in ui.anchors:
@@ -79,7 +80,7 @@ func plan(ui,a,b):
 		var second=route(grid,starts[1],center+Vector2(SPACING,0))
 		if first==null or second==null: continue
 		paths=[first,second]
-		duration=clampf(maxf(first.get_baked_length(),second.get_baked_length())/84.,1.6,6.4)
+		duration=clampf(maxf(first.get_baked_length(),second.get_baked_length())/84.,1.6,6.4*g.layout.sides[zone])
 		var previous=g.ties.level(a,b)
 		kind=(zone+previous)%3
 		conversation=Friendship.TALK[kind+(3 if previous%2 else 0)]

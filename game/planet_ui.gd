@@ -449,7 +449,10 @@ func draw_form():
 # slot on disk never changes and the visited scene cannot write a save.
 func draw_tour():
 	buttons.clear()
-	if panel=="世界地图": super.dialog()
+	if panel in ["世界地图","屋内"]: super.dialog()
+	if panel=="世界地图": draw_navigator(704)
+	if panel=="屋内":
+		button("outRoom",543,733,354,53,"‹  返回"+Layout.REGIONS[g.layout.zone],FACE,INK,20)
 	rect(21,20,385,54,26,SKY,STARDUST,2)
 	var rank=g.postcard_rank if g.postcard_rank else g.planet.level()
 	var label="好友" if g.visiting_friend else ("邀请函" if g.postcard_rank else "参观中")
@@ -458,19 +461,28 @@ func draw_tour():
 		var active=panel=="" if j==0 else panel!="" and g.layout.zone==j-1
 		button("viewZone"+str(j),430+155*j,22,146,48,["公寓","雪松森林","珊瑚海","云上花园"][j],TEAL if active else FACE,WHITE if active else INK,19)
 	button("returnHome",1238,22,176,48,"返回我的星球",FACE,INK,18)
-	rect(476,745,488,45,23,SKY)
-	word(476,767,488,"只读参观   ·   滚轮缩放，拖动查看，Esc 返回",17,WHITE)
+	if panel!="屋内":
+		rect(465,745,510,45,23,SKY)
+		word(465,767,510,"只读参观   ·   点建筑进入，滚轮缩放，拖动查看",17,WHITE)
 
 func tour_input(e):
 	if switching: return
 	var id=""
-	if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE: id="returnHome"
+	if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE: id="outRoom" if panel=="屋内" else "returnHome"
 	if e is InputEventMouseButton:
 		if e.button_index==MOUSE_BUTTON_LEFT:
-			g.pressed=e.pressed
-			if not e.pressed: return
+			if not e.pressed:
+				if panel=="世界地图" and g.pressed and start.distance_to(e.position)<5.:
+					var j=hit_map(map_point(e.position))
+					if j==0: panel=""
+					elif j>0 and Layout.building(g.layout.plots[j][0]) and g.layout.plots[j][0]!=Layout.LIFT:
+						remember_view(j)
+						enter_room(j)
+				g.pressed=false
+				return
+			start=e.position
 			id=at(e.position)
-			if id!="": g.pressed=false
+			g.pressed=id=="" and panel!="屋内"
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
 			tour_zoom(e.position,1.15 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./1.15)
 	if e is InputEventMagnifyGesture: tour_zoom(e.position,e.factor)
@@ -481,7 +493,10 @@ func tour_input(e):
 		else:
 			focus-=e.relative/magnify
 			limit_view()
-	if id=="returnHome":
+	if id=="outRoom":
+		resume_view()
+	elif id=="quarter": go_to_quarter(e.position)
+	elif id=="returnHome":
 		switching=true
 		g.get_tree().remove_meta("tour_slot")
 		g.get_tree().reload_current_scene.call_deferred()

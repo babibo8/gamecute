@@ -115,6 +115,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--land-test":"land",
 	"--planet-test":"stars","--cloud-test":"cloud",
 	"--routine-test":"routine_test",
 	"--room-test":"room_test","--catalogue":"catalogue",
@@ -385,6 +386,9 @@ func _input(e):
 		return
 	if ui.panel==ui.STAR:
 		ui.star_input(e)
+		return
+	if ui.panel in ["屋内","店内"] and ((e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE) or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT)):
+		ui.act("mapBack" if ui.panel=="屋内" or ui.map_shop else "close")
 		return
 	if ui.panel==ui.EDIT:
 		ui.design_input(e)

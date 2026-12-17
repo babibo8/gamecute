@@ -1,9 +1,16 @@
 extends "res://game/staff_ui.gd"
 const PlushActor=preload("res://game/plush.gd")
 
+var shop_plot=-1
+
+func active_shop(i):
+	if shop_plot>=4 and shop_plot<g.layout.plots.size() and g.layout.plots[shop_plot][0]==i+1:
+		return shop_plot
+	return i+1
+
 func shopper(i):
 	if g.outing and g.outing.inside and g.outing.store==i: return g.outing.actor.idx
-	var pool=off_duty(g.layout.plots[i+1][1])
+	var pool=off_duty(g.layout.plots[active_shop(i)][1])
 	var n=g.town.sold[i]+g.town.served[i]
 	if pool.is_empty() or (n%3==2 and g.town.customer(i)>=g.tenants): return g.town.customer(i)
 	return 3+pool[(n-floori(n/3.))%pool.size()]
@@ -293,7 +300,7 @@ func dialog():
 	button("mapBack",166,24,127,47,"世界地图",FACE,INK,18)
 	var who_works=t.team.worker[i]
 	var title="招聘店员" if who_works<0 else FRIENDS.NAMES[who_works]+"  ·  "+shift_clock(i)
-	button("staff",306,24,206,47,title,TEAL,WHITE,18)
+	if t.level[i]: button("staff",306,24,206,47,title,TEAL,WHITE,18)
 	button("books",525,24,127,47,"经营报表",FACE,INK,18)
 	rect(1001,25,410,717,29,Color("713d29"),Color("522b20"),2,13)
 	rect(1009,32,394,700,24,FACE,GOLD,3)
@@ -305,11 +312,24 @@ func dialog():
 	word(1226,68,83,str(g.coins),19)
 	button("close",1336,47,43,40,"×",Color("f4daba"),INK,24)
 	line(x+6,107,x+width-6,107,GOLD,1.4)
-	var location=g.layout.REGIONS[g.layout.plots[i+1][1]]
+	var shop_index=active_shop(i)
+	var location=g.layout.REGIONS[g.layout.plots[shop_index][1]]
+	if shop_index>=4: location+="分店"
 	word(x,142,width,location+"   ·   "+str(t.level[i])+" 级",18,TINT[i])
 	word(x,185,width,Town.SHOPS[i],32)
 	var summary="%s库存 %d   ·   已售 %d 份"%[Town.GOODS[i],t.stock[i],t.sold[i]]
 	if crafting: summary=FRIENDS.NAMES[who_works]+"在"+Crew.TASKS[i]+"   ·   库存 %d 份"%t.stock[i]
+	if not t.level[i]:
+		word(x,232,width,"店面筹备中",19,BROWN)
+		product(i,1,Vector2(1205,350),164)
+		if i<g.tenants:
+			word(x,481,width,"开店后可招聘店员，分店共享库存",18,BROWN)
+			button("upgrade",x+12,548,336,62,"开店    %d 金币"%t.price(i),TINT[i],WHITE,22)
+		else:
+			word(x,481,width,"邀请"+g.Spirit.NAMES[i]+"入住后可以开店",19,BROWN)
+			button("招租",x+12,548,336,62,"查看入住申请",TEAL,WHITE,20)
+		button("close2",x+30,638,300,49,"回雪松公寓",Color("f2dab4"),INK,19)
+		return
 	word(x,232,width,summary,18,BROWN)
 	if serving:
 		var remain=ceili(t.remaining[i]*60)

@@ -28,6 +28,12 @@ var before_stroke=[]
 var stroke_last=Vector2.ZERO
 var show_labels=false
 var map_shop=false
+var relocate=false
+var indoor=-1
+var map_camera=[]
+var navigator=Rect2()
+var destination_plot=-1
+var fresh_drop=null
 
 func bar():
 	super.bar()
@@ -44,6 +50,11 @@ func open_world():
 	shelf=0
 	show_labels=false
 	map_shop=false
+	indoor=-1
+	shop_plot=-1
+	map_camera=[]
+	destination_plot=-1
+	relocate=false
 	clear_tool()
 	reset_map()
 	toast_time=0.
@@ -51,6 +62,7 @@ func open_world():
 	g.dragging=false
 
 func clear_tool():
+	fresh_drop=null
 	tool=-1
 	moving=-1
 	drag_id=-1
@@ -58,8 +70,44 @@ func clear_tool():
 	grab=Vector2.ZERO
 
 func reset_map():
+	magnify=1./g.layout.sides[g.layout.zone]
+	focus=g.layout.extent()*.5
+
+func center_plot(index):
 	magnify=1.
-	focus=CENTER
+	focus=g.layout.plots[index][2]-Vector2(0,100)
+	limit_view()
+
+func remember_view(j):
+	map_camera=[g.layout.zone,focus,magnify,show_labels]
+	destination_plot=j
+
+func resume_view():
+	var previous=map_camera
+	open_world()
+	if previous.size()==4:
+		g.layout.zone=previous[0]
+		focus=previous[1]
+		magnify=previous[2]
+		show_labels=previous[3]
+		limit_view()
+
+func go_to_quarter(p):
+	var n=g.layout.sides[g.layout.zone]
+	var tile=((p-navigator.position)/navigator.size*n).floor().clamp(Vector2.ZERO,Vector2.ONE*(n-1))
+	magnify=1.
+	focus=tile*Layout.BASE+CENTER
+	limit_view()
+
+func expand_land():
+	if not g.layout.expand(): return
+	if g.save()!=OK:
+		g.layout.sides[g.layout.zone]-=1
+		return
+	clear_tool()
+	reset_map()
+	g.chimes.ding([523,659,784,1047])
+	notify("领地已扩至 %d 倍，点击右下角小地图前往新区"%int(pow(g.layout.sides[g.layout.zone],2)))
 
 func map_point(p):
 	return (p-CENTER)/magnify+focus
@@ -69,40 +117,47 @@ func screen_point(p):
 
 func limit_view():
 	var margin=CENTER/magnify
-	focus=focus.clamp(margin,CENTER*2.-margin)
+	focus=focus.clamp(margin,g.layout.extent()-margin)
 
 func zoom_map(at_point,factor):
 	var pivot_point=map_point(at_point)
-	magnify=clampf(magnify*factor,1.,2.8)
+	magnify=clampf(magnify*factor,1./g.layout.sides[g.layout.zone],2.8)
 	focus+=pivot_point-map_point(at_point)
 	limit_view()
 
 func region(z):
 	g.layout.zone=z
-	if tool==Layout.LIFT: moving=g.layout.station(z)
+	if tool==Layout.LIFT and moving>=0: moving=g.layout.station(z,g.layout.station_number(moving))
 	reset_map()
 	g.save()
 
 func act(id):
 	if id=="world":
-		open_world()
+		if destination_plot==0 and not map_camera.is_empty(): resume_view()
+		else: open_world()
 		return
 	if id=="locate":
 		open_world()
 		region(g.layout.plots[district+1][1])
 		editing=true
+		center_plot(district+1)
 		select_item(district+1)
 		return
 	if id=="mapBack":
-		open_world()
-		region(g.layout.plots[district+1][1])
+		if not map_camera.is_empty():
+			resume_view()
+		else:
+			open_world()
+			region(g.layout.plots[district+1][1])
+			center_plot(district+1)
 		return
 	if panel!="世界地图":
+		if id in ["街区","close2","招租","home","follow","findTenant","area0","area1","area2"]: shop_plot=-1
 		if id in ["招租","follow","letterAction","home","visitHome","build"]: map_shop=false
 		if id in ["close","close2","街区"] and map_shop:
 			map_shop=false
 			if id=="close":
-				open_world()
+				resume_view()
 				return
 		super.act(id)
 		return
@@ -114,7 +169,13 @@ func act(id):
 			g.reset_camera()
 		"design":
 			editing=not editing
+			relocate=false
 			folded=false
+			clear_tool()
+		"expandLand": expand_land()
+		"quarter": go_to_quarter(world_cursor)
+		"newCopy","moveMain":
+			relocate=id=="moveMain"
 			clear_tool()
 		"fold": folded=not folded
 		"clear": clear_tool()
@@ -138,8 +199,8 @@ func act(id):
 			if id.begins_with("kind"):
 				clear_tool()
 				tool=int(id.substr(4))
-				if tool<4: moving=tool
-				if tool==Layout.LIFT: moving=g.layout.station(g.layout.zone)
+				if relocate and tool<4: moving=tool
+				if relocate and tool==Layout.LIFT: moving=g.layout.station(g.layout.zone)
 
 func select_item(index):
 	clear_tool()
@@ -150,7 +211,9 @@ func sorted_items():
 	var order=[]
 	var data=g.layout.plots
 	for j in data.size():
-		if data[j][1]==g.layout.zone: order.append(j)
+		if data[j][1]!=g.layout.zone: continue
+		var delta=(data[j][2]-focus).abs()
+		if delta.x<=720./magnify+180. and delta.y<=405./magnify+340.: order.append(j)
 	order.sort_custom(func(a,b):
 		var left=data[a]
 		var right=data[b]
@@ -196,6 +259,7 @@ func place_item(p):
 	g.save()
 	g.chimes.ding([784,988])
 	if moving>=0: clear_tool()
+	elif tool>=0: fresh_drop=p
 	return true
 
 func stroke_tool():
@@ -233,13 +297,24 @@ func finish_stroke(cancel=false):
 func visit_item(j):
 	if j<0: return
 	var k=g.layout.plots[j][0]
-	if k==0: act("home")
+	if j==0:
+		remember_view(j)
+		act("home")
+	elif k in [0,16,18,21]:
+		remember_view(j)
+		enter_room(j)
 	elif k<4:
+		remember_view(j)
+		shop_plot=j
 		district=k-1
 		map_shop=true
-		panel="店内" if g.town.level[district] else "街区"
+		panel="店内"
 		cheer_until=0.
 	elif k==9: panel="信箱"
+	elif k==19:
+		reset_map()
+		show_labels=true
+		notify("热气球升空啦，俯瞰整片领地")
 	else: notify(Layout.LABELS[k]+"   ·   点击「布置」可以移动或收起")
 
 func back():
@@ -260,6 +335,7 @@ func world_input(e):
 	if not (e is InputEventMouseMotion or e is InputEventMouseButton): return
 	var p=e.position
 	world_cursor=p
+	if fresh_drop!=null and p.distance_to(fresh_drop)>6.: fresh_drop=null
 	if e is InputEventMouseMotion:
 		if gesture=="painting": paint(p)
 		if gesture=="press" and start.distance_to(p)>5:
@@ -360,7 +436,7 @@ func draw_icon(kind,box,modulate_color=Color.WHITE):
 	var dims=src.size*scale_factor
 	draw_texture_rect_region(regions[0],Rect2(box.position+(box.size-dims)*.5,dims),src,modulate_color)
 
-func render_item(kind,p,selected=false,valid=true):
+func render_item(kind,p,selected=false,valid=true,index=-1):
 	var box=Layout.bounds(kind,p)
 	if kind==19 and not editing:
 		box.position.y+=6.*sin(tick*1.24+p.x)
@@ -396,8 +472,8 @@ func render_item(kind,p,selected=false,valid=true):
 	if kind==6 or kind==18:
 		var center=Vector2(p.x-w*.18,p.y-box.size.y*.68)
 		for j in 5: dot(center.x,center.y,(13-j*2)*(1.+.07*sin(tick*3.)),Color(1.,.78,.24,.07))
-	if not editing and (kind<4 or kind==Layout.LIFT) and not selected:
-		var name=Layout.LABELS[kind]
+	if not editing and Layout.building(kind) and not selected:
+		var name=building_name(index)
 		var ready=kind>0 and kind<4 and g.town.batch[kind-1]>0 and g.town.remaining[kind-1]<=0.
 		if ready: name="可收款"
 		if show_labels or ready or box.has_point(map_point(world_cursor)):
@@ -430,6 +506,53 @@ func panel_bounds():
 func draw_locals():
 	pass
 
+func building_name(index):
+	if index<0: return ""
+	var k=g.layout.plots[index][0]
+	if index>=4 and k==0: return "精灵别馆"
+	if index>=4 and k<4: return Layout.LABELS[k]+"分店"
+	return Layout.LABELS[k]
+
+func enter_room(j):
+	indoor=j
+	panel="屋内"
+
+# Use a dedicated UV range for expanded backgrounds in illustration.gdshader.
+func landscape(z):
+	var n=g.layout.sides[z]
+	if n==1:
+		draw_texture_rect(LAND[z],Rect2(Vector2.ZERO,Layout.BASE),false)
+		return
+	var size=g.layout.extent()
+	var uv=Vector2(n*4,4)
+	var corners=PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN])
+	var points=PackedVector2Array()
+	var coords=PackedVector2Array()
+	for corner in corners:
+		points.append(corner*size)
+		coords.append(corner+uv)
+	draw_colored_polygon(points,Color.WHITE,coords,LAND[z])
+
+func draw_navigator(y):
+	var n=g.layout.sides[g.layout.zone]
+	if n==1: return
+	var x=1010
+	navigator=Rect2(x,y-25,160,90)
+	target("quarter",x,y-25,160,90)
+	rect(x-5,y-30,170,100,13,FACE,GOLD,2,5)
+	draw_texture_rect(LAND[g.layout.zone],navigator,false)
+	var unit=navigator.size/g.layout.extent()
+	for j in range(1,n):
+		line(x+160.*j/n,y-25,x+160.*j/n,y+65,Color("8a645984"),1.5)
+		line(x,y-25+90.*j/n,x+160,y-25+90.*j/n,Color("8a645984"),1.5)
+	for plot in g.layout.plots:
+		if plot[1]==g.layout.zone and Layout.building(plot[0]):
+			var pos=navigator.position+unit*(plot[2]-Vector2(0,73))
+			dot(pos.x,pos.y,3.,CORAL if plot[0]<4 else SKY_DOT)
+	draw_rect(Rect2(navigator.position+(focus-CENTER/magnify)*unit,Layout.BASE/magnify*unit),Color("20635d"),false,2.5,true)
+
+const SKY_DOT=Color("5546aa")
+
 func dialog():
 	if panel!="世界地图":
 		super.dialog()
@@ -438,12 +561,12 @@ func dialog():
 	var z=layout.zone
 	var accent=SHADES[z]
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
-	draw_texture_rect(LAND[z],Rect2(0,0,1440,810),false)
+	landscape(z)
 	var sorted=sorted_items()
 	for j in sorted:
 		if moving==j: continue
 		var item=layout.plots[j]
-		render_item(item[0],item[2])
+		render_item(item[0],item[2],false,true,j)
 	if not editing and tool<0:
 		for i in g.tenants:
 			var shop=layout.plots[i+1]
@@ -452,7 +575,7 @@ func dialog():
 				if shop[1]!=z: continue
 				building=shop
 			var feet=building[2]+Vector2(-18.+(i*76. if building==layout.plots[0] else 0.),51.)
-			feet.y=minf(767.,feet.y)
+			feet.y=minf(layout.extent().y-43.,feet.y)
 			draw_walker(i,feet)
 		draw_locals()
 	draw_set_transform(Vector2.ZERO)
@@ -465,7 +588,7 @@ func dialog():
 				dot(pos.x-1,pos.y-1,1,WHITE)
 			else: dot(pos.x,pos.y,1.65+sin(j+tick),Color(1.,1.,.86,.86))
 	if g.visiting: return
-	if tool>=0 and not stroke_tool() and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
+	if fresh_drop==null and tool>=0 and not stroke_tool() and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
 		var anchor=ghost_pos(world_cursor)
 		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 		render_item(tool,anchor,true,layout.blocked(tool,anchor,moving)=="")
@@ -474,6 +597,12 @@ func dialog():
 	rect(494,16,452,62,29,FACE,GOLD,2,6)
 	for j in 3:
 		button("zone"+str(j),502+147*j,23,142,44,Layout.REGIONS[j],accent if z==j else FACE,WHITE if z==j else INK,19)
+	var n=layout.sides[z]
+	if n<Layout.MAX_SIDE:
+		button("expandLand",959,23,102 if editing else 161,46,("扩地 ×%d" if editing else "免费扩地至 %d 倍")%((n+1)*(n+1)),Color("ffda92"),INK,17)
+	else:
+		rect(957,24,101,45,17,FACE)
+		word(957,46,101,"面积 ×9",17,accent)
 	if not editing:
 		button("manage",1141,22,124,48,"店铺经营",FACE,INK,18)
 		button("design",1277,22,139,48,"布置世界",accent,WHITE,20)
@@ -486,7 +615,8 @@ func dialog():
 			button("fold",179,23,130,48,"展开素材" if folded else "隐藏素材",FACE,INK,18)
 			if not folded: tray(accent)
 	if gesture!="moving":
-		var y=573 if editing and not folded else 735
+		var y=559 if editing and not folded else 723
+		draw_navigator(y)
 		button("farther",1194,y,48,45,"−",FACE,INK,23)
 		button("resetMap",1250,y,104,45,"%d%%"%roundi(magnify*100),FACE,INK,17)
 		button("closer",1362,y,48,45,"+",FACE,INK,23)
@@ -495,10 +625,13 @@ func dialog():
 		if tool==ERASE: hint="拖过摆件或小路即可收起，电梯会三站一起收起"
 		elif stroke_tool(): hint="按住拖动铺路"
 		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
+		if tool in [0,1,2,3]:
+			if moving>=0: hint="搬迁原建筑    ·    在空地上点击放下"
+			else: hint="新建精灵别馆    ·    可连续放置，右键取消" if tool==0 else "新建分店    ·    和总店共享员工、库存与账本"
 		if tool==Layout.LIFT and moving<0: hint="选择空地免费安装，另两个领地自动设站"
 		if gesture=="moving": hint="松开鼠标放置   ·   红色位置不可用"
 		if folded and tool<0: hint="拖动物件，或展开素材选择新物件"
-		if tool>=0 and not stroke_tool() and valid_field(world_cursor):
+		if fresh_drop==null and tool>=0 and not stroke_tool() and valid_field(world_cursor):
 			var obstacle=layout.blocked(tool,ghost_pos(world_cursor),moving)
 			if obstacle!="": hint=obstacle
 		var w=font.get_string_size(hint,0,-1,17).x+40
@@ -509,6 +642,9 @@ func tray(accent):
 	rect(72,633,1296,161,26,FACE,GOLD,2,7)
 	for j in CATEGORIES.size():
 		button("tray"+str(j),98+j*115,644,104,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
+	if shelf==0:
+		button("newCopy",714,644,151,36,"＋ 新建",accent if not relocate else Color("f4dfc0"),WHITE if not relocate else INK,17)
+		button("moveMain",874,644,163,36,"搬迁主建筑",accent if relocate else Color("f4dfc0"),WHITE if relocate else INK,17)
 	button("clear",1082,644,123,36,"移动",accent if tool<0 else Color("f4dfc0"),WHITE if tool<0 else INK,17)
 	button("remove",1215,644,124,36,"收起",CORAL if tool==ERASE else Color("f4dfc0"),WHITE if tool==ERASE else INK,17)
 	var list=TRAYS[shelf]
@@ -519,4 +655,6 @@ func tray(accent):
 		var lit=target("kind"+str(k),x,692,126,91) or tool==k
 		rect(x,692,126,91,15,Color("fce5bd") if lit else Color("fffaf0"),accent if tool==k else Color("efd4af"),2)
 		draw_icon(k,Rect2(x+32,694,62,62))
-		word(x,767,126,Layout.LABELS[k],16)
+		var name=Layout.LABELS[k]
+		if shelf==0 and not relocate and k<4: name=["精灵别馆","烘焙分店","花铺分店","书屋分店"][k]
+		word(x,767,126,name,16)
