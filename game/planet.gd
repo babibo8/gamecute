@@ -104,13 +104,16 @@ func event(key):
 	mark(key)
 
 func sync(g,loading=false):
-	next_day(g.day,g.town.level.max()>0)
+	next_day(g.day,g.town.has_store())
 	var values={"floor":g.floors-1,"lease":g.tenants-1,"lift":int(g.layout.station(0)>=0),
 		"wish":0,"shop":0,"sold":0,"travel":0,"friend":0}
 	for i in 3:
 		values.wish+=g.town.bond[i]
 		values.shop+=g.town.level[i]
 		values.sold+=g.town.sold[i]
+	for local in g.town.branches.values():
+		values.shop+=local.level[local.trade]
+		values.sold+=local.sold[local.trade]
 	for points in g.friends.affection: values.travel+=points
 	for pair in g.ties.pairs.values(): values.friend+=pair[0]
 	for key in values:

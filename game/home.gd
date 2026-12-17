@@ -116,6 +116,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--markets-test":"markets",
 	"--land-test":"land","--apartments-test":"apartments","--cutaway-test":"cutaway","--household-test":"household","--household-tour":"household_tour",
 	"--planet-test":"stars","--cloud-test":"cloud",
 	"--routine-test":"routine_test",
@@ -196,6 +197,7 @@ func _ready():
 	town.restore(cfg)
 	leases.restore(cfg,tenants,day,hour)
 	layout.restore(cfg)
+	town.bind_layout(layout,cfg)
 	friends.restore(cfg)
 	ties.restore(cfg)
 	household.restore(cfg)
@@ -621,17 +623,22 @@ func advance_clock(hours):
 	var left=hours
 	while left>0.:
 		var before=hour
-		var elapsed=minf(left,24.-before)
+		var elapsed=minf(left,floor(before)+1.-before)
 		coins+=town.advance(elapsed,day)
 		hour+=elapsed
 		left-=elapsed
+		if floor(hour)>floor(before):
+			var paid=town.money.shop(self,int(hour))
+			if paid>0:
+				coins+=paid
+				settled=true
 		if before<6. and hour>=6.:
 			dawn()
 			settled=true
 		if hour>=24.:
 			planet.sync(self)
 			day+=1
-			planet.next_day(day,town.level.max()>0)
+			planet.next_day(day,town.has_store())
 			settled=true
 			hour=0.
 			ui.notify("新的一天，信箱里有精灵的来信")

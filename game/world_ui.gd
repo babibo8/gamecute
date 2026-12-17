@@ -184,7 +184,9 @@ func act(id):
 			clear_tool()
 		"fold": folded=not folded
 		"clear": clear_tool()
-		"manage": panel="街区"
+		"manage":
+			shop_plot=-1
+			panel="街区"
 		"remove":
 			clear_tool()
 			tool=ERASE
@@ -285,6 +287,9 @@ func dab(pos):
 		var j=hit_map(pos)
 		if j>=4:
 			if g.layout.plots[j][0]==Layout.LIFT: notify("已收起三座车站，可以撤销")
+			if g.layout.plots[j][0] in [1,2,3] and g.town.outlet(g.layout.plots[j]):
+				notify("已开业的分店可以搬迁，不能收起")
+				return
 			if not g.layout.remove(j,false): notify("这栋公寓还有租客，租约到期退房后才能收起")
 		elif j>=0: notify("主建筑可以搬家，不能收起")
 	elif stroke_tool():
@@ -480,7 +485,8 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 		for j in 5: dot(center.x,center.y,(13-j*2)*(1.+.07*sin(tick*3.)),Color(1.,.78,.24,.07))
 	if not editing and Layout.building(kind) and not selected:
 		var name=building_name(index)
-		var ready=kind>0 and kind<4 and g.town.batch[kind-1]>0 and g.town.remaining[kind-1]<=0.
+		var store_at=g.town.outlet(g.layout.plots[index]) if kind in [1,2,3] else null
+		var ready=store_at and store_at.batch[kind-1]>0 and store_at.remaining[kind-1]<=0.
 		if ready: name="可收款"
 		if show_labels or ready or kind==Layout.APARTMENT or box.has_point(map_point(world_cursor)):
 			var span=font.get_string_size(name,0,-1,17).x+34
@@ -524,7 +530,7 @@ func building_name(index):
 		if not g.visiting and Layout.Flats.due(units): label+=" · 待续租"
 		return label
 	if index>=4 and k==0: return "精灵别馆"
-	if index>=4 and k<4: return Layout.LABELS[k]+"分店"
+	if index>=4 and k<4: return Layout.LABELS[k]+" · %d号店"%g.layout.plots[index][3]
 	return Layout.LABELS[k]
 
 func enter_room(j):
@@ -641,7 +647,7 @@ func dialog():
 		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
 		if tool in [0,1,2,3]:
 			if moving>=0: hint="搬迁原建筑    ·    在空地上点击放下"
-			else: hint="新建精灵别馆    ·    可连续放置，右键取消" if tool==0 else "新建分店    ·    和总店共享员工、库存与账本"
+			else: hint="新建精灵别馆    ·    可连续放置，右键取消" if tool==0 else "新建分店    ·    独立开业、招聘、进货与结算"
 		if tool==Layout.APARTMENT and moving<0: hint="新建精灵公寓    ·    可连续放置，完成布置后进楼招租"
 		if tool==Layout.LIFT and moving<0: hint="选择空地免费安装，另两个领地自动设站"
 		if gesture=="moving": hint="松开鼠标放置   ·   红色位置不可用"

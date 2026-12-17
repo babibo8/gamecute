@@ -1,7 +1,7 @@
 extends RefCounted
 
-# The first four slots stay stable for resident routes and the shared shop ledger.
-# Copies have their own footprint. Optional fourth field stores a lodge guest.
+# The first four slots stay stable for resident routes and flagship stores.
+# Copies have their own footprint. Optional fourth field stores a guest, branch ID or apartment units.
 const Flats=preload("res://game/apartments.gd")
 const APARTMENT=Flats.KIND
 const REGIONS=["雪松森林","珊瑚海","云上花园"]
@@ -25,6 +25,8 @@ var sides=[1,1,1]
 var milled_day=0
 const HISTORY=40
 var plots=[]
+var next_branch=1
+var branches={}
 var zone=0
 var undo_stack=[]
 var redo_stack=[]
@@ -79,6 +81,7 @@ func restore(cfg):
 	for n in sizes:
 		if not n is int or n<1 or n>MAX_SIDE: return
 	var residents={}
+	var ids={}
 	var stops=[0,0,0]
 	for i in loaded.size():
 		var item=loaded[i]
@@ -88,6 +91,9 @@ func restore(cfg):
 		if i<4 and item[0]!=i: return
 		if item[0]==APARTMENT:
 			if item.size()!=4 or not Flats.valid(item[3],residents,cfg.has_section("postcard")): return
+		elif i>=4 and item[0] in [1,2,3] and item.size()==4:
+			if not item[3] is int or item[3]<1 or item[3]>100000000 or ids.has(item[3]): return
+			ids[item[3]]=true
 		elif item.size()==4 and (i<4 or item[0]!=0 or not item[3] is int or item[3]<0 or item[3]>=9): return
 		if not item[2] is Vector2 or not item[2].is_finite(): return
 		var edge=BASE*sizes[item[1]]
@@ -98,6 +104,12 @@ func restore(cfg):
 	var when=cfg.get_value("world","milled_day",0)
 	if when is int: milled_day=maxi(0,when)
 	plots=loaded.duplicate(true)
+	next_branch=1
+	for id in ids: next_branch=maxi(next_branch,id+1)
+	for j in range(4,plots.size()):
+		if plots[j][0] in [1,2,3] and plots[j].size()==3:
+			plots[j].append(next_branch)
+			next_branch+=1
 	zone=clampi(int(cfg.get_value("world","zone",0)),0,2)
 	undo_stack.clear()
 	redo_stack.clear()
@@ -187,6 +199,9 @@ func put(kind,p,index=-1,remember=true):
 	var before=plots.duplicate()
 	var item=[kind,zone,p]
 	if index>=0 and plots[index].size()==4: item.append(plots[index][3])
+	if kind in [1,2,3] and index<0:
+		item.append(next_branch)
+		next_branch+=1
 	if kind==APARTMENT and index<0: item.append([Flats.empty(zone)])
 	if kind==LIFT and index<0:
 		var stops=[item]
@@ -203,6 +218,7 @@ func put(kind,p,index=-1,remember=true):
 
 func remove(index,remember=true):
 	if index<4 or index>=plots.size(): return false
+	if plots[index][0] in [1,2,3] and branches.has(plots[index][3]): return false
 	if plots[index][0]==APARTMENT and Flats.occupied(plots[index][3]): return false
 	var before=plots.duplicate()
 	if plots[index][0]==LIFT:

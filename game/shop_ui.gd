@@ -1,18 +1,11 @@
 extends "res://game/staff_ui.gd"
 const PlushActor=preload("res://game/plush.gd")
 
-var shop_plot=-1
-
-func active_shop(i):
-	if shop_plot>=4 and shop_plot<g.layout.plots.size() and g.layout.plots[shop_plot][0]==i+1:
-		return shop_plot
-	return i+1
-
 func shopper(i):
-	if g.outing and g.outing.inside and g.outing.store==i: return g.outing.actor.idx
+	if g.outing and g.outing.inside and g.outing.store==i and g.outing.place==store(): return g.outing.actor.idx
 	var pool=off_duty(g.layout.plots[active_shop(i)][1])
-	var n=g.town.sold[i]+g.town.served[i]
-	if pool.is_empty() or (n%3==2 and g.town.customer(i)>=g.tenants): return g.town.customer(i)
+	var n=store().sold[i]+store().served[i]
+	if pool.is_empty() or (n%3==2 and store().customer(i)>=g.tenants): return store().customer(i)
 	return 3+pool[(n-floori(n/3.))%pool.size()]
 
 const OPTIONS=[["杏仁薄片","薄荷叶","奶油花"],["天空蓝","草莓红","蜂蜜金"],["月亮","北斗七星","星云"]]
@@ -21,7 +14,6 @@ const REQUEST=[
 	["丝带用晴天的颜色吧。","请系一条像红莓的丝带。","想要阳光色的丝带。"],
 	["想要一枚弯弯的月牙书签。","书签上想要勺子形的七颗星。","喜欢像云雾一样的星团。"]]
 const TOPICS=["选择塔上的装饰","选择花束丝带","选择随书附赠的书签"]
-var cheer_until=0.
 var customer_id=0
 var order_item=0
 var last_shopper=-1
@@ -37,7 +29,7 @@ func guest_key(who):
 	return who-3 if who>=3 else who+9
 
 func preparing(i,serving):
-	var t=g.town
+	var t=store()
 	if t.team.worker[i]<0 or t.stock[i]>=t.CAP: return false
 	if t.team.prep[i]<=0. or t.team.prep[i]>t.team.hours[i]+.000001: return false
 	return not serving or t.team.prep[i]<=.25
@@ -67,8 +59,18 @@ func panel_bounds():
 	return super.panel_bounds()
 
 func act(id):
-	var t=g.town
+	var t=store()
 	var i=district
+	if id in ["buyOne","buyFour"] and panel=="店内":
+		var count=1 if id=="buyOne" else mini(4,Town.CAP-t.stock[i])
+		var cost=t.restock(i,count,g.coins,g.day)
+		if cost:
+			g.coins-=cost
+			g.save()
+			g.chimes.ding([698,880])
+			notify("%s +%d    ·    进货 −%d 金币"%[Town.GOODS[i],count,cost])
+		else: notify("货架已经满啦" if t.stock[i]>=Town.CAP else "还差 %d 金币"%(count*Payroll.MATERIAL[i]-g.coins))
+		return
 	if id=="visit":
 		if t.level[i]:
 			panel="店内"
@@ -179,7 +181,7 @@ func scene(i,who,happy,serving):
 		var y=500.-fposmod(tick*(7+j%14)+j*81.51,500.)
 		dot(x,y,1.+sin(j+tick),Color(1.,.86,.49,.4))
 	# Keep the merchant behind the counter by drawing its front edge again.
-	var t=g.town
+	var t=store()
 	var waiting=happy and cheer_until-tick>THANKS_TIME
 	var staff=t.team.worker[i]
 	var lift=0.
@@ -222,7 +224,7 @@ func scene(i,who,happy,serving):
 		plate(tray,lift)
 		if waiting: pickup=tray-Vector2(0,BASELINE[i][order_item]*tray_diameter)
 		if not happy: product(i,item,on_tray,tray_diameter)
-	var on_display=clampi(g.town.level[i],1,3)
+	var on_display=clampi(store().level[i],1,3)
 	for j in on_display:
 		var loc=Vector2(([893,820,437] if crafting else [886,803,574])[j],top+21)
 		shadow_at(loc,49.)
@@ -278,7 +280,7 @@ func scene(i,who,happy,serving):
 			var pos=Vector2(326,376 if who>=3 else (365 if who==0 else 398))
 			rect(pos.x-193,pos.y,386,64,28,FACE,GOLD,2,8)
 			draw_colored_polygon(PackedVector2Array([pos+Vector2(55,62),pos+Vector2(79,83),pos+Vector2(83,62)]),FACE)
-			word(pos.x-190,pos.y+32,380,REQUEST[i][g.town.preference(i)],21)
+			word(pos.x-190,pos.y+32,380,REQUEST[i][store().preference(i)],21)
 	elif staff<0:
 		for j in 3:
 			var loc=Vector2(532+j*67,top+22)
@@ -290,7 +292,7 @@ func dialog():
 		super.dialog()
 		return
 	var i=district
-	var t=g.town
+	var t=store()
 	var n=t.batch[i]
 	var serving=n>0 and t.remaining[i]>0.
 	var happy=cheer_until>tick
@@ -301,7 +303,9 @@ func dialog():
 	var who_works=t.team.worker[i]
 	var title="招聘店员" if who_works<0 else FRIENDS.NAMES[who_works]+"  ·  "+shift_clock(i)
 	if t.level[i]: button("staff",306,24,206,47,title,TEAL,WHITE,18)
-	button("books",525,24,127,47,"经营报表",FACE,INK,18)
+	button("books",525,24,127,47,"本店报表",FACE,INK,18)
+	button("outlets",665,24,127,47,"全部门店",FACE,INK,18)
+	button("wallets",805,24,140,47,"精灵钱包",FACE,INK,18)
 	rect(1001,25,410,717,29,Color("713d29"),Color("522b20"),2,13)
 	rect(1009,32,394,700,24,FACE,GOLD,3)
 	var x=1026
@@ -314,7 +318,7 @@ func dialog():
 	line(x+6,107,x+width-6,107,GOLD,1.4)
 	var shop_index=active_shop(i)
 	var location=g.layout.REGIONS[g.layout.plots[shop_index][1]]
-	if shop_index>=4: location+="分店"
+	location+=("  ·  %d号店"%t.branch_id if t.branch_id else "  ·  总店")
 	word(x,142,width,location+"   ·   "+str(t.level[i])+" 级",18,TINT[i])
 	word(x,185,width,Town.SHOPS[i],32)
 	var summary="%s库存 %d   ·   已售 %d 份"%[Town.GOODS[i],t.stock[i],t.sold[i]]
@@ -323,7 +327,7 @@ func dialog():
 		word(x,232,width,"店面筹备中",19,BROWN)
 		product(i,1,Vector2(1205,350),164)
 		if i<g.tenants:
-			word(x,481,width,"开店后可招聘店员，分店共享库存",18,BROWN)
+			word(x,481,width,"开店后可独立招聘、进货和收款",18,BROWN)
 			button("upgrade",x+12,548,336,62,"开店    %d 金币"%t.price(i),TINT[i],WHITE,22)
 		else:
 			word(x,481,width,"邀请"+g.Spirit.NAMES[i]+"入住后可以开店",19,BROWN)
@@ -331,6 +335,17 @@ func dialog():
 		button("close2",x+30,638,300,49,"回雪松公寓",Color("f2dab4"),INK,19)
 		return
 	word(x,232,width,summary,18,BROWN)
+	var space=Town.CAP-t.stock[i]
+	var price=Payroll.MATERIAL[i]
+	if space:
+		button("buyOne",x+12,631,160,44,"进 1 份  −%d"%price,PALE[i],INK,17)
+		var count=mini(4,space)
+		if count>1: button("buyFour",x+184,631,164,44,"进 %d 份  −%d"%[count,price*count],TINT[i],WHITE,17)
+		else: word(x+181,654,168,"仅剩 1 个空位",16,BROWN)
+	else: word(x,654,width,"货架已满   ·   12 / 12",18,TEAL)
+	if not n and t.level[i]<Town.MAX_LEVEL:
+		button("upgrade",x+12,684,336,36,"扩至 %d 级   ·   %d 金币"%[t.level[i]+1,t.price(i)],Color("f2dab4"),INK,17)
+	elif not n: word(x,702,width,"店铺已满级   ·   每批最多 4 份",16,BROWN)
 	if serving:
 		var remain=ceili(t.remaining[i]*60)
 		rect(x+14,261,332,9,5,Color("eed9b6"))
@@ -348,8 +363,7 @@ func dialog():
 				product(i,j,Vector2(x+68,y+37),72 if active else 66)
 				word(x+106,y+37,172,OPTIONS[i][j],21)
 				word(x+280,y+34,45,"›",28,TINT[i])
-		word(x,663,width,"选对搭配，额外获得 %d 金币"%(12+t.level[i]*4),17,TINT[i])
-		word(x,693,width,"店员将自动收款，材料费每份 %d"%Payroll.MATERIAL[i] if t.team.auto_sell[i] else "收款时每份扣除 %d 金币材料费"%Payroll.MATERIAL[i],16,BROWN)
+		word(x,702,width,"搭配小费 +%d   ·   本批待扣材料费 %d"%[12+t.level[i]*4,t.supplies[i]],16,BROWN)
 	else:
 		product(i,1,Vector2(1205,341),151)
 		if n>0:
@@ -366,9 +380,8 @@ func dialog():
 			if crafting: status="下一份%s   ·   还需 %d 分钟"%[Town.GOODS[i],ceili(60*t.team.prep[i])]
 			if q and t.team.auto_sell[i]: status="即将下班，余货留给下一班"
 			word(x,454,width,status,23)
-			var label=task_text(i,Town.JOBS[i])
-			if q: label="上架 %d 份   ·   净收 %d 金币"%[q,t.sales(i,q)-q*Payroll.MATERIAL[i]]
+			var label="等待备货" if t.branch_id else task_text(i,Town.JOBS[i])
+			if q: label="上架 %d 份   ·   净收 %d 金币"%[q,t.sales(i,q)-t.materials(i,q)]
 			elif t.cooldown[i]>0.: label="备货还需 %d 分钟"%ceili(60*t.cooldown[i])
-			word(x,507,width,"每份材料 %d 金币   ·   收款时扣除"%Payroll.MATERIAL[i],18,BROWN)
+			word(x,507,width,"库存 %d / 12   ·   已付材料费 %d 份"%[t.stock[i],t.prepaid[i]],18,BROWN)
 			button("sell",x+12,548,336,62,label,TINT[i],WHITE,20)
-		button("close2",x+30,638,300,49,"回雪松公寓",Color("f2dab4"),INK,19)

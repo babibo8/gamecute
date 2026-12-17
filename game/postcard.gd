@@ -126,7 +126,9 @@ static func validate(d,private_save=false):
 				units.append(unit)
 			plot.append(units)
 		elif item.size()==5:
-			if not whole(item[4],0,8): return null
+			if plot[0] in [1,2,3]:
+				if not whole(item[4],1,100000000): return null
+			elif not whole(item[4],0,8): return null
 			plot.append(int(item[4]))
 		placed.append(plot)
 	cfg.set_value("world","plots",placed)

@@ -13,6 +13,45 @@ const record = v => v && typeof v === 'object' && !Array.isArray(v)
 const sum = a => a.reduce((x,y) => x+y, 0)
 const points = {floor:50, lease:45, wish:25, shop:40, sold:4, friend:12, travel:8, lift:40, design:20, care:10}
 
+// Store IDs belong to the map. Shift details, wallets and receipts stay private.
+function commerce(save,sites) {
+  const c=save.commerce
+  if (c===undefined) return [0,0]
+  requireThat(record(c) && Array.isArray(c.branches) && c.branches.length<=sites.size)
+  requireThat(ints(c.prepaid,3,0,12) && c.prepaid.every((n,i)=>n<=save.town.stock[i]))
+  requireThat(ints(c.earned,9,0,1e12) && ints(c.spent,9,0,1e12) && ints(c.last_day,9,0,save.home.day))
+  requireThat(c.spent.every((n,i)=>n<=c.earned[i]) && Array.isArray(c.recent) && c.recent.length<=12)
+  for (const row of c.recent) {
+    requireThat(Array.isArray(row) && row.length===4 && integer(row[0],1,save.home.day) &&
+      integer(row[1],0,8) && typeof row[2]==='string' && row[2].length<30 && integer(row[3],-1e6,1e6))
+  }
+  const working=new Set()
+  function assign(id) {
+    requireThat(integer(id,-1,8) && !working.has(id))
+    if (id!==-1) working.add(id)
+  }
+  requireThat(ints(save.payroll.worker,3,-1,8))
+  save.payroll.worker.forEach(assign)
+  let levels=0, units=0
+  for (const s of c.branches) {
+    requireThat(record(s) && sites.has(s.id) && sites.get(s.id)===s.trade)
+    sites.delete(s.id)
+    requireThat(integer(s.level,1,3) && integer(s.stock,0,12) && integer(s.prepaid,0,s.stock))
+    requireThat(integer(s.sold,0,1e9) && integer(s.batch,0,s.level+1) && integer(s.served,0,s.batch))
+    requireThat(integer(s.tips,0,96) && integer(s.quoted,0,544) && integer(s.supplies,0,108) &&
+      range(s.remaining,0,1.75) && integer(s.since,0,save.home.day))
+    assign(s.worker)
+    requireThat(range(s.hours,0,8) && (s.hours>0)===(s.worker>=0) && range(s.prep,0,1) && typeof s.auto_sell==='boolean')
+    requireThat(ints(s.totals,6,0,1e12) && s.totals[5]===s.sold && Array.isArray(s.days) && s.days.length<=7)
+    for (const item of s.days) {
+      requireThat(Array.isArray(item) && item.length===2 && integer(item[0],1,save.home.day) && ints(item[1],6,0,1e12))
+    }
+    levels+=s.level
+    units+=s.sold
+  }
+  return [levels,units]
+}
+
 export function inspect(save) {
   requireThat(record(save) && save.format === 1)
   const {home:h, planet:p, town:t, world:w, travellers:f, friendship:b} = save
@@ -38,6 +77,7 @@ export function inspect(save) {
   requireThat(ints(sides,3,1,3))
   const stops=[0,0,0]
   const residents=new Set()
+  const sites=new Map()
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
@@ -66,6 +106,11 @@ export function inspect(save) {
       })
       return [kind,zone,...xy,units]
     }
+    if (i>=4 && kind>=1 && kind<=3 && row.length===4) {
+      requireThat(integer(row[3],1) && !sites.has(row[3]))
+      sites.set(row[3],kind-1)
+      return [kind,zone,...xy,row[3]]
+    }
     if (row.length===4) {
       requireThat(i>=4 && kind===0 && integer(row[3],0,8))
       return [kind,zone,...xy,row[3]]
@@ -85,8 +130,9 @@ export function inspect(save) {
     }
   }
   // Recompute scores from durable counters, never an XP or rank argument.
-  const counts = {floor:h.floors-1,lease:h.tenants-1,wish:sum(t.bond),shop:sum(t.level),
-    sold:sum(t.sold),friend:sum(pairs.map(row=>row[0])),travel:sum(f.affection)}
+  const [levels,units]=commerce(save,sites)
+  const counts = {floor:h.floors-1,lease:h.tenants-1,wish:sum(t.bond),shop:sum(t.level)+levels,
+    sold:sum(t.sold)+units,friend:sum(pairs.map(row=>row[0])),travel:sum(f.affection)}
   let xp = p.bonus
   for (const [key,weight] of Object.entries(points)) {
     const count = p.totals[key] ?? 0

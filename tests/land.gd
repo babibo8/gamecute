@@ -68,7 +68,7 @@ func run(home):
 	await button("mapBack")
 	check(ui.focus==Vector2(3600,2025),"same camera after opening")
 	await enter(n+1)
-	check(ui.panel=="店内" and g.town.level[0]==1 and ui.active_shop(0)==n+1,"shared stock")
+	check(ui.panel=="店内" and g.town.level[0]==0 and g.town.outlet(m.plots[n]).level[0]==1 and ui.store().level[0]==0 and ui.active_shop(0)==n+1,"independent branches")
 	await capture("shop")
 	await button("mapBack")
 	await enter(n+2)

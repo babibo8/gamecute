@@ -5,6 +5,20 @@ const TINT=[Color("cc514f"),Color("408676"),Color("635796")]
 const PALE=[Color("fbd4bd"),Color("c3e1cc"),Color("dcd5f4")]
 var district=0
 var mail=0
+var shop_plot=-1
+var new_outlet
+
+func active_shop(i):
+	if shop_plot>=4 and shop_plot<g.layout.plots.size() and g.layout.plots[shop_plot][0]==i+1:
+		return shop_plot
+	return i+1
+
+func store():
+	var plot=g.layout.plots[active_shop(district)]
+	var t=g.town.outlet(plot)
+	if t: return t
+	if not new_outlet or new_outlet.branch_id!=plot[3]: new_outlet=g.town.prepare_branch(plot)
+	return new_outlet
 
 func bar():
 	super.bar()
@@ -25,6 +39,8 @@ func bar():
 			for i in 5: rect(x+29+i*9,y+13,10,13,4,CORAL if i%2==0 else WHITE,INK,1)
 		var pending=g.town.has_mail(g.day,g.tenants) if j==0 else false
 		if j==1:
+			for local in g.town.branches.values():
+				if local.batch[local.trade]>0 and local.remaining[local.trade]<=0.: pending=true
 			for i in 3:
 				if g.town.batch[i]>0 and g.town.remaining[i]<=0.: pending=true
 		if pending:
@@ -47,7 +63,8 @@ func dialog():
 		var id=["信箱","街区","账本"][i]
 		button(id,303+i*116,163,104,43,id,TEAL if panel==id else Color("f3debe"),WHITE if panel==id else INK,19)
 	if panel=="街区":
-		button("speed",724,164,76,40,["暂停","1×","3×","8×"][g.speed],TEAL,WHITE,17)
+		button("outlets",646,164,96,40,"门店",HONEY,INK,18)
+		button("speed",750,164,60,40,["暂停","1×","3×","8×"][g.speed],TEAL,WHITE,17)
 		word(809,184,96,"%02d:%02d"%[int(g.hour),int(g.hour*60)%60],18)
 	icon("coin",943,185)
 	word(959,184,108,str(g.coins),22)
@@ -95,12 +112,18 @@ func accounts():
 	for i in 3:
 		var y=407+i*52
 		word(326,y,150,Town.SHOPS[i],19,BROWN)
-		word(486,y,184,"累计售出 %d 份"%t.sold[i] if t.level[i] else "未开店",19)
+		var units=t.sold[i]
+		var shops=int(t.level[i]>0)
+		for local in t.branches.values():
+			if local.trade==i:
+				units+=local.sold[i]
+				shops+=1
+		word(486,y,184,"%d 店 · 售出 %d 份"%[shops,units] if shops else "未开店",18)
 	button("contracts",312,571,174,51,"查看租约",Color("f1d8b3"),INK,18)
 	button("books",499,571,188,51,"经营报表",TEAL,WHITE,18)
 	rect(714,257,410,378,22,Color("fae7c9"))
 	word(714,295,410,"最近的收支",23)
-	for i in t.ledger.size(): word(719,348+i*47,400,t.ledger[i],18)
+	for i in t.ledger.size(): word(719,348+i*47,400,t.ledger[i],16)
 	if t.ledger.is_empty(): word(720,433,398,"收到第一笔租金后再来看看吧",18,BROWN)
 
 func furnishings():
@@ -179,7 +202,7 @@ func market():
 		return
 	var count=t.quantity(i)
 	var wait=t.cooldown[i]
-	var text="上架 %d 份    ·    净收 %d 金币"%[count,t.sales(i,count)-count*Town.Payroll.MATERIAL[i]]
+	var text="上架 %d 份    ·    净收 %d 金币"%[count,t.sales(i,count)-t.materials(i,count)]
 	if count==0: text=task_text(i,Town.JOBS[i]) if wait<=0 else "备货冷却   ·   %d 分钟"%ceili(wait*60)
 	button("sell",730,480,384,54,text,TINT[i],WHITE,19)
 	if level<Town.MAX_LEVEL:
@@ -197,7 +220,7 @@ func update_room(i):
 
 func act(id):
 	if g.building: return
-	var t=g.town
+	var t=store() if id in ["upgrade","sell","take"] else g.town
 	var i=district
 	match id:
 		"街区","账本","摆件":
@@ -228,12 +251,17 @@ func act(id):
 				if g.coins<t.price(i): notify("还差 %d 金币，可以先完成精灵心愿"%(t.price(i)-g.coins))
 				return
 			g.coins-=cost
-			t.log_entry(g.day,Town.SHOPS[i]+"    −%d"%cost)
+			if t.branch_id and t.level[i]==1:
+				g.town.register(t)
+				g.layout.undo_stack.clear()
+				g.layout.redo_stack.clear()
+			t.log_entry(g.day,t.title(i)+"    −%d"%cost)
 			notify("店面准备好了，招一位精灵来值班吧" if t.level[i]==1 else "扩店完成，售价和容量都提高啦")
 		"sell":
 			if i>=g.tenants or not t.level[i] or t.batch[i]: return
 			if t.stock[i]==0:
-				if t.cooldown[i]<=0: send_to(i,Town.JOBS[i])
+				if t.branch_id: notify("可以立即进货，也可以等待店员备货")
+				elif t.cooldown[i]<=0: send_to(i,Town.JOBS[i])
 				else: notify("等精灵稍微休息一会儿吧")
 				return
 			if not t.start(i): return

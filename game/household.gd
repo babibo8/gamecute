@@ -62,9 +62,10 @@ func sync(g):
 					"busy":false,"away":false,"seat":0.,"bed":false,"happy":0.,"recorded":false,"cycle":0,
 					"floor":level,"level":level,"pause":0.,"fade":1.}
 			p.block=plot[3]
+			p.block_zone=plot[1]
 			p.spots=Flats.furniture(row)
 			p.level=level
-			var on_shift=who in g.town.team.worker and not g.visiting
+			var on_shift=g.town.money.busy(who) and not g.visiting
 			if p.away and not on_shift:
 				p.x=5.46
 				p.seat=0.
@@ -253,7 +254,7 @@ func advance(g,hours):
 	if refresh<=0.: sync(g)
 	if tenants.is_empty(): return
 	for p in tenants.values():
-		if p.away!=(p.id in g.town.team.worker):
+		if p.away!=g.town.money.busy(p.id):
 			sync(g)
 			break
 	for p in tenants.values():

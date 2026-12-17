@@ -109,8 +109,10 @@ func act(id):
 				g.planet.mark("travel")
 				g.save()
 		"findStaff":
-			var shop=g.town.team.worker.find(passenger)
-			if shop>=0:
+			var job=g.town.money.workplace(passenger)
+			if job:
+				shop_plot=find_outlet(job[0],job[1])
+				var shop=job[0]
 				overlay=""
 				district=shop
 				map_shop=true
@@ -255,7 +257,7 @@ var anchors={}
 
 func plan_trails(z):
 	var layout=g.layout
-	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.team.worker])
+	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.money.workers()])
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
@@ -370,7 +372,8 @@ func album():
 	var f=g.friends
 	var z=f.location[i]
 	var accent=SHADES[floori(i/3.)]
-	var workplace=g.town.team.worker.find(i)
+	var job=g.town.money.workplace(i)
+	var workplace=job[0] if job else -1
 	var here=z==g.layout.zone and workplace<0
 	var happy=tick<joy_until
 	var pose=Crew.perform(i,1.-(joy_until-tick)/1.8,true) if happy else Crew.resting(i,tick)
@@ -387,7 +390,7 @@ func album():
 		rect(x,y,156,152,20,Color(["e4f0d7","d7f2f5","f1e3fc"][row]) if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
 		paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+78,y+53),94.)
 		word(x,y+111,156,FRIENDS.NAMES[j],19)
-		word(x,y+135,156,"值班中" if j in g.town.team.worker else Layout.REGIONS[f.location[j]],14,SHADES[f.location[j]])
+		word(x,y+135,156,"值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]],14,SHADES[f.location[j]])
 	word(775,157,429,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],27)
 	word(755,196,472,["森林","海洋","云端"][floori(i/3.)]+"精灵     ♥  亲密度 "+str(f.affection[i]),18,accent)
 	shadow_at(Vector2(992,430),95)
@@ -423,7 +426,7 @@ func album():
 		button("playTogether",999,549,207,42,label,TEAL,WHITE,17)
 	else: word(760,572,466,hint,17,BROWN)
 	if workplace>=0:
-		button("findStaff",818,606,350,56,"去"+Town.SHOPS[workplace]+"看它值班",accent,WHITE,19)
+		button("findStaff",818,606,350,56,"去"+Town.SHOPS[workplace]+("%d号店"%job[1] if job[1] else "")+"看它值班",accent,WHITE,19)
 	elif here:
 		button("petFriend",778,606,207,56,FRIENDS.PET[i]+("  ♥" if f.last_pet[i]!=g.day else ""),Color("f5d5a6"),INK,20)
 		button("inviteRide",999,606,207,56,"一起乘电梯" if g.layout.station(z)>=0 else "去安装电梯",accent,WHITE,20)

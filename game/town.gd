@@ -39,7 +39,122 @@ var active=[0.,0.,0.]
 var produced=[false,false,false]
 var last=[-1,-1,-1]
 
+const Economy=preload("res://game/economy.gd")
+const STOCK_FIELDS=["level","stock","prepaid","batch","quoted","supplies","remaining","sold","served","tips"]
+var prepaid=[0,0,0]
+var money=Economy.new()
+var branches={}
+var branch_id=0
+var trade=-1
+
+func _init():
+	money.desks[0]=team
+
+func title(i):
+	return SHOPS[i]+(" · %d号店"%branch_id if branch_id else " · 总店")
+
+func outlet(plot):
+	return self if plot.size()==3 else branches.get(plot[3])
+
+func prepare_branch(plot):
+	var local=get_script().new()
+	local.branch_id=plot[3]
+	local.trade=plot[0]-1
+	local.money=money
+	local.bond=bond
+	local.ledger=ledger
+	return local
+
+func register(local):
+	branches[local.branch_id]=local
+	money.desks[local.branch_id]=local.team
+
+func has_store():
+	return not branches.is_empty() or level.max()>0
+
+func report_all(i,day=0):
+	var row=team.report(i,day)
+	for local in branches.values():
+		if i>=0 and i!=local.trade: continue
+		var extra=local.team.report(local.trade,day)
+		for key in row.size(): row[key]+=extra[key]
+	return row
+
+func pack_branch():
+	var i=trade
+	var data={"id":branch_id,"trade":i,"since":team.since,"totals":team.report(i),"days":[]}
+	for key in STOCK_FIELDS: data[key]=get(key)[i]
+	for key in ["worker","hours","prep","auto_sell"]: data[key]=team.get(key)[i]
+	for day in team.days: data.days.append([day,team.report(i,day)])
+	return data
+
+func load_branch(row):
+	var i=trade
+	if row.get("trade")!=i or not row.get("level") in [1,2,3]: return false
+	for key in STOCK_FIELDS:
+		var value=row.get(key)
+		if not (value is int or (key=="remaining" and value is float)) or value<0 or value>1e12: return false
+		get(key)[i]=value
+	if stock[i]>CAP or prepaid[i]>stock[i] or batch[i]>4 or served[i]>batch[i]: return false
+	if not team.valid_row(row.get("totals")) or not row.get("since") is int: return false
+	team.totals[i]=row.totals.duplicate()
+	team.since=row.since
+	if not row.get("days") is Array or row.days.size()>7: return false
+	for entry in row.days:
+		if not entry is Array or entry.size()!=2 or not entry[0] is int or not team.valid_row(entry[1]): return false
+		team.days[entry[0]]=[Payroll.EMPTY.duplicate(),Payroll.EMPTY.duplicate(),Payroll.EMPTY.duplicate()]
+		team.days[entry[0]][i]=entry[1].duplicate()
+	var who=row.get("worker")
+	if who is int and who>=0 and who<9 and not money.busy(who):
+		if not (row.get("hours") is int or row.get("hours") is float) or not (row.hours>0 and row.hours<=8): return false
+		if not (row.get("prep") is int or row.get("prep") is float) or not (row.prep>=0 and row.prep<=1): return false
+		team.worker[i]=who
+		team.hours[i]=float(row.hours)
+		team.prep[i]=float(row.prep)
+		team.auto_sell[i]=row.get("auto_sell")==true
+	return true
+
+func bind_layout(layout,cfg):
+	layout.branches=branches
+	var saved={}
+	var records=cfg.get_value("commerce","branches",[])
+	if records is Array:
+		for row in records:
+			if row is Dictionary and row.get("id") is int: saved[row.id]=row
+	for j in range(4,layout.plots.size()):
+		var plot=layout.plots[j]
+		if plot[0] not in [1,2,3]: continue
+		var local=prepare_branch(plot)
+		if saved.has(plot[3]):
+			if local.load_branch(saved[plot[3]]): register(local)
+		elif not cfg.has_section("commerce") and not cfg.has_section("postcard") and level[local.trade]>0:
+			# Legacy copies shared opening status. Never clone money or goods.
+			local.level[local.trade]=level[local.trade]
+			register(local)
+
+func restock(i,count,coins,day):
+	if not level[i] or count<=0 or stock[i]+count>CAP: return 0
+	var cost=count*Payroll.MATERIAL[i]
+	if coins<cost: return 0
+	stock[i]+=count
+	prepaid[i]+=count
+	team.record(i,day,Payroll.COST,cost)
+	log_entry(day,title(i)+"进货  −%d"%cost)
+	return cost
+
+func materials(i,count):
+	return maxi(0,count-prepaid[i])*Payroll.MATERIAL[i]
+
+func consume(i,count):
+	var cost=materials(i,count)
+	prepaid[i]=maxi(0,prepaid[i]-count)
+	stock[i]-=count
+	return cost
+
 func write(cfg):
+	money.write(cfg)
+	cfg.set_value("commerce","prepaid",prepaid.duplicate())
+	cfg.set_value("commerce","branches",branches.values().map(func(t): return t.pack_branch()))
 	team.write(cfg)
 	for key in KEYS: cfg.set_value("town",key,get(key).duplicate())
 	cfg.set_value("town","ledger",ledger.duplicate())
@@ -49,6 +164,11 @@ func restore(cfg):
 		var saved=cfg.get_value("town",key,[])
 		if saved is Array and saved.size()==3: set(key,saved.duplicate())
 	team.restore(cfg,level)
+	money.restore(cfg)
+	var paid=cfg.get_value("commerce","prepaid",[])
+	if paid is Array and paid.size()==3:
+		for i in 3:
+			if paid[i] is int: prepaid[i]=clampi(paid[i],0,stock[i])
 	ledger=cfg.get_value("town","ledger",[]).duplicate()
 
 func log_entry(day,text):
@@ -82,9 +202,12 @@ func upgrade(i,coins,tenants,day=1):
 	return cost
 
 func hire(i,who,duration,coins,day,automatic=true):
-	if i<0 or i>=3 or level[i]==0: return 0
+	if i<0 or i>=3 or level[i]==0 or money.busy(who): return 0
 	var wage=team.hire(i,who,duration,coins,day,automatic)
-	if wage>0: log_entry(day,SHOPS[i]+" · "+Payroll.PEOPLE.NAMES[who]+"工资  −%d"%wage)
+	if wage>0:
+		money.earned[who]+=wage
+		money.record(day,who,title(i),wage)
+		log_entry(day,title(i)+" · "+Payroll.PEOPLE.NAMES[who]+"工资  −%d"%wage)
 	return wage
 
 func quantity(i):
@@ -99,8 +222,7 @@ func start(i):
 	tips[i]=0
 	batch[i]=quantity(i)
 	quoted[i]=sales(i,batch[i])
-	supplies[i]=Payroll.MATERIAL[i]*batch[i]
-	stock[i]-=batch[i]
+	supplies[i]=consume(i,batch[i])
 	remaining[i]=.75+.25*batch[i]
 	return true
 
@@ -138,13 +260,18 @@ func collect(i,day):
 	served[i]=0
 	sold[i]+=batch[i]
 	batch[i]=0
-	log_entry(day,SHOPS[i]+"净收款    +%d"%pay)
+	log_entry(day,title(i)+"净收款    +%d"%pay)
 	return pay
 
 # Split at each preparation, checkout and shift boundary so acceleration
 # cannot skip wages, create extra stock, or duplicate a receipt.
 func advance(hours,day=1):
 	var payout=0
+	for local in branches.values():
+		payout+=local.advance(hours,day)
+		if local.receipts_changed:
+			receipts_changed=true
+			local.receipts_changed=false
 	for i in 3:
 		cooldown[i]=maxf(0.,cooldown[i]-hours)
 		var left=hours
@@ -171,7 +298,7 @@ func advance(hours,day=1):
 			if team.hours[i]<.000001:
 				var name=Payroll.PEOPLE.NAMES[team.worker[i]]
 				team.release(i)
-				log_entry(day,name+"结束了"+SHOPS[i]+"的班次")
+				log_entry(day,name+"结束了"+title(i)+"的班次")
 				receipts_changed=true
 		# Honouring an order posted before closing is allowed. The owner
 		# collects it manually after the employee leaves.

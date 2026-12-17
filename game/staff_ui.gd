@@ -5,6 +5,7 @@ const Payroll=preload("res://game/payroll.gd")
 const Crew=preload("res://game/crew.gd")
 const JOB_LABELS=["烘焙","花艺","图书"]
 const INTRO=["我会把蜂蜜烤进塔皮里。","可以让我照顾窗边的小花吗？","我最会把新书归类了。","我带来了珊瑚色的丝带！","想把海底的故事读给大家听。","今天的奶油打得像雪一样。","我可以帮忙把蛋糕送出去！","夜里的书屋最安静。","我知道怎么让花苞早点开。"]
+var cheer_until=0.
 var staff_from=""
 var candidate=0
 var duration_choice=4
@@ -12,57 +13,90 @@ var delegate_sales=true
 var report_shop=-1
 var offset_days=-1
 var choice_time=0.
+var overview_from=""
+var overview_page=0
+var flow_page=0
+var local_book=false
+const OFFICE=["店员","经营报表","门店总览","精灵钱包"]
+
+func find_outlet(kind,id):
+	if not id: return kind+1
+	for j in range(4,g.layout.plots.size()):
+		var plot=g.layout.plots[j]
+		if plot[0]==kind+1 and plot[3]==id: return j
+	return -1
 
 func off_duty(z):
-	return g.friends.locals(z).filter(func(i):return not i in g.town.team.worker)
+	return g.friends.locals(z).filter(func(i):return not g.town.money.busy(i))
 
 func paint_actor(tex,center,size,flip=false):
 	draw_texture_rect(tex,Rect2(center-Vector2.ONE*size*.5,Vector2(-size if flip else size,size)),false)
 
 func shift_clock(i):
-	var mins=ceili(g.town.team.hours[i]*60.)
+	var mins=ceili(store().team.hours[i]*60.)
 	return "剩 %d:%02d"%[floori(mins/60.),mins%60]
 
 func panel_bounds():
-	if panel in ["店员","经营报表"]: return Rect2(148,66,1144,679)
+	if panel in OFFICE: return Rect2(148,66,1144,679)
 	return super.panel_bounds()
 
 func open_staff():
-	if not g.town.level[district]: return
+	if not store().level[district]: return
 	staff_from=panel
 	panel="店员"
 	toast_time=0.
 	duration_choice=4
 	delegate_sales=true
-	candidate=g.town.team.worker[district]
+	candidate=store().team.worker[district]
 	if candidate<0:
+		candidate=0
 		for i in 9:
-			if i in g.town.team.worker: continue
+			if g.town.money.busy(i): continue
 			candidate=i
 			if Payroll.TRADE[i]==district: break
 	choice_time=tick
 
 func act(id):
 	var i=district
-	var crew=g.town.team
+	var crew=store().team
+	if id in ["outlets","wallets"]:
+		if panel not in ["门店总览","精灵钱包"]:
+			overview_from=panel
+			overview_page=0
+		flow_page=0
+		panel="门店总览" if id=="outlets" else "精灵钱包"
+		toast_time=0.
+		return
+	if panel in ["门店总览","精灵钱包"]:
+		if id=="staffBack": panel=overview_from
+		elif id=="prevOutlet": overview_page=maxi(0,overview_page-1)
+		elif id=="nextOutlet": overview_page+=1
+		elif id=="flowPage": flow_page=1-flow_page
+		elif id.begins_with("enterStore"):
+			shop_plot=int(id.trim_prefix("enterStore"))
+			district=g.layout.plots[shop_plot][0]-1
+			panel="店内"
+			cheer_until=0.
+		return
 	if id in ["staff","staffNow"]:
 		open_staff()
 		return
 	if id=="books":
 		staff_from=panel
+		local_book=panel!="账本"
 		report_shop=-1 if panel=="账本" else i
 		offset_days=-1
 		panel="经营报表"
 		toast_time=0.
 		return
-	if panel not in ["店员","经营报表"]:
+	if panel not in OFFICE:
 		super.act(id)
 		return
 	match id:
 		"staffBack","staffDone": panel=staff_from
 		"hire":
-			if panel!="店员" or candidate in crew.worker: return
-			var wage=g.town.hire(i,candidate,duration_choice,g.coins,g.day,delegate_sales)
+			if panel!="店员" or g.town.money.busy(candidate): return
+			var wage=store().hire(i,candidate,duration_choice,g.coins,g.day,delegate_sales)
 			if wage<=0:
 				notify("还差 %d 金币才能预付工资"%(duration_choice*Payroll.WAGE[candidate]-g.coins))
 				return
@@ -87,10 +121,13 @@ func act(id):
 			if id.begins_with("pickWorker") and crew.worker[i]<0:
 				candidate=int(id.right(1))
 				choice_time=tick
-			if id.begins_with("reportShop"): report_shop=int(id.right(1))-1
+			if id.begins_with("reportShop"):
+				local_book=false
+				report_shop=int(id.right(1))-1
+			if id=="localBook": local_book=true
 
 func dialog():
-	if panel not in ["店员","经营报表"]:
+	if panel not in OFFICE:
 		super.dialog()
 		return
 	rect(148,66,1144,679,32,FACE,GOLD,3,16)
@@ -98,22 +135,24 @@ func dialog():
 	icon("coin",1035,116)
 	word(1056,116,130,str(g.coins),22)
 	if panel=="经营报表": results()
+	elif panel=="门店总览": store_overview()
+	elif panel=="精灵钱包": wallets()
 	else: recruitment()
 
 func recruitment():
 	var i=district
 	var a=candidate
-	var team=g.town.team
+	var team=store().team
 	var hired=team.worker[i]>=0
-	var booked=team.worker.find(a)
+	var booked=g.town.money.workplace(a)
 	var auto=team.auto_sell[i] if hired else delegate_sales
 	var accent=TINT[i]
-	word(191,117,740,Town.SHOPS[i]+("    ·    当班店员" if hired else "    ·    招聘店员"),30,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(191,117,740,store().title(i)+("    ·    当班店员" if hired else "    ·    招聘店员"),30,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	for j in 9:
 		var x=185+j%3*191
 		var y=170+floori(j/3.)*177
 		var job=Payroll.TRADE[j]
-		var busy=j in team.worker
+		var busy=g.town.money.busy(j)
 		var lit=j==a
 		if not hired: lit=target("pickWorker"+str(j),x,y,178,164) or lit
 		rect(x,y,178,164,19,PALE[job] if lit else PAPER,TINT[job] if lit else Color("f0d4ab"),2)
@@ -138,23 +177,26 @@ func recruitment():
 		var on=auto==(k==0)
 		button(["autoMode","manualMode"][k],799+k*222,475,208,44,["委托经营","手动上架"][k],accent if on else Color("f6e3c6"),WHITE if on else INK,18)
 	word(785,557,458,"店员自动备货、上架和收款" if auto else "店员负责备货，房东负责上架和收款",18)
-	word(785,590,458,"每份材料 %d 金币，收款时扣除"%Payroll.MATERIAL[i],17,BROWN)
+	word(785,590,458,"钱包 %d 金币   ·   下班后会自己逛店"%g.town.money.balance(a),17,BROWN)
 	if hired:
 		button("staffDone",799,628,430,55,"已预付本班工资   ·   返回",accent,WHITE,19)
-	elif booked>=0:
-		word(785,652,458,"正在"+Town.SHOPS[booked]+"值班",20,CORAL)
+	elif booked:
+		word(785,652,458,"正在"+Town.SHOPS[booked[0]]+("%d号店"%booked[1] if booked[1] else "总店")+"值班",20,CORAL)
 	else:
 		button("hire",799,628,430,55,"立即开班    ·    预付工资 %d 金币"%(Payroll.WAGE[a]*duration_choice),accent,WHITE,20)
 
 func results():
-	var team=g.town.team
+	var team=store().team
 	word(194,117,401,"经营报表",30,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	word(420,117,512,"按实际收付款记账   ·   金额单位为金币",17,BROWN)
 	for j in 4:
-		var on=report_shop==j-1
-		button("reportShop"+str(j),187+j*270,165,254,48,"全部店铺" if not j else Town.SHOPS[j-1],TEAL if on else Color("f4dfbe"),WHITE if on else INK,19)
+		var on=not local_book and report_shop==j-1
+		button("reportShop"+str(j),187+j*211,165,199,48,"全部店铺" if not j else Town.SHOPS[j-1]+"合计",TEAL if on else Color("f4dfbe"),WHITE if on else INK,19)
+	if staff_from!="账本":
+		button("localBook",1031,165,217,48,"仅本店",TEAL if local_book else Color("f4dfbe"),WHITE if local_book else INK,19)
 	var total=offset_days<0
-	var row=team.report(report_shop,0 if total else g.day-offset_days)
+	var date=0 if total else g.day-offset_days
+	var row=team.report(district,date) if local_book else g.town.report_all(report_shop,date)
 	var profit=Payroll.profit(row)
 	button("totalTime",189,240,118,42,"累计",TEAL if total else Color("f4dfbe"),WHITE if total else INK,18)
 	button("today",320,240,118,42,"今天",TEAL if offset_days==0 else Color("f4dfbe"),WHITE if offset_days==0 else INK,18)
@@ -162,12 +204,12 @@ func results():
 		if offset_days<mini(g.day-1,6): button("earlier",469,240,48,42,"‹",HONEY)
 		word(520,261,158,"冬 %d 日"%(g.day-offset_days),19)
 		if offset_days>0: button("later",680,240,48,42,"›",HONEY)
-	else: word(455,261,291,"从冬 %d 日起"%team.since if team.since else "暂无收支",18,BROWN)
+	else: word(455,261,360,store().title(district) if local_book else "所有门店合并统计",18,BROWN)
 	word(883,261,358,"收款商品    %d 份"%row[Payroll.UNITS],20,TEAL)
 	rect(188,307,515,357,22,PAPER,Color("efd4a8"),2)
 	for k in 4:
 		var y=355+59*k
-		word(225,y,201,["商品收入","顾客小费","材料费","店员工资"][k],21,INK,HORIZONTAL_ALIGNMENT_LEFT)
+		word(225,y,201,["商品收入","顾客小费","进货与材料","店员工资"][k],21,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(419,y,246,("+" if k<2 else "−")+str(row[k]),24,TEAL if k<2 else CORAL,HORIZONTAL_ALIGNMENT_RIGHT)
 	line(218,576,672,576,GOLD,2.)
 	word(225,618,202,"经营利润",23,INK,HORIZONTAL_ALIGNMENT_LEFT)
@@ -178,4 +220,73 @@ func results():
 		var y=364+k*76
 		word(757,y,280,["总营收（含小费）","经营支出","开店与扩建投入","店铺净现金流"][k],20,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(1017,y,198,str(amount),25,TEAL if k==3 and amount>=0 else INK,HORIZONTAL_ALIGNMENT_RIGHT)
-	word(176,702,1088,"工资在开班时计入支出，售出未收款的商品暂不入账。可按天查看最近七天。",17,BROWN)
+	word(176,702,1088,"工资与进货当场记账，店员自制商品在收款时扣材料费。支持查看最近七天。",17,BROWN)
+
+func store_overview():
+	var shops=[]
+	for j in g.layout.plots.size():
+		if g.layout.plots[j][0] in [1,2,3]: shops.append(j)
+	word(192,117,350,"门店总览",30,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(363,117,365,"%d 家门店    ·    今天的经营情况"%shops.size(),18,BROWN)
+	button("wallets",790,94,186,44,"精灵钱包",TEAL,WHITE,19)
+	for k in 4: word([194,514,713,862][k],178,[304,184,112,176][k],["门店与领地","当班店员","库存","营收 / 利润"][k],17,BROWN)
+	for j in 5:
+		var n=j+5*overview_page
+		if n>=shops.size(): break
+		var index=shops[n]
+		var plot=g.layout.plots[index]
+		var i=plot[0]-1
+		var t=g.town.outlet(plot)
+		var open=t and t.level[i]>0
+		var worker=t.team.worker[i] if open else -1
+		var y=204+j*89
+		rect(184,y,1070,80,18,PAPER,Color("efd4a8"),1.5)
+		rect(193,y+7,94,66,12,PALE[i])
+		word(193,y+40,94,("%d号店"%plot[3] if index>=4 else "总店"),18,TINT[i])
+		word(309,y+26,211,Town.SHOPS[i],21,INK,HORIZONTAL_ALIGNMENT_LEFT)
+		word(309,y+55,211,g.layout.REGIONS[plot[1]]+("   ·   %d 级"%t.level[i] if open else "   ·   筹备中"),16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+		if worker>=0:
+			paint_actor(Crew.resting(worker,tick),Vector2(550,y+38),71.)
+			word(588,y+39,110,FRIENDS.NAMES[worker],18)
+		else: word(514,y+40,184,"等待排班" if open else "—",18,BROWN)
+		word(713,y+40,112,"%d / 12"%t.stock[i] if open else "—",18)
+		var row=t.team.report(i,g.day) if open else Payroll.EMPTY
+		var profit=Payroll.profit(row)
+		word(852,y+40,190,"%d  /  %d"%[row[0]+row[1],profit],19,CORAL if profit<0 else TEAL)
+		var ready=open and t.batch[i]>0 and not t.remaining[i]
+		button("enterStore"+str(index),1076,y+17,155,46,"去收款" if ready else ("管理" if open else "去开店"),TINT[i],WHITE,18)
+	word(189,689,650,"从世界地图新建分店，每家店独立排班、进货和收款。",17,BROWN)
+	if overview_page: button("prevOutlet",914,667,69,44,"‹",HONEY)
+	word(989,690,170,"%d / %d"%( [overview_page+1,ceili(shops.size()/5.)] ),18)
+	if (overview_page+1)*5<shops.size(): button("nextOutlet",1164,667,69,44,"›",HONEY)
+
+func wallets():
+	var bank=g.town.money
+	word(192,117,360,"精灵钱包",30,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(385,117,370,"开班领工资   ·   下班去逛店",18,BROWN)
+	button("outlets",790,94,186,44,"门店总览",TEAL,WHITE,19)
+	for who in 9:
+		var x=182+202*(who%3)
+		var y=170+floori(who/3.)*162
+		var job=Payroll.TRADE[who]
+		rect(x,y,191,150,20,PAPER,Color("efd4a8"),2)
+		paint_actor(Crew.resting(who,tick),Vector2(x+47,y+55),91.)
+		word(x+85,y+37,99,FRIENDS.NAMES[who],19)
+		word(x+81,y+75,107,"%d 金币"%bank.balance(who),18,TINT[job])
+		rect(x+8,y+103,175,36,13,PALE[job])
+		word(x+8,y+121,175,"赚 %d   ·   花 %d"%[bank.earned[who],bank.spent[who]],15)
+	rect(798,170,462,474,21,Color("f6e6cc"))
+	word(818,206,155,"钱包明细",21)
+	if bank.recent.size()>6: button("flowPage",1106,186,129,40,"更早" if not flow_page else "最新",FACE,INK,17)
+	for j in 6:
+		var n=j+6*flow_page
+		if n>=bank.recent.size(): break
+		var event=bank.recent[n]
+		var y=238+j*66
+		var salary=event[3]>0
+		line(820,y,1238,y,GOLD,1.)
+		word(821,y+18,296,"冬 %d 日   ·   %s%s"%[event[0],FRIENDS.NAMES[event[1]],"领工资" if salary else "购物"],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+		word(821,y+45,308,event[2],18,INK,HORIZONTAL_ALIGNMENT_LEFT)
+		word(1110,y+32,122,"%+d"%event[3],22,TEAL if salary else CORAL,HORIZONTAL_ALIGNMENT_RIGHT)
+	if bank.recent.is_empty(): word(805,417,448,"给第一位店员发工资后，明细会出现在这里",16,BROWN)
+	word(178,692,1085,"每天 8 至 21 点，休息中的精灵会到有现货的委托经营门店购物，每天最多买一份。",17,BROWN)

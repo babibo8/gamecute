@@ -4,6 +4,7 @@ extends RefCounted
 # inventory, wages, tips and settlement. A visit never invents a second sale.
 var actor
 var store
+var place
 var sold
 var slot
 var elapsed=0.
@@ -11,22 +12,30 @@ var inside=false
 
 static func destination(g,i):
 	var plots=g.layout.plots
+	if g.outing and g.outing.store==i:
+		for j in plots.size():
+			if plots[j][0]==i+1 and g.town.outlet(plots[j])==g.outing.place: return j
 	var home=plots[0][1]
-	if plots[i+1][1]!=home:
-		for j in range(4,plots.size()):
-			if plots[j][0]==i+1 and plots[j][1]==home: return j
-	return i+1
+	var best=-1
+	for j in plots.size():
+		var plot=plots[j]
+		if plot[0]!=i+1: continue
+		var t=g.town.outlet(plot)
+		if not t or t.team.worker[i]<0 or not t.team.auto_sell[i]: continue
+		if t.batch[i]<=t.served[i] or t.remaining[i]<=.61 or t.team.hours[i]<=.61: continue
+		if plot[1]==home: return j
+		if best<0 and g.layout.station(plot[1])>=0: best=j
+	return best
 
 static func open(g,i):
-	var t=g.town
-	var zone=g.layout.plots[destination(g,i)][1]
-	return (zone==g.layout.plots[0][1] or g.layout.station(zone)>=0) and t.team.worker[i]>=0 and t.team.auto_sell[i] and t.batch[i]>t.served[i] and t.remaining[i]>.61 and t.team.hours[i]>.61
+	return destination(g,i)>=0
 
 func _init(g,pet,i):
 	actor=pet
 	store=i
-	sold=g.town.sold[i]
-	slot=g.town.served[i]
+	place=g.town.outlet(g.layout.plots[destination(g,i)])
+	sold=place.sold[i]
+	slot=place.served[i]
 	actor.direct(0)
 	actor.social_clip="outing"
 	actor.social_x=5.36
@@ -49,7 +58,7 @@ func purchase(g):
 	finish()
 
 func step(g,hours):
-	var t=g.town
+	var t=place
 	var zone=g.layout.plots[destination(g,store)][1]
 	if t.sold[store]!=sold or t.served[store]!=slot or t.remaining[store]<=0.:
 		if inside: purchase(g)
