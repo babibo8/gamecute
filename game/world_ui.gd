@@ -91,11 +91,12 @@ func act(id):
 		return
 	if id=="mapBack":
 		open_world()
+		region(g.layout.plots[district+1][1])
 		return
 	if panel!="世界地图":
 		if id in ["close","close2","街区"] and map_shop:
 			map_shop=false
-			if id!="街区":
+			if id=="close":
 				open_world()
 				return
 		super.act(id)
@@ -340,6 +341,10 @@ func draw_icon(kind,box,modulate_color=Color.WHITE):
 
 func render_item(kind,p,selected=false,valid=true):
 	var box=Layout.bounds(kind,p)
+	if kind==19 and not editing:
+		box.position.y+=6.*sin(tick*1.24+p.x)
+	if kind==20 and not editing:
+		box.position.y+=3.*sin(tick*.86+p.x)
 	var w=box.size.x
 	if kind>=Layout.ROAD:
 		draw_icon(kind,box)
@@ -417,9 +422,11 @@ func dialog():
 	if not editing and tool<0:
 		for i in g.tenants:
 			var shop=layout.plots[i+1]
-			var building=shop if g.town.level[i] or i>0 else layout.plots[0]
-			if building[1]!=z: continue
-			var feet=building[2]+Vector2(-18.,61.)
+			var building=shop if g.town.level[i] else layout.plots[0]
+			if building[1]!=z:
+				if shop[1]!=z: continue
+				building=shop
+			var feet=building[2]+Vector2(-18.+(i*76. if building==layout.plots[0] else 0.),61.)
 			feet.y=minf(767.,feet.y)
 			draw_walker(i,feet)
 	draw_set_transform(Vector2.ZERO)

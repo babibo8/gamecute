@@ -10,6 +10,11 @@ func verify(ok,label):
 func _init():
 	var map=Layout.new()
 	var original=map.plots.duplicate(true)
+	for i in map.plots.size():
+		var plot=map.plots[i]
+		map.zone=plot[1]
+		verify(map.blocked(plot[0],plot[2],i)=="","default plot "+str(i))
+	map.zone=0
 	verify(not map.remove(0) and not map.remove(3),"unique")
 	verify(not map.put(4,Vector2(-4,190)),"out of bounds")
 	verify(not map.put(0,map.plots[1][2]),"overlap")

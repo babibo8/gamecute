@@ -133,6 +133,7 @@ func shop_art(i,x,y):
 	rect(x-4,y-4,390,327,7,Color("b6794c"),GOLD,2,4)
 	draw_texture_rect(SCENES[i],Rect2(x,y,382,319),false)
 	snowfall(x,y,382,319,37)
+	button("locate",x+12,y+12,184,39,g.layout.REGIONS[g.layout.plots[i+1][1]]+" · 搬迁",FACE,INK,17)
 	if g.town.level[i]:
 		button("visit",x+96,y+256,190,46,"进店接单",FACE,INK,19)
 
@@ -141,14 +142,14 @@ func market():
 	var i=district
 	for j in 3:
 		var on=j==i
-		button("area"+str(j),309+277*j,249,264,49,Town.PLACES[j],TINT[j] if on else PALE[j],WHITE if on else INK)
+		button("area"+str(j),309+277*j,249,264,49,Town.SHOPS[j],TINT[j] if on else PALE[j],WHITE if on else INK)
 	shop_art(i,310,321)
 	var level=t.level[i]
 	var name=g.Spirit.NAMES[i]
 	word(711,345,412,Town.SHOPS[i]+("    "+str(level)+" 级" if level else ""),27)
 	word(710,397,416,name+" · "+["吃草莓","浇花","看雪"][i]+"可获得"+Town.GOODS[i],19,BROWN)
 	if i>=g.tenants:
-		word(710,473,416,"邀请"+name+"入住，解锁这片街区",20)
+		word(710,473,416,"邀请"+name+"入住，解锁这家店",20)
 		button("招租",730,552,382,57,"查看入住申请",TEAL,WHITE)
 		return
 	word(710,443,416,"库存   %d / %d    ·    累计售出 %d 份"%[t.stock[i],Town.CAP,t.sold[i]],19)
