@@ -2,7 +2,7 @@ extends "res://game/model.gd"
 
 const NAMES=["奶芙","栗栗","星眠"]
 const KINDS=["草莓兔","围巾狐","月光猫"]
-const ACTIVITIES=["散步","吃点心","睡觉","读故事","照顾花草","看雪"]
+const ACTIVITIES=["散步","吃点心","睡觉","读故事","照顾花草","看雪","烤火"]
 const POS=[0.,-.1,-4.45,2.1,4.56,-2.25]
 var body
 var head

@@ -79,7 +79,7 @@ func add_floor(i):
 func add_pet(i):
 	var pet=Plush.new() if not run_args.has("--portraits") else Spirit.new()
 	add_child(pet)
-	pet.position=Vector3(-1.56+i*.51,H*i+.062,1.069)
+	pet.position=Vector3(-1.56+i*.51,H*i+.062,2.03)
 	pet.build(i)
 	pet.goal=0 if pet is Plush else 3
 	pet.timer=5.8
@@ -104,6 +104,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--room-test":"room_test","--catalogue":"catalogue",
 	"--quality-test":"quality",
 	"--life-test":"life_test","--life-tour":"life_tour",
 	"--staff-test":"staff","--staff-tour":"staff_tour",
@@ -163,6 +164,8 @@ func _ready():
 	apply_quality(cfg.get_value("home","economy",false)==true)
 	for i in floors:
 		add_floor(i)
+		rooms[i].plan.restore(cfg,i)
+		rooms[i].arrange(rooms[i].plan.spots)
 		rooms[i].lights(cfg.get_value("lights",str(i),true))
 	rooms[0].garden()
 	roof=rooms[0].roof()
@@ -196,7 +199,7 @@ func frame(dt):
 	if follow>=0:
 		var pet=pets[follow]
 		var focus_x=pet.position.x-pet.rest*.59
-		if visit and visit.includes(follow): focus_x=0.
+		if visit and visit.includes(follow): focus_x=rooms[visit.host.idx].plan.together()
 		pan=Vector2(focus_x,pet.position.y+1.07-H*floors*.5+.72*pet.rest)
 		confine()
 	var target=Vector3(0,H*floors*.5+.46,0)+Vector3(pan.x,pan.y,0)
@@ -218,7 +221,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/travel_ui.gd")
+const HUD=preload("res://game/design_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -267,20 +270,29 @@ func hit(p):
 	var y=v.y-i*H
 	if resident_at(v)>=0: return "pet"
 	if y>3.76 and (absf(x+5.12)<.84 or absf(x-4.33)<.84): return "light"
-	if y<2.32 and absf(x+.34)<1.39: return ["food","plant","snow"][i]
-	if y<2.62 and x< -3.5: return "bed"
-	if absf(x+1.35)<1.64 and y>1.79: return "snow"
-	if absf(x-2.11)<1.38 and y>1.6: return "read"
-	if absf(x-2.784)<.61 and y<1.55: return "plant"
-	if x>4.65 and y<4.04: return "door"
-	return ""
+	return rooms[i].activity_at(x,y)
+
+func furnishing_changed(i):
+	if visit and visit.host.idx==i:
+		visit.finish()
+		visit=null
+	if i<tenants:
+		var actor=pets[i]
+		if actor.rest>0.: actor.position.x=rooms[i].plan.target(2)
+		if actor.goal==6 and rooms[i].plan.spots[Room.Plan.FIRE]==null:
+			actor.direct(0)
+			town.order(i,-1)
+		actor.seated=0.
+		actor.furniture=-1
+		actor.action=0
+		actor.place(0.)
 
 func hint(p):
 	var id=hit(p)
 	if id=="pet":
 		var pet=pets[resident_at(space(p))]
 		return "%s · %s  ♡"%[Spirit.NAMES[pet.idx],pet.activity_label()]
-	return {"bed":"去休息","snow":"看雪","food":"吃点心","read":"读故事","plant":"照顾花草","guest":"查看入住申请","door":"查看房间","light":"开关灯"}.get(id,"")
+	return {"warm":"烤烤火","flowers":"给花篮浇水","table_flowers":"照顾桌花","stars":"看星星","bed":"去休息","snow":"看雪","food":"吃点心","read":"读故事","plant":"照顾花草","guest":"查看入住申请","door":"查看房间","light":"开关灯"}.get(id,"")
 
 func reset_camera():
 	follow=-1
@@ -308,6 +320,9 @@ func _input(e):
 	if not ui or building: return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
 		toggle_fullscreen()
+		return
+	if ui.panel==ui.EDIT:
+		ui.design_input(e)
 		return
 	if ui.panel=="世界地图":
 		ui.world_input(e)
@@ -376,7 +391,10 @@ func click_world(p):
 		ui.selected=i
 		ui.panel=Spirit.NAMES[i]
 	elif id=="light": switch_lamp(i)
-	else: interact(i,["pet","food","bed","read","plant","snow"].find(id))
+	elif id=="flowers": interact(i,4,Room.Plan.BLOOM)
+	elif id=="table_flowers": interact(i,4,Room.Plan.TABLE)
+	elif id=="stars": interact(i,5,Room.Plan.TABLE)
+	else: interact(i,["pet","food","bed","read","plant","snow","warm"].find(id))
 
 # Guests choose a free neighbour during an afternoon or evening break.
 # A landlord's explicit interaction, sleep or pending wish takes priority.
@@ -408,7 +426,7 @@ func invite_neighbor(i,manual=true):
 	if not speed: speed=1
 	ui.notify(Spirit.NAMES[neighbor]+"要来"+str(i+1)+"楼串门啦")
 
-func interact(i,a):
+func interact(i,a,furniture=-1):
 	if i<0 or i>=tenants or a<0: return
 	var pet=pets[i]
 	if a>0:
@@ -423,7 +441,7 @@ func interact(i,a):
 		ui.feedback.append([pet,1.15])
 		ui.notify(["房东，耳朵也想被摸摸。","尾巴今天很蓬松呢，房东！","呼噜呼噜……"][i])
 	else:
-		pet.direct(a,9. if a==2 else 5.)
+		pet.direct(a,9. if a==2 else 5.,furniture)
 		ui.notify(Spirit.NAMES[i]+"去"+Spirit.ACTIVITIES[a]+"啦")
 	if speed==0: speed=1
 
@@ -543,7 +561,8 @@ func save():
 	cfg.set_value("home","muted",chimes.muted)
 	cfg.set_value("home","economy",economy)
 	for i in floors:
-		cfg.set_value("lights",str(i),rooms[i].lit)
+		rooms[i].plan.write(cfg,i)
+		cfg.set_value("lights",str(i),ui.old_light if ui and ui.panel==ui.EDIT and ui.selected==i else rooms[i].lit)
 	var err=cfg.save(save_path)
 	if err!=OK and ui: ui.notify("保存失败，请检查磁盘空间")
 

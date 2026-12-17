@@ -39,7 +39,8 @@ func dialog():
 	if panel not in ["信箱","街区","账本","摆件"]:
 		super.dialog()
 		if panel=="装修":
-			button("摆件",515,508,410,42,"布置谢礼",Color("f7cc86"),INK,18)
+			button("摆件",515,508,158,44,"布置谢礼",Color("f7cc86"),INK,18)
+			button("furnish",683,508,242,44,"自由布置家具",TEAL,WHITE,19)
 		return
 	rect(275,139,890,538,30,FACE,GOLD,3,16)
 	for i in 3:

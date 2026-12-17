@@ -14,7 +14,7 @@ func _init(a,b):
 	for actor in [a,b]:
 		actor.direct(0)
 		actor.social_clip="idle"
-	a.social_x=-1.77
+	a.social_x=a.get_parent().rooms[a.idx].plan.together()-1.43
 	b.social_x=5.34
 
 func includes(i):
@@ -37,7 +37,7 @@ func advance(g,dt):
 		Stage.TO_DOOR:
 			if friend.at_seat() and host.at_seat():
 				change_floor(friend,host.idx)
-				friend.social_x=1.24
+				friend.social_x=host.social_x+3.01
 				stage=Stage.ARRIVING
 		Stage.ARRIVING:
 			if friend.at_seat():

@@ -238,6 +238,7 @@ func build(i,theme):
 		for j in 11:
 			drum(rug,side*(4.26-.011*(j-5)*(j-5)),.034,(j-5)*.094,.123,.031,CREAM)
 	pieces=[bed(),bake(),shelves(2.11),pot(self,0,0,0,.538),rug,chair(),hearth(),mushroom(),clock_case(),wall_art(),pot(self,0,0,0,.916)]
+	pieces[Plan.TABLE].scale=Vector3(.84,.95,.84)
 	arrange(plan.spots)
 	change(theme)
 
@@ -385,3 +386,15 @@ func decorate(kind,slot):
 			for j in 5:
 				var a=TAU*j/5.
 				ball(o,.104+.081*sin(a),.534+.081*cos(a),.159,.099,.182,.06,"lfff5bb").rotation.z=-a
+
+func activity_at(x,y):
+	var actions=["bed",["food","table_flowers","stars"][index],"read","plant","","read","warm","light","","","flowers"]
+	for k in [Plan.PLANT,Plan.BLOOM,Plan.LAMP,Plan.CHAIR,Plan.FIRE,Plan.TABLE,Plan.BED,Plan.BOOKS]:
+		var spot=plan.spots[k]
+		if spot==null: continue
+		var height=y+(spot.y-.9)*.17
+		if absf(spot.x-x)<Plan.WIDTH[k]*.5 and height>=-.18 and height<Plan.HEIGHT[k]+.1:
+			return actions[k]
+	if absf(x+1.35)<1.64 and y>1.79: return "snow"
+	if x>4.45 and y<4.34: return "door"
+	return ""

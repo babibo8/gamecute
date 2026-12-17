@@ -48,6 +48,9 @@ var social_clip=""
 var social_x=0.
 var appear=1.
 var drip=[]
+var seated=0.
+var furniture=-1
+const Plan=preload("res://game/interior.gd")
 
 func build(index):
 	idx=index
@@ -79,7 +82,8 @@ func play_frame(key,number):
 		image.pixel_size=HEIGHT/image.texture.get_height()
 		image.material_override.set_shader_parameter("frame",image.texture)
 
-func direct(next,duration=6.):
+func direct(next,duration=6.,piece=-1):
+	furniture=piece
 	goal=next
 	timer=duration
 	phase=0.
@@ -95,12 +99,14 @@ func at_seat():
 
 func activity_label():
 	if social_clip!="": return "串门中"
+	if goal==5 and furniture==Plan.TABLE: return "观星"
+	if action==3 and seated>.5: return "窝在椅子里读书"
+	if walking and goal>0: return "去"+ACTIVITIES[goal]
 	return super.activity_label()
 
 func target_x():
 	if social_clip!="": return social_x
-	if goal==4: return 2.784+1.05*ROOM_SCALE
-	return position.x if goal==0 else POS[goal]
+	return position.x if goal==0 else get_parent().rooms[floor_index].plan.target(goal,furniture)
 
 func play_cycle(which,progress):
 	var span=COUNTS[which]-1
@@ -121,11 +127,19 @@ func place(dt):
 	var arch=sin(PI*rest)
 	var tucked=played=="sleep"
 	var level=lerpf(CENTER*ROOM_SCALE,1.31+(2.023-1.31)*ROOM_SCALE,bedding)
-	pivot.position=Vector3(-.68*bedding,level+.535*arch,-.49*bedding)
+	var bed_z=-.917 if visitor else get_parent().rooms[floor_index].plan.spots[0].y
+	var seat=smoothstep(0.,1.,seated)
+	var seat_z=0.
+	if seated>0.:
+		var chair=get_parent().rooms[floor_index].plan.spots[Plan.CHAIR]
+		if chair!=null: seat_z=chair.y+.832-position.z
+	level+=seat*.56+.192*sin(PI*seat)
+	pivot.position=Vector3(-.68*bedding,level+.535*arch,(bed_z+1.496-position.z)*bedding+seat*seat_z)
+	pillow_shadow.position.z=bed_z+1.12-position.z
 	image.rotation.z=0. if tucked else .128*arch
 	image.scale=Vector3.ONE*ROOM_SCALE*(.836 if tucked else 1.-.11*bedding)
 	pillow_shadow.visible=tucked
-	ground.visible=rest<.38
+	ground.visible=rest<.38 and seated<.4
 	ground.scale=Vector3.ONE*ROOM_SCALE*(1.-.24*arch)
 	light_level=lerpf(light_level,(1. if visitor or get_parent().rooms[floor_index].lit else .71),minf(dt*6.,1.))
 	appear=minf(1.,appear+dt*3.)
@@ -155,6 +169,11 @@ func motion(dt,hour,hours):
 	var wants_bed=goal==2 and absf(dx)<.005 and turning<=0. and affection<=0.
 	rest=move_toward(rest,1. if wants_bed else 0.,dt/.58)
 	walking=false
+	var reading=goal==3 and absf(dx)<.005 and turning<=0. and rest<=0. and affection<=0. and get_parent().rooms[floor_index].plan.spots[Plan.CHAIR]!=null
+	seated=move_toward(seated,1. if reading else 0.,dt/.46)
+	if seated>0. and seated<1.:
+		play_frame("read",0)
+		return
 	if window_turn>0. and (goal!=5 or affection>0.):
 		window_turn=maxf(0.,window_turn-dt)
 		play_frame("face_r",roundi(4.*window_turn/TURN))
@@ -214,6 +233,9 @@ func motion(dt,hour,hours):
 		timer-=dt
 		if goal==0:
 			display_idle(dt)
+		elif goal==6:
+			if fmod(phase,3.6)<1.24: play_cycle("pet",phase/1.24)
+			else: display_idle(dt)
 		else:
 			play_cycle(CLIPS[action],phase/PERIOD[action])
 		if timer<=0.:
