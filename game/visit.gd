@@ -46,10 +46,13 @@ func advance(g,dt):
 				g.ui.notify(host.NAMES[host.idx]+"和"+host.NAMES[friend.idx]+"一起吃点心啦")
 		Stage.TOGETHER:
 			elapsed+=dt
-			var clip="pet" if elapsed<1.2 else ("eat" if elapsed<5.55 else "read")
+			# The host offers a bite, then reads. The visitor replies a beat later.
 			for actor in [host,friend]:
+				var local=elapsed-(.68 if actor==friend else 0.)
+				var clip="idle" if local<0. else ("pet" if local<1.2 else ("eat" if local<5.55 else "read"))
+				if actor==friend and local>7.55: clip="pet"
 				if actor.social_clip!=clip:
-					actor.phase=.19 if actor==friend and clip!="pet" else 0.
+					actor.phase=0.
 					actor.social_clip=clip
 			if elapsed>=9.71:
 				stage=Stage.LEAVING
@@ -59,7 +62,9 @@ func advance(g,dt):
 				for actor in [host,friend]:
 					actor.needs.z=minf(actor.needs.z+12.,100.)
 					actor.needs.x=minf(actor.needs.x+6.,100.)
-				g.ui.notify("分享了一个故事   ·   两位精灵心情 +12")
+				var closer=g.ties.remember(host.idx+9,friend.idx+9,g.day,3)
+				g.ui.notify("分享了一个故事   ·   心情 +12"+("   ·   友情 +1" if closer else ""))
+				g.save()
 		Stage.LEAVING:
 			if friend.at_seat():
 				finish()

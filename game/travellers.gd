@@ -16,6 +16,9 @@ var visited=[1,1,1,2,2,2,4,4,4]
 var affection=[0,0,0,0,0,0,0,0,0]
 var last_pet=[0,0,0,0,0,0,0,0,0]
 
+static func name_of(id):
+	return NAMES[id] if id<9 else ["奶芙","栗栗","星眠"][id-9]
+
 func locals(z):
 	var ids=[]
 	for i in location.size():

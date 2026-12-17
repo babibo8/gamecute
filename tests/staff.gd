@@ -6,6 +6,12 @@ func run(home):
 	g.set_process(false)
 	g.set_process_input(false)
 	g.chimes.muted=true
+	if g.run_args.has("--crafts") or g.run_args.has("--sample"):
+		await RenderingServer.frame_post_draw
+		await studio()
+		print("CRAFT TEST failures=",issues)
+		g.get_tree().quit(issues)
+		return
 	if g.run_args.has("--hands"):
 		await RenderingServer.frame_post_draw
 		await check_cast([0,3,6])
@@ -144,3 +150,41 @@ func record_counter(actor,store):
 		var tile=image.get_region(Rect2i(524,top-288,396,320))
 		check(tile.save_jpg("%s/%d_%03d.jpg"%[path,actor,k],.99)==OK,"save close-up")
 	ui.cheer_until=0.
+
+
+func studio():
+	ui.set_process(false)
+	ui.toast_time=0.
+	ui.panel="店内"
+	var sample=g.run_args.has("--sample")
+	var record=g.run_args.has("--record")
+	var path="res://.tools/crafts"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	var cast=[0,4,7] if sample else range(9)
+	for actor in cast:
+		for i in 3:
+			ui.district=i
+			g.town=g.Town.new()
+			var t=g.town
+			t.upgrade(i,1000,3)
+			t.hire(i,actor,4,1000,1,false)
+			var top=int(ui.COUNTER_Y[i])
+			var frames=132 if record and actor%3==i else 6
+			for k in frames:
+				ui.tick=4.+5.5*k/frames
+				ui.queue_redraw()
+				await RenderingServer.frame_post_draw
+				check(ui.crafting,"preparing")
+				var snap=g.get_viewport().get_texture().get_image()
+				var tile=snap.get_region(Rect2i(524,top-288,396,320))
+				if k==floori(frames*.5):
+					snap.save_png("res://.tools/job_%d_%d.png"%[actor,i])
+					tile.save_png("res://.tools/job_close_%d_%d.png"%[actor,i])
+				if frames>6:
+					check(tile.save_jpg("%s/%d_%03d.jpg"%[path,actor,k],.99)==OK,"save clip")
+				t.advance(.25/frames)
+			check(t.stock[i]==1 and t.team.worker[i]==actor,"one completed item")
+			t.stock[i]=t.CAP
+			check(not ui.preparing(i,false),"no work on full shelves")
+			t.advance(4.)
+			check(not ui.preparing(i,false),"no unpaid work")

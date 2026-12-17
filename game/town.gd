@@ -196,10 +196,11 @@ func observe(i,action,hours,day):
 		cooldown[i]=.6
 		produced[i]=true
 		event=GOODS[i]+" +1"
-	if requested[i]==action and action==wish(i) and claimed_day[i]!=day and not ready[i]:
-		ready[i]=true
+	if requested[i]==action:
 		requested[i]=-1
-		event+=("   ·   " if event else "")+"心愿完成，去信箱收谢礼吧"
+		if action==wish(i) and claimed_day[i]!=day and not ready[i]:
+			ready[i]=true
+			event+=("   ·   " if event else "")+"心愿完成，去信箱收谢礼吧"
 	return event
 
 func has_mail(day,tenants):

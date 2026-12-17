@@ -9,6 +9,7 @@ var town=Town.new()
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var layout=preload("res://game/layout.gd").new()
+var ties=preload("res://game/friendship.gd").new()
 var friends=preload("res://game/travellers.gd").new()
 var visit
 var rooms=[]
@@ -104,6 +105,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--life-test":"life_test","--life-tour":"life_tour",
 	"--staff-test":"staff","--staff-tour":"staff_tour",
 	"--lease-test":"lease_flow","--lease-tour":"lease_tour",
 	"--lift-test":"lift","--lift-tour":"lift_tour",
@@ -128,6 +130,7 @@ func _ready():
 	leases.restore(cfg,tenants,day,hour)
 	layout.restore(cfg)
 	friends.restore(cfg)
+	ties.restore(cfg)
 	for i in 3: themes[i]=clampi(themes[i],0,2)
 	chimes.muted=cfg.get_value("home","muted",false)
 	world()
@@ -344,7 +347,24 @@ func click_world(p):
 	elif id=="light": switch_lamp(i)
 	else: interact(i,["pet","food","bed","read","plant","snow"].find(id))
 
-func invite_neighbor(i):
+# Guests choose a free neighbour during an afternoon or evening break.
+# A landlord's explicit interaction, sleep or pending wish takes priority.
+func social_break():
+	if visit or tenants<2 or building or ui.panel!="" or follow>=0 or ties.last_visit>=day: return
+	if not ((hour>=14. and hour<16.) or (hour>=19.5 and hour<21.)): return
+	for k in tenants:
+		var i=(day+k)%tenants
+		var j=(i+1)%tenants
+		if not available(i) or not available(j): continue
+		ties.last_visit=day
+		invite_neighbor(i,false)
+		return
+
+func available(i):
+	var pet=pets[i]
+	return pet.clock>12. and pet.affection<=0. and pet.goal!=2 and pet.rest<=0. and pet.needs.y>27. and town.requested[i]<0
+
+func invite_neighbor(i,manual=true):
 	if tenants<2 or i>=tenants: return
 	if visit:
 		visit.finish()
@@ -352,7 +372,8 @@ func invite_neighbor(i):
 	var neighbor=(i+1)%tenants
 	visit=preload("res://game/visit.gd").new(pets[i],pets[neighbor])
 	for k in [i,neighbor]: town.order(k,-1)
-	watch(i)
+	if manual: watch(i)
+	ties.last_visit=day
 	if not speed: speed=1
 	ui.notify(Spirit.NAMES[neighbor]+"要来"+str(i+1)+"楼串门啦")
 
@@ -471,6 +492,7 @@ func advance(hours):
 		if event!="":
 			ui.notify(Spirit.NAMES[pet.idx]+"  ·  "+event)
 			save()
+	social_break()
 	if visit and visit.advance(self,hours*22.): visit=null
 	if guest: guest.animate(hours*22.)
 
@@ -486,6 +508,7 @@ func save():
 	leases.write(cfg)
 	layout.write(cfg)
 	friends.write(cfg)
+	ties.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)
 	for i in floors:
 		cfg.set_value("lights",str(i),rooms[i].lit)

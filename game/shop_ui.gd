@@ -20,6 +20,34 @@ var last_shopper=-1
 var last_store=-1
 var last_counter_frame=-1.
 var arrival_time=-5.
+var crafting=false
+const WELCOME=["刚出炉，小心烫爪！","花苞明早就会开。","新到了一本星图册！"]
+const REGULAR=["给你留了最甜的一块。","还喜欢上次那种花吗？","上回的故事读完了吗？"]
+const REPLIES=["这次想尝尝别的口味。","我想送给一位朋友。","今晚我们一起读吧！"]
+
+func guest_key(who):
+	return who-3 if who>=3 else who+9
+
+func preparing(i,serving):
+	var t=g.town
+	if t.team.worker[i]<0 or t.stock[i]>=t.CAP: return false
+	if t.team.prep[i]<=0. or t.team.prep[i]>t.team.hours[i]+.000001: return false
+	return not serving or t.team.prep[i]<=.25
+
+func counter_talk(i,staff,who,elapsed):
+	var timed=fposmod(elapsed-WALK_IN-FACE_FRONT,13.)
+	if elapsed<WALK_IN+FACE_FRONT or timed>4.85: return
+	var familiar=g.ties.level(staff,guest_key(who))>0
+	var speaking=timed<2.45
+	var text=REGULAR[i] if familiar else WELCOME[i]
+	if not speaking: text=REPLIES[i]
+	var x=379 if speaking else 120
+	var y=132 if speaking else 296
+	rect(x,y,214,47,20,FACE,GOLD,1.6,5)
+	word(x+4,y+23,206,text,17)
+	var corner=Vector2(x+198,y+33)
+	draw_colored_polygon(PackedVector2Array([corner+Vector2(-12,11),corner+Vector2(27,26),corner+Vector2(7,-5)]),FACE)
+
 const WALK_IN=1.60
 const FACE_FRONT=.23
 const TRAVEL=583.
@@ -48,7 +76,9 @@ func act(id):
 		if bonus:
 			cheer_until=maxf(tick,arrival_time+WALK_IN+FACE_FRONT)+THANKS_TIME
 			g.chimes.ding([784,988,1175])
-			notify("正是我想要的！   小费 +%d"%bonus)
+			var worker=t.team.worker[i]
+			var closer=worker>=0 and g.ties.remember(worker,guest_key(customer_id),g.day,i)
+			notify("正是我想要的！   小费 +%d"%bonus+("   ·   友情 +1" if closer else ""))
 		else:
 			notify("收到啦，这次按原价结算")
 		g.save()
@@ -145,28 +175,48 @@ func scene(i,who,happy,serving):
 	var waiting=happy and cheer_until-tick>THANKS_TIME
 	var staff=t.team.worker[i]
 	var lift=0.
+	crafting=preparing(i,serving)
 	if staff>=0:
-		var pose=Crew.counter_pose(staff,tick)
-		lift=pose[1]
+		var tex
+		if crafting:
+			tex=Crew.craft(staff,i,t.team.prep[i])
+		elif serving or happy:
+			var pose=Crew.counter_pose(staff,tick)
+			tex=pose[0]
+			lift=pose[1]
+		else: tex=Crew.resting(staff,tick)
 		var size=316. if staff<3 else 356.
 		var y=top-(97. if staff<3 else (92. if staff<6 else 81.))
-		paint_actor(pose[0],Vector2(716,y),size)
+		paint_actor(tex,Vector2(716,y),size)
 	elif serving or happy:
 		merchant(i,Vector2(716,top+42),351.,happy,true)
 	var v=top/810.
 	draw_texture_rect_region(photo,Rect2(0,top,1440,810-top),
 			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()))
 	tray_diameter=[60.,48.,51.][i] if staff in [3,4,5] else 63.
+	if crafting:
+		# A rounded lip masks the counter cut. The three prop sets already
+		# cast their own shadows on the clerk in the Cycles render.
+		var x=716+[0,-42,-35][i]
+		var w=[192,96,139][i]
+		rect(x-w*.5,top-2,w,7,3,Color("874228"),Color("edb570"),1.,3)
+		if i==0:
+			for j in 16:
+				var dust=fposmod(t.team.prep[i]*8.+j*.173,1.)
+				var side=1. if j%2 else -1.
+				dot(716+side*(28+(1.-dust)*52),top-49.*sin(PI*dust),1.+j%2,Color(1.,.9,.68,.57*sin(PI*dust)))
 	var tray=Vector2(716,top+8.)+Vector2(-11,-32)*lift
+	if crafting: tray=Vector2(531,top+10.)
+
 	var item=t.preference(i)
 	on_tray=tray-Vector2(0,BASELINE[i][item]*tray_diameter)
-	if staff>=0:
+	if staff>=0 and (serving or happy):
 		plate(tray,lift)
 		if waiting: pickup=tray-Vector2(0,BASELINE[i][order_item]*tray_diameter)
 		if not happy: product(i,item,on_tray,tray_diameter)
 	var on_display=clampi(g.town.level[i],1,3)
 	for j in on_display:
-		var loc=Vector2([886,803,574][j],top+21)
+		var loc=Vector2(([893,820,437] if crafting else [886,803,574])[j],top+21)
 		shadow_at(loc,49.)
 		product(i,(j+1)%3,loc-Vector2(0,35),86.)
 	# Customers already waiting when entering a shop stay at the counter.
@@ -216,6 +266,7 @@ func scene(i,who,happy,serving):
 				var dx=cos(j*2.1)*145.
 				word(422+dx,454-f*107-absf(dx)*.3,54,"♥" if j%2 else "✦",22,Color(1.,.87,.54,1.-f))
 		elif approach>.72:
+			if staff>=0: counter_talk(i,staff,who,elapsed)
 			var pos=Vector2(326,376 if who>=3 else (365 if who==0 else 398))
 			rect(pos.x-193,pos.y,386,64,28,FACE,GOLD,2,8)
 			draw_colored_polygon(PackedVector2Array([pos+Vector2(55,62),pos+Vector2(79,83),pos+Vector2(83,62)]),FACE)
@@ -256,7 +307,9 @@ func dialog():
 	var location=g.layout.REGIONS[g.layout.plots[i+1][1]]
 	word(x,142,width,location+"   ·   "+str(t.level[i])+" 级",18,TINT[i])
 	word(x,185,width,Town.SHOPS[i],32)
-	word(x,232,width,"%s库存 %d   ·   已售 %d 份"%[Town.GOODS[i],t.stock[i],t.sold[i]],18,BROWN)
+	var summary="%s库存 %d   ·   已售 %d 份"%[Town.GOODS[i],t.stock[i],t.sold[i]]
+	if crafting: summary=FRIENDS.NAMES[who_works]+"在"+Crew.TASKS[i]+"   ·   库存 %d 份"%t.stock[i]
+	word(x,232,width,summary,18,BROWN)
 	if serving:
 		var remain=ceili(t.remaining[i]*60)
 		rect(x+14,261,332,9,5,Color("eed9b6"))
@@ -288,7 +341,8 @@ func dialog():
 			button("staffNow",x+12,548,336,62,"招聘店员",TEAL,WHITE,21)
 		else:
 			var q=t.quantity(i)
-			var status="准备下一批吧" if q else "店员备货中   ·   还需 %d 分钟"%ceili(60*t.team.prep[i])
+			var status="准备下一批吧" if q else "本班即将结束"
+			if crafting: status="下一份%s   ·   还需 %d 分钟"%[Town.GOODS[i],ceili(60*t.team.prep[i])]
 			if q and t.team.auto_sell[i]: status="即将下班，余货留给下一班"
 			word(x,454,width,status,23)
 			var label=task_text(i,Town.JOBS[i])

@@ -1,6 +1,14 @@
 extends "res://game/world_ui.gd"
 
 # The map editor and its undo history stay independent of passenger progress.
+const Meetup=preload("res://game/meetup.gd")
+var meetup
+var next_chat=3.6
+var greeter=0
+var camera_goal=Vector2.ZERO
+var camera_time=0.
+var camera_origin=Vector2.ZERO
+var camera_zoom=1.
 var overlay=""
 var passenger=-1
 var pending_invite=-1
@@ -16,10 +24,15 @@ var landing_point=Vector2.ZERO
 
 func open_world():
 	super.open_world()
+	end_chat(3.6)
 	overlay=""
 	landed=-1
 	pending_invite=-1
 	pressed_friend=-1
+
+func region(z):
+	if z!=g.layout.zone: end_chat(3.6)
+	super.region(z)
 
 func clear_tool():
 	super.clear_tool()
@@ -71,6 +84,20 @@ func act(id):
 				tool=Layout.LIFT
 				toast_time=0.
 		"dismiss": overlay=""
+		"playTogether":
+			var group=local_group()
+			if passenger not in group: return
+			if meetup and passenger in meetup.ids:
+				overlay=""
+				focus_chat()
+				return
+			var other=g.ties.partner(passenger,group,g.day)
+			if other<0: return
+			overlay=""
+			if begin_chat(passenger,other): focus_chat()
+			else: notify("附近没有合适的空地，换个地方试试吧。")
+		"watchChat":
+			if meetup: focus_chat()
 		"petFriend":
 			if passenger not in local_group(): return
 			joy_until=tick+1.8
@@ -136,13 +163,55 @@ func finish_ride():
 	g.chimes.ding([1047,1319,1568])
 	notify(msg)
 
+func focus_chat():
+	camera_goal=meetup.center-Vector2(0,30)
+	camera_time=.75
+	camera_origin=focus
+	camera_zoom=magnify
+
+func end_chat(delay):
+	meetup=null
+	next_chat=delay
+	camera_time=0.
+
+func begin_chat(a,b):
+	plan_trails(g.layout.zone)
+	var scene=Meetup.new()
+	if not scene.plan(self,a,b): return false
+	meetup=scene
+	return true
+
+func social_step(dt):
+	if meetup and not meetup.valid(self): end_chat(4.)
+	if panel!="世界地图" or overlay!="" or editing or tool>=0: return
+	if camera_time>0.:
+		camera_time=maxf(0.,camera_time-dt)
+		var u=smoothstep(0.,.75,.75-camera_time)
+		magnify=lerpf(camera_zoom,2.58,u)
+		focus=camera_origin.lerp(camera_goal,u)
+		limit_view()
+	if g.speed==0 or (landed>=0 and tick-landing_time<2.35): return
+	if meetup:
+		if meetup.step(g,dt): end_chat(12.+posmod(g.day+greeter*3,7))
+		return
+	next_chat-=dt
+	if next_chat>0.: return
+	next_chat=6.
+	var group=local_group()
+	if group.size()<2: return
+	var a=group[greeter%group.size()]
+	greeter+=1
+	begin_chat(a,g.ties.partner(a,group,g.day))
+
 func _process(dt):
 	super._process(dt)
+	social_step(dt)
 	if overlay=="ride":
 		ride_time+=dt
 		if ride_time>=duration: finish_ride()
 
 func world_input(e):
+	if (e is InputEventMouseButton and e.pressed) or e is InputEventMagnifyGesture: camera_time=0.
 	if overlay!="":
 		var key=e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
 		var down=e is InputEventMouseButton and e.pressed
@@ -211,14 +280,19 @@ func plan_trails(z):
 
 func draw_locals():
 	var z=g.layout.zone
+	if meetup and not meetup.valid(self): end_chat(4.)
 	plan_trails(z)
 	for i in anchors:
 		var habitat=floori(i/3.)
 		var p=anchors[i]
 		var t=tick+i*2.53
-		var size=[52.,56.,59.,78.,83.,80.,61.,61.,61.][i]
+		var size=Meetup.SIZE[i]
 		var motion=Crew.patrol(i,t,size)
 		p.x+=motion[1]
+		var social=meetup!=null and i in meetup.ids
+		if social:
+			motion=meetup.actor(i,p,tick)
+			p=motion[1]
 		var ground=p
 		if habitat==1: p.y+=9.*sin(t*1.7)+2.*sin(t*2.8)
 		if habitat==2: p.y+=19.*sin(t*1.3)+3.*cos(t*5.6)
@@ -245,13 +319,14 @@ func draw_locals():
 			for k in 3:
 				var u=fposmod(t*.55+k*.33,1.)
 				draw_arc(center+Vector2(.38+sin(k+u*5)*.07,-u*.72)*s,2.+u*4,0,TAU,16,Color(1.,1.,1.,1.-u),1.5,true)
-		if arrival or lit:
+		if arrival or (lit and not social):
 			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
 		else: paint_actor(motion[0],center+Vector2(motion[3]*s,0),s,motion[2])
 		if show_labels or lit or arrival:
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
 			word(center.x-w*.5,center.y+s*.46+15,w,FRIENDS.NAMES[i],16,WHITE)
+	if meetup: meetup.draw(self)
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 
 func dialog():
@@ -266,6 +341,7 @@ func dialog():
 	if editing or gesture=="moving": return
 	var installed=g.layout.station(g.layout.zone)>=0
 	button("lift",179,23,145,47,"乘坐电梯" if installed else "安装电梯",Color("b45638") if not installed else SHADES[g.layout.zone],WHITE,19)
+	if meetup: button("watchChat",338,737,166,46,"看看小伙伴",TEAL,WHITE,18)
 	button("friends",175,737,150,46,"精灵手册",FACE,INK,18)
 	if overlay=="":
 		return
@@ -321,7 +397,16 @@ func album():
 		var x=788+j*139
 		rect(x,505,129,38,17,SHADES[j] if stamped else Color("f3e6d5"))
 		word(x,524,129,("✓ " if stamped else "")+Layout.REGIONS[j],16,WHITE if stamped else BROWN)
-	word(760,572,466,"三站邮戳已集齐" if f.visited[i]==7 else "一起坐电梯，到新领地收集邮戳",17,BROWN)
+	var closest=g.ties.closest(i)
+	var playmate=g.ties.partner(i,local_group(),g.day) if here else -1
+	var hint="三站邮戳已集齐" if f.visited[i]==7 else "一起旅行，收集邮戳"
+	if closest>=0: hint="好友 "+FRIENDS.name_of(closest)+"   ♥ "+str(g.ties.level(i,closest))
+	if playmate>=0:
+		word(766,571,233,hint,16,BROWN)
+		var label="约"+FRIENDS.NAMES[playmate]+"一起玩"
+		if meetup and i in meetup.ids: label="去看看它们"
+		button("playTogether",999,549,207,42,label,TEAL,WHITE,17)
+	else: word(760,572,466,hint,17,BROWN)
 	if workplace>=0:
 		button("findStaff",818,606,350,56,"去"+Town.SHOPS[workplace]+"看它值班",accent,WHITE,19)
 	elif here:
