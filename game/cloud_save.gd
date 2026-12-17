@@ -41,16 +41,17 @@ static func decode(raw):
 	var plots=[]
 	if not d.world.get("plots") is Array: return null
 	for row in d.world.plots:
-		if not row is Array or row.size()!=3 or not row[2] is Array or row[2].size()!=2: return null
-		plots.append([row[0],row[1],row[2][0],row[2][1]])
+		if not row is Array or row.size() not in [3,4] or not row[2] is Array or row[2].size()!=2: return null
+		plots.append([row[0],row[1],row[2][0],row[2][1]]+row.slice(3))
 	var cfg=Card.validate({"name":d.planet.get("name"),"rank":1,"hour":h.get("hour"),"tenants":h.get("tenants"),
 		"themes":h.get("themes"),"level":d.town.get("level"),"position":d.town.get("position"),
-		"decor":d.town.get("decor"),"location":d.travellers.get("location"),"floors":floors,"plots":plots})
+		"decor":d.town.get("decor"),"location":d.travellers.get("location"),"floors":floors,"plots":plots,"sides":d.world.get("sides",[1,1,1])})
 	if not cfg: return null
 	cfg.erase_section("postcard")
 	for key in ["day","coins","economy","muted"]:
 		if h.has(key): cfg.set_value("home",key,h[key])
 	cfg.set_value("world","zone",d.world.get("zone",0))
+	cfg.set_value("world","milled_day",d.world.get("milled_day",0))
 	for section in ["needs","routine"]:
 		for i in h.tenants:
 			var v=d[section].get(str(i))

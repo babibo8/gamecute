@@ -33,17 +33,23 @@ export function inspect(save) {
   requireThat(ints(f.location,9,0,2) && ints(f.affection,9,0,h.day+3) && record(b.pairs))
   const pairs = Object.values(b.pairs)
   requireThat(pairs.length<=66 && pairs.every(row=>ints(row,3,0,Math.max(3,h.day)) && row[0]<=h.day))
-  requireThat(Array.isArray(w.plots) && range(w.plots.length,4,420))
-  const stops = new Set()
+  requireThat(Array.isArray(w.plots) && range(w.plots.length,4,1260))
+  const sides=w.sides===undefined?[1,1,1]:w.sides
+  requireThat(ints(sides,3,1,3))
+  const stops=[0,0,0]
   const plots = w.plots.map((row,i) => {
-    requireThat(Array.isArray(row) && row.length===3)
+    requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
-    requireThat(integer(kind,0,25) && integer(zone,0,2) && (i===kind || (i>=4 && kind>=4)))
-    requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440) && range(xy[1],0,810))
-    if (kind===25) { requireThat(!stops.has(zone)); stops.add(zone) }
+    requireThat(integer(kind,0,25) && integer(zone,0,2) && (i===kind || i>=4))
+    requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
+    if (kind===25) stops[zone]++
+    if (row.length===4) {
+      requireThat(i>=4 && kind===0 && integer(row[3],0,8))
+      return [kind,zone,...xy,row[3]]
+    }
     return [kind,zone,...xy]
   })
-  requireThat(!stops.size || stops.size===3)
+  requireThat(stops.every(n=>n===stops[0]))
   const floors = []
   for (let i=0;i<h.floors;i++) {
     const room = save.rooms[i]
@@ -69,6 +75,6 @@ export function inspect(save) {
   while (rank<100 && xp>=rank*60+4*rank*(rank-1)) rank++
   requireThat(rank >= [1,2,3,5,10][p.skin])
   const view = {name:p.name,rank,hour:h.hour,tenants:h.tenants,themes:h.themes,
-    level:t.level,position:t.position,decor:t.decor,location:f.location,floors,plots}
+    level:t.level,position:t.position,decor:t.decor,location:f.location,floors,plots,sides}
   return {view,xp,skin:p.skin}
 }

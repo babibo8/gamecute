@@ -19,7 +19,12 @@ func _init():
 	check(m.rewind() and m.plots==old and m.rewind(true),"undo redo link")
 	m.zone=2
 	check(not m.put(Map.LIFT,Vector2(236,400),m.station(1)),"no two stops in one area")
-	check(m.put(Map.LIFT,Vector2(236,400)) and m.plots.size()==old.size()+3,"move stop")
+	check(m.put(Map.LIFT,Vector2(236,400),m.station(2)) and m.plots.size()==old.size()+3,"move stop")
+	var single=m.plots.duplicate(true)
+	m.expand()
+	check(m.put(Map.LIFT,Vector2(1970,1000)) and m.station(2,1)>=0,"second line")
+	var second=m.station(2,1)
+	check(m.station_number(second)==1 and m.remove(second) and m.plots==single,"remove line independently")
 	var f=Friends.new()
 	for i in 9:
 		var z=floori(i/3.)

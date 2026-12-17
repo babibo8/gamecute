@@ -6,8 +6,8 @@ const Map=preload("res://game/layout.gd")
 const Plan=preload("res://game/interior.gd")
 const Town=preload("res://game/town.gd")
 const PREFIX="STAR1-"
-const MAX_CODE=16384
-const MAX_DATA=49152
+const MAX_CODE=65536
+const MAX_DATA=139264
 
 static func encode(g):
 	var floors=[]
@@ -18,10 +18,10 @@ static func encode(g):
 		floors.append([room.lit,furniture])
 	var plots=[]
 	for item in g.layout.plots:
-		plots.append([item[0],item[1],item[2].x,item[2].y])
+		plots.append([item[0],item[1],item[2].x,item[2].y]+item.slice(3))
 	return pack({"name":g.planet.name,"rank":g.planet.level(),"hour":g.hour,"tenants":g.tenants,
 		"themes":g.themes,"level":g.town.level,"position":g.town.position,"decor":g.town.decor,
-		"location":g.friends.location,"floors":floors,"plots":plots})
+		"location":g.friends.location,"floors":floors,"plots":plots,"sides":g.layout.sides})
 
 static func pack(data):
 	var raw=JSON.stringify(data,"",true,true).to_utf8_buffer()
@@ -87,14 +87,26 @@ static func validate(d):
 		if not Plan.valid(spots): return null
 		cfg.set_value("rooms",str(i),spots)
 		cfg.set_value("lights",str(i),room[0])
+	var sizes=d.get("sides",[1,1,1])
+	if not sizes is Array or sizes.size()!=3: return null
+	var sides=[]
+	for n in sizes:
+		if not whole(n,1,Map.MAX_SIDE): return null
+		sides.append(int(n))
+	cfg.set_value("world","sides",sides)
 	var plots=d.get("plots")
 	if not plots is Array or plots.size()<4 or plots.size()>Map.LIMIT: return null
 	var placed=[]
 	for item in plots:
-		if not item is Array or item.size()!=4: return null
+		if not item is Array or item.size() not in [4,5]: return null
 		if not whole(item[0],0,Map.LABELS.size()-1) or not whole(item[1],0,2): return null
-		if not number(item[2],0,1440) or not number(item[3],0,810): return null
-		placed.append([int(item[0]),int(item[1]),Vector2(item[2],item[3])])
+		var edge=Map.BASE*sides[int(item[1])]
+		if not number(item[2],0,edge.x) or not number(item[3],0,edge.y): return null
+		var plot=[int(item[0]),int(item[1]),Vector2(item[2],item[3])]
+		if item.size()==5:
+			if not whole(item[4],0,8): return null
+			plot.append(int(item[4]))
+		placed.append(plot)
 	cfg.set_value("world","plots",placed)
 	var layout=Map.new()
 	layout.plots=[]
@@ -107,9 +119,9 @@ static func example():
 	var layout=Map.new()
 	layout.put(Map.LIFT,Vector2(1324,418))
 	layout.zone=1
-	layout.put(2,Vector2(698,366))
+	layout.put(2,Vector2(698,366),2)
 	layout.zone=2
-	layout.put(3,Vector2(1080,454))
+	layout.put(3,Vector2(1080,454),3)
 	var g={"layout":layout,"hour":19.5,"tenants":3,"themes":[0,1,2],"rooms":[],
 		"planet":preload("res://game/planet.gd").new(),"town":Town.new(),
 		"friends":preload("res://game/travellers.gd").new()}

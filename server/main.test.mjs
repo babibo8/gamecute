@@ -61,6 +61,9 @@ test('accounts, CAS, rank, friendship, visits, restart and logout',async t=>{
   const invalid=structuredClone(next)
   invalid.planet.totals.sold=1000
   await call('sync',patch(2,invalid),first.token,422)
+  const outside=structuredClone(next)
+  outside.world.plots.push([0,1,[2300,910],3])
+  await call('sync',patch(2,outside),first.token,422)
   const board=await call('board',{},second.token)
   assert.equal(board.place,2)
   assert.equal(board.rows[0].xp,25)
@@ -72,7 +75,7 @@ test('accounts, CAS, rank, friendship, visits, restart and logout',async t=>{
   assert.equal((await call('friends',{},first.token)).pending,1)
   await call('accept',bob,first.token)
   const card=(await call('visit',alice,second.token)).view
-  assert.deepEqual(Object.keys(card).sort(),['name','rank','hour','tenants','themes','level','position','decor','location','floors','plots'].sort())
+  assert.deepEqual(Object.keys(card).sort(),['name','rank','hour','tenants','themes','level','position','decor','location','floors','plots','sides'].sort())
   assert.equal((await call('visit',bob,first.token)).view.name,save.planet.name)
   await close()
   await launch()

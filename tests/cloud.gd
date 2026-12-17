@@ -62,6 +62,9 @@ func run(home):
 		other.dirty=true
 		check(await other.flush(),"other sync "+other.problem)
 		g.planet.name="枫糖星"
+		g.layout.expand()
+		check(g.layout.put(1,Vector2(2050,1170)) and g.layout.put(0,Vector2(2550,1170)),"expanded build")
+		g.layout.plots[-1].append(1)
 		g.floors+=1
 		g.add_floor(1)
 		g.roof.position.y=g.H*2
@@ -88,6 +91,8 @@ func run(home):
 		var res=await other.call_api("accept",{"name":"maple"})
 		check(not res.has("error"),"other accepted")
 		res=await other.call_api("visit",{"name":"maple"})
+		var guest=ui.Postcard.validate(res.view)
+		check(guest and guest.get_value("world","plots")==g.layout.plots and guest.get_value("world","sides")==[2,1,1],"expanded friend")
 		check(res.view.floors.size()==2 and not res.view.has("coins") and not res.view.has("leases"),"guest view")
 		await button("tab3")
 		await wait_ui()
@@ -120,6 +125,7 @@ func run(home):
 		ui.password.text="Test-password-only"
 		next(5,"sign")
 		return
+	check(g.layout.sides==[2,1,1] and g.layout.plots[-1]==[0,0,Vector2(2550,1170),1],"cloud land reload")
 	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134,"login from server")
 	check(g.town.team.worker[0]==0 and g.town.team.hours[0]==4. and g.ties.level(1,2)==1,"payroll and friends")
 	var second=preload("res://game/star_net.gd").new()

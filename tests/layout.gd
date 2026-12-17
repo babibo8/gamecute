@@ -19,7 +19,7 @@ func _init():
 	verify(not map.put(4,Vector2(-4,190)),"out of bounds")
 	verify(not map.put(0,map.plots[1][2]),"overlap")
 	map.zone=2
-	verify(map.put(1,Vector2(287,635)),"relocate")
+	verify(map.put(1,Vector2(287,635),1),"relocate")
 	verify(map.plots.size()==original.size() and map.plots[1][1]==2,"unique shop")
 	verify(map.rewind() and map.plots==original,"undo across regions")
 	verify(map.rewind(true) and map.plots[1][1]==2,"redo")
