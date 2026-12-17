@@ -34,6 +34,29 @@ Godot 4.5.1 和 C++ 的单机经营原型。你是房东，第一位租客奶芙
 
 - native/life.cpp 根据饱腹、精力、心情、作息及偏好给行动打分。game/spirit.gd 负责移动和程序化姿态。
 - game/room.gd、model.gd 和 felt.gdshader 构造三维楼层、家具和材质。game/home.gd 负责输入、相机、存档和经营，hud.gd 绘制界面，chimes.gd 合成提示音。
-- 当前使用固定家具和房间内预设活动点。精灵暂时不会跨楼层串门。自由摆家具、跨地区商店、长期记忆和精细毛发尚未实现。
+- 当前使用固定家具和房间内预设活动点。精灵暂时不会跨楼层串门。自由摆家具、跨地区商店、长期记忆和全套预渲染动作尚未实现。
 - 雪林由内置 ImageGen 生成，[生成记录](docs/art.md)。角色、家具和房屋由代码生成，游戏运行不需要联网或生成模型。
 - [Godot 引擎许可](https://godotengine.org/license/) 和 [godot-cpp 许可](https://github.com/godotengine/godot-cpp/blob/godot-4.5-stable/LICENSE.md)。
+
+## 精灵模型与毛发
+
+0.2 版有两套共用造型的资产。公寓里的精灵用 GLB 分件模型和短绒着色器，可以转身、抬爪和眨眼。招租和租客档案用 Blender Cycles 离线渲染的透明静态立绘。两者都不调用视频生成服务。
+
+- [实时角色对照](docs/realtime.png) · [上一版角色](docs/original.png)
+- [Cycles 灯光测试](docs/cycles.png) · [入住申请](docs/invite.png) · [租客详情](docs/resident.png)
+
+模型和立绘已随源码保存。重做资产才需要 Python 和 Blender。用 Python 3.13 建一个独立环境，安装 bpy 5.3.1 和 NumPy 2.5.5。脚本用固定种子采样毛发。打开 Blender 工程后可编辑各部位的旋转中心、毛发曲线、布料、相机和灯光。模型使用分件动画，没有完整骨骼和动作序列。
+
+```sh
+python3.13 -m venv .tools/studio
+.tools/studio/bin/python -m pip install bpy==5.3.1 numpy==2.5.5
+.tools/studio/bin/python tools/sculpt.py
+mkdir -p out/Studio
+.tools/studio/bin/python tools/studio.py --clear --actor 0 --size 800 --samples 26 --out assets/portraits/bunny.png --blend out/Studio/NaiFu.blend
+.tools/studio/bin/python tools/studio.py --clear --actor 1 --size 800 --samples 26 --out assets/portraits/fox.png
+.tools/studio/bin/python tools/studio.py --clear --actor 2 --size 800 --samples 26 --out assets/portraits/kitten.png
+.tools/studio/bin/python tools/studio.py --trio --size 1680 --samples 40 --density 1.19 --out docs/cycles.png
+./run.command -- --portraits
+```
+
+最后一条命令在 .tools 下输出正面、侧面、拿道具和开心表情的四张实机检查图。它不会读写玩家进度。

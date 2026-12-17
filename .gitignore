@@ -7,3 +7,5 @@ bin/
 *.o
 *.dylib
 out/
+__pycache__/
+*.blend1

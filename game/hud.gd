@@ -138,7 +138,7 @@ func _draw():
 	if panel=="":
 		bar()
 		if g.guest:
-			var p=g.screen(g.guest,2.85)
+			var p=g.screen(g.guest,3.24)
 			if p.y>134 and p.y<720 and p.x>0 and p.x<1440:
 				var x=clampf(p.x-111,16,1200)
 				rect(x,p.y-53,222,49,22,FACE,GOLD,2,5)
@@ -192,7 +192,56 @@ func bar():
 	button("view",25,742,126,43,"全景" if g.zoom>1.01 else "近看",FACE,INK,18)
 	button("hide",1313,742,102,43,"沉浸",FACE,INK,18)
 
+const PORTRAITS=[
+	preload("res://assets/portraits/bunny.png"),
+	preload("res://assets/portraits/fox.png"),
+	preload("res://assets/portraits/kitten.png")
+]
+
+func has_portrait():
+	return (panel=="招租" and g.tenants<3) or panel in g.Spirit.NAMES
+
+func panel_bounds():
+	return Rect2(324,171,792,474) if has_portrait() else Rect2(468,171,504,474)
+
+func character_card():
+	var visitor=panel=="招租"
+	var i=g.tenants if visitor else selected
+	var shade=[Color("f5b098"),Color("f2bb7a"),Color("b9b4dc")][i]
+	rect(324,171,792,474,32,FACE,GOLD,3,14)
+	rect(341,188,306,440,24,shade.lightened(.27))
+	dot(494,382,137,shade.lightened(.47))
+	for j in 6:
+		word([383,574,375,552,605,393][j],[271,532,478,243,316,529][j],24,"✦",16+j*2,WHITE)
+	rect(401,514,188,12,6,shade)
+	draw_texture_rect(PORTRAITS[i],Rect2(340,223 if i==0 else 237,310,310),false)
+	rect(401,554,188,41,20,FACE)
+	word(401,574,188,g.Spirit.KINDS[i],21,INK)
+	button("close",1049,196,45,40,"×",Color("f4daba"),INK,25)
+	word(691,230,290,g.Spirit.NAMES[i],37,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	var info="入住申请" if visitor else "%d 楼    ·    %s"%[i+1,g.Spirit.ACTIVITIES[g.pets[i].action]]
+	word(692,278,370,info+"    ·    日租 %d 金币"%RENTS[i],20,TEAL,HORIZONTAL_ALIGNMENT_LEFT)
+	line(692,310,1073,310,GOLD,1.5)
+	if visitor:
+		word(681,373,391,["","“ 房东，我想住在有花的房间里。”","“ 房东，我想每天都能看见星星。”"][i],20)
+		var avail=g.floors>i
+		word(683,462,391,"还有 %d 间空房"%(g.floors-i) if avail else "房间住满了，扩建后可以入住。",20,BROWN)
+		button("invite" if avail else "build",686,529,390,63,"邀请入住" if avail else "去加盖一层",TEAL,WHITE)
+	else:
+		for k in 3:
+			var value=g.pets[i].needs[k]
+			var y=353+k*46
+			word(681,y,72,["饱腹","精力","心情"][k],19)
+			rect(764,y-8,238,16,8,Color("efdec5"))
+			rect(764,y-8,maxf(3.,value*2.38),16,8,[CORAL,TEAL,Color("e6a23e")][k])
+			word(1010,y,62,str(roundi(value)),18)
+			button("do"+str(k),686+k*133,496,123,48,["摸摸头","喂草莓","休息"][k],Color("f6d7b4"),INK,19)
+		button("follow",686,561,390,48,"近距离观察",TEAL,WHITE)
+
 func dialog():
+	if has_portrait():
+		character_card()
+		return
 	rect(468,171,504,474,28,FACE,GOLD,3,12)
 	word(500,221,440,panel,31)
 	line(505,262,935,262,GOLD,1.5)
@@ -200,16 +249,9 @@ func dialog():
 	var idx=g.tenants
 	match panel:
 		"招租":
-			if idx==3:
-				word(476,352,488,"三位精灵都已入住",26)
-				word(476,418,488,"每天清晨 06:00 自动收租",21,BROWN)
-				button("renters",515,535,410,58,"看看租客",TEAL,WHITE)
-				return
-			word(480,314,480,"%s  ·  %s"%[g.Spirit.KINDS[idx],g.Spirit.NAMES[idx]],27,TEAL)
-			word(480,375,480,["","“ 房东，我想住在有花的房间里。”","“ 房东，我想每天都能看见星星。”"][idx],21)
-			word(480,442,480,"日租 %d 金币   /   %d 间空房"%[RENTS[idx],g.floors-idx],22,BROWN)
-			var avail=g.floors>idx
-			button("invite" if avail else "build",515,532,410,60,"邀请入住" if avail else "去加盖一层",TEAL,WHITE)
+			word(476,352,488,"三位精灵都已入住",26)
+			word(476,418,488,"每天清晨 06:00 自动收租",21,BROWN)
+			button("renters",515,535,410,58,"看看租客",TEAL,WHITE)
 		"扩建":
 			word(480,314,480,"雪松公寓   ·   %d 层"%g.floors,26,TEAL)
 			if g.floors==3:
@@ -239,18 +281,6 @@ func dialog():
 				word(493,302+i*46,454,["点击精灵摸摸头，点床或点心桌互动","点击书架、盆栽、窗户或吊灯试试","滚轮缩放，拖动平移，双击空白复位","空格暂停，左上角调整时间速度","H 键切换沉浸模式，Esc 返回","自动存档   ·   每天 06:00 收租"][i],19)
 			button("sound",515,567,194,46,"音效关" if g.chimes.muted else "音效开",Color("f4daba"))
 			button("close2",724,567,201,46,"知道了",TEAL,WHITE)
-		_:
-			var pet=g.pets[selected]
-			word(480,295,480,"%s   ·   %s   ·   %s"%[pet.KINDS[selected],pet.ACTIVITIES[pet.action],str(RENTS[selected])+" / 日"],20,TEAL)
-			for i in 3:
-				var value=pet.needs[i]
-				word(515,351+i*47,82,["饱腹","精力","心情"][i],19)
-				rect(613,343+i*47,222,17,8,Color("efdec5"))
-				rect(613,343+i*47,maxf(3.,value*2.22),17,8,[CORAL,TEAL,Color("e6a23e")][i])
-				word(842,351+i*47,66,str(roundi(value)),18)
-			for i in 3:
-				button("do"+str(i),512+i*142,504,130,49,["摸摸头","喂草莓","休息"][i],Color("f6d7b4"),INK,19)
-			button("follow",512,570,414,44,"近距离观察",TEAL,WHITE)
 
 func act(id):
 	if g.building: return

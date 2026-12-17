@@ -47,7 +47,7 @@ func world():
 	env.glow_intensity=.44
 	env.glow_hdr_threshold=1.2
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure=.825
+	env.tonemap_exposure=.725
 	camera.environment=env
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.rotation.x=-.168
@@ -93,7 +93,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 func _ready():
-	demo=run_args.has("--preview") or run_args.has("--test-play")
+	demo=run_args.has("--portraits") or run_args.has("--preview") or run_args.has("--test-play")
 	add_child(chimes)
 	var cfg=ConfigFile.new()
 	if not demo and cfg.load(save_path)==OK:
@@ -121,6 +121,8 @@ func _ready():
 		await capture("first")
 		get_tree().quit()
 
+	if OS.has_feature("editor") and run_args.has("--portraits"):
+		await load("res://tests/portraits.gd").new().run(self)
 	if OS.has_feature("editor") and run_args.has("--test-play"):
 		await load("res://tests/play.gd").new().run(self)
 
@@ -148,8 +150,8 @@ func _process(dt):
 	if ui.panel=="" and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
-	sun.light_energy=.62+daylight*.71
-	camera.environment.ambient_light_energy=.48+daylight*.17
+	sun.light_energy=.52+daylight*.65
+	camera.environment.ambient_light_energy=.373+daylight*.175
 	save_clock+=dt
 	if save_clock>=10.:
 		save_clock=0.
@@ -274,7 +276,7 @@ func _input(e):
 			ui.act(id)
 			return
 		if ui.panel!="":
-			if not Rect2(468,171,504,474).has_point(e.position): ui.panel=""
+			if not ui.panel_bounds().has_point(e.position): ui.panel=""
 			return
 		if e.double_click and hit(e.position)=="":
 			reset_camera()
