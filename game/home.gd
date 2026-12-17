@@ -87,7 +87,7 @@ func arrive():
 	if tenants>=3: return
 	guest=Plush.new() if not run_args.has("--portraits") else Spirit.new()
 	add_child(guest)
-	guest.position=Vector3(5.77,.026,1.791)
+	guest.position=Vector3(5.64,.026,2.81)
 	guest.visitor=true
 	guest.build(tenants)
 	bag=guest.group(guest,-.899,0,.269)
@@ -216,7 +216,7 @@ func resident_at(v):
 func hit(p):
 	if building: return ""
 	var v=space(p)
-	if guest and absf(v.x-5.76)<1.17 and v.y>-.21 and v.y<2.69: return "guest"
+	if guest and absf(v.x-guest.position.x)<1.23 and v.y>-.38 and v.y<2.69: return "guest"
 	var i=floori(v.y/H)
 	if i<0 or i>=floors or absf(v.x)>7.05: return ""
 	var x=v.x
