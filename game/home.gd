@@ -7,6 +7,7 @@ const H=Room.HEIGHT
 const Town=preload("res://game/town.gd")
 var town=Town.new()
 var layout=preload("res://game/layout.gd").new()
+var friends=preload("res://game/travellers.gd").new()
 var visit
 var rooms=[]
 var pets=[]
@@ -119,6 +120,7 @@ func _ready():
 			set(key,cfg.get_value("home",key,get(key)))
 	town.restore(cfg)
 	layout.restore(cfg)
+	friends.restore(cfg)
 	for i in 3: themes[i]=clampi(themes[i],0,2)
 	chimes.muted=cfg.get_value("home","muted",false)
 	world()
@@ -448,6 +450,7 @@ func save():
 		cfg.set_value("routine",str(pet.idx),Vector3(pet.position.x,pet.goal,pet.timer))
 	town.write(cfg)
 	layout.write(cfg)
+	friends.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)
 	for i in floors:
 		cfg.set_value("lights",str(i),rooms[i].lit)

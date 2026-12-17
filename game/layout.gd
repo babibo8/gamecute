@@ -6,15 +6,16 @@ const REGIONS=["雪松森林","珊瑚海","云上花园"]
 const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
 	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
 	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
-	"暖石路","木栈道","星砂路"]
+	"暖石路","木栈道","星砂路","星铃电梯"]
 # Width and height of the painted silhouette, in map coordinates.
 const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
 	Vector2(43,81),Vector2(81,62),Vector2(164,123),Vector2(182,138),
 	Vector2(103,106),Vector2(96,88),Vector2(85,92),Vector2(191,192),Vector2(150,91),
 	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
-	Vector2(47,30),Vector2(47,30),Vector2(47,30)]
+	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194)]
 const ROAD=22
+const LIFT=25
 const LIMIT=420
 const HISTORY=40
 var plots=[]
@@ -51,6 +52,7 @@ func write(cfg):
 func restore(cfg):
 	var loaded=cfg.get_value("world","plots",[])
 	if not loaded is Array or loaded.size()<4 or loaded.size()>LIMIT: return
+	var stops=[]
 	for i in loaded.size():
 		var item=loaded[i]
 		if not item is Array or item.size()!=3: return
@@ -58,28 +60,43 @@ func restore(cfg):
 		if not item[1] is int or item[1]<0 or item[1]>2: return
 		if (i<4 or item[0]<4) and item[0]!=i: return
 		if not item[2] is Vector2 or not item[2].is_finite(): return
+		if item[0]==LIFT:
+			if item[1] in stops: return
+			stops.append(item[1])
+	if stops.size() not in [0,3]: return
 	plots=loaded.duplicate(true)
 	zone=clampi(int(cfg.get_value("world","zone",0)),0,2)
 	undo_stack.clear()
 	redo_stack.clear()
 
 static func building(kind):
-	return kind<4 or kind in [16,18,21]
+	return kind<4 or kind in [16,18,21,LIFT]
 
 static func bounds(kind,p):
 	var size=SIZE[kind]
 	return Rect2(p-Vector2(size.x*.5,size.y),size)
 
-func blocked(kind,p,skip=-1):
+static func road(k):
+	return k>=ROAD and k<LIFT
+
+func station(z):
+	for j in range(4,plots.size()):
+		if plots[j][0]==LIFT and plots[j][1]==z: return j
+	return -1
+
+func blocked(kind,p,skip=-1,area=zone):
+	if kind==LIFT:
+		if skip<0 and plots.size()+3>LIMIT: return "需要为三座车站留出空间"
+		if skip>=0 and plots[skip][1]!=area: return "每个领地有一站，请在当地移动"
 	if skip<0 and plots.size()>=LIMIT: return "地图已满，先收起一些摆件吧"
 	var box=bounds(kind,p)
 	if not Rect2(22,26,1396,764).encloses(box): return "请往地图里面挪一点"
 	for j in plots.size():
 		var other=plots[j]
-		if j==skip or other[1]!=zone: continue
+		if j==skip or other[1]!=area: continue
 		var k=other[0]
-		if kind>=ROAD or k>=ROAD:
-			if k>=ROAD and kind>=ROAD and p.distance_to(other[2])<18.: return "这里已经铺过路了"
+		if road(kind) or road(k):
+			if road(k) and road(kind) and p.distance_to(other[2])<18.: return "这里已经铺过路了"
 			continue
 		var a=box
 		var b=bounds(k,other[2])
@@ -109,14 +126,33 @@ func rewind(redo=false):
 	plots=source.pop_back()
 	return true
 
+# Use the same collision checks for the two automatic stops as for the
+# hand-placed one. Nothing is committed until all three sites are valid.
+func free_site(area,preferred):
+	if blocked(LIFT,preferred,-1,area)=="": return preferred
+	for y in range(320,761,38):
+		for x in range(100,1340,44):
+			var candidate=Vector2(x,y)
+			if blocked(LIFT,candidate,-1,area)=="": return candidate
+	return null
+
 func put(kind,p,index=-1,remember=true):
 	if kind<0 or kind>=LABELS.size(): return false
 	if kind<4: index=kind
+	if kind==LIFT and index<0: index=station(zone)
 	if index>=plots.size() or (index>=0 and plots[index][0]!=kind): return false
 	if blocked(kind,p,index)!="": return false
 	var before=plots.duplicate()
 	var item=[kind,zone,p]
-	if index>=0: plots[index]=item
+	if kind==LIFT and index<0:
+		var stops=[item]
+		for z in 3:
+			if z==zone: continue
+			var site=free_site(z,p)
+			if site==null: return false
+			stops.append([LIFT,z,site])
+		plots.append_array(stops)
+	elif index>=0: plots[index]=item
 	else: plots.append(item)
 	if remember: history(before)
 	return true
@@ -124,6 +160,8 @@ func put(kind,p,index=-1,remember=true):
 func remove(index,remember=true):
 	if index<4 or index>=plots.size(): return false
 	var before=plots.duplicate()
-	plots.remove_at(index)
+	if plots[index][0]==LIFT:
+		plots=plots.filter(func(item): return item[0]!=LIFT)
+	else: plots.remove_at(index)
 	if remember: history(before)
 	return true
