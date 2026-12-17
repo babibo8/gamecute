@@ -159,7 +159,13 @@ def pose(i,root,head,joints,clip,j,n):
                          look*(idle+1.25*happy)-.098*wave+.115*work,
                          -.108*idle-.31*work-.069*wave)
     head.location.z=1.715+.044*idle-.05*work
-    eyes='Doze' if clip=='blink' else 'Cheer' if happy>.23 else 'Eyes'
+    # Close about the eye line; the lids meet in an embroidered arc.
+    blinking=clip=='blink'
+    aperture=(.43,.0,.62)[j] if blinking else 1.
+    bpy.data.objects['Eyes'].scale.z=max(.01,aperture)
+    bpy.data.objects['Eyes'].location.z=-.025*(1.-aperture)
+    if blinking: head.rotation_euler.x-=(.014,.037,.02)[j]
+    eyes='Doze' if aperture==0 else 'Cheer' if happy>.23 else 'Eyes'
     for name in ('Eyes','Cheer','Doze'): bpy.data.objects[name].hide_render=name!=eyes
     for k,s in PARTS:
         if s+'Ear' in joints:

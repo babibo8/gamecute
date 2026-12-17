@@ -20,8 +20,10 @@ static func cycle(i,clip,phase):
 	return frame(i,clip,roundi((COUNTS[clip]-1)*blend))
 
 static func resting(i,time):
-	var t=time*TEMPO[i]+i*.713
-	var blink=fposmod(t,3.84)
+	return breathe(i,time*TEMPO[i]+i*.713)
+
+static func breathe(i,t):
+	var blink=fposmod(t,4.32)
 	if blink<.15: return frame(i,"blink",int(blink*20.))
 	return cycle(i,"idle",t/2.16)
 
