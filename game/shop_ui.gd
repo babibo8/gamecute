@@ -104,7 +104,8 @@ func product(i,j,center,diameter):
 # Use the opaque bottom of each item, not the transparent sprite bounds,
 # to seat it on the porcelain. Top of the shop counter is our height datum.
 const BASELINE=[[.376,.376,.410],[.454,.463,.461],[.402,.405,.402]]
-const DISH_ITEM_SIZE=63.
+# Keep the taller bouquet and atlas below the shorter swimmers’ mouths.
+var tray_diameter=63.
 var pickup=Vector2.ZERO
 var on_tray=Vector2.ZERO
 
@@ -155,13 +156,14 @@ func scene(i,who,happy,serving):
 	var v=top/810.
 	draw_texture_rect_region(photo,Rect2(0,top,1440,810-top),
 			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()))
+	tray_diameter=[60.,48.,51.][i] if staff in [3,4,5] else 63.
 	var tray=Vector2(716,top+8.)+Vector2(-11,-32)*lift
 	var item=t.preference(i)
-	on_tray=tray-Vector2(0,BASELINE[i][item]*DISH_ITEM_SIZE)
+	on_tray=tray-Vector2(0,BASELINE[i][item]*tray_diameter)
 	if staff>=0:
 		plate(tray,lift)
-		if waiting: pickup=tray-Vector2(0,BASELINE[i][order_item]*DISH_ITEM_SIZE)
-		if not happy: product(i,item,on_tray,DISH_ITEM_SIZE)
+		if waiting: pickup=tray-Vector2(0,BASELINE[i][order_item]*tray_diameter)
+		if not happy: product(i,item,on_tray,tray_diameter)
 	var on_display=clampi(g.town.level[i],1,3)
 	for j in on_display:
 		var loc=Vector2([886,803,574][j],top+21)
@@ -209,7 +211,7 @@ func scene(i,who,happy,serving):
 			elif who>=9: receive=Vector2(48,-137)
 			var delivery=pickup.lerp(foot+receive,progress)
 			delivery.y-=32.*sin(PI*progress)
-			product(i,order_item,delivery,lerpf(DISH_ITEM_SIZE,88.,progress))
+			product(i,order_item,delivery,lerpf(tray_diameter,88.,progress))
 			for j in (0 if waiting else 5):
 				var dx=cos(j*2.1)*145.
 				word(422+dx,454-f*107-absf(dx)*.3,54,"♥" if j%2 else "✦",22,Color(1.,.87,.54,1.-f))

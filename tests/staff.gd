@@ -115,7 +115,7 @@ func check_counter(actor,store):
 		await RenderingServer.frame_post_draw
 		var lift=ui.Crew.tray_lift(index)
 		var item=g.town.preference(store)
-		var contact=ui.on_tray+Vector2(0,ui.BASELINE[store][item]*ui.DISH_ITEM_SIZE)
+		var contact=ui.on_tray+Vector2(0,ui.BASELINE[store][item]*ui.tray_diameter)
 		var expected=Vector2(716,ui.COUNTER_Y[store]+8)+Vector2(-11,-32)*lift
 		if index<=5 or index>=16: check(is_zero_approx(lift),"resting plate")
 		if index in [11,12]: check(is_equal_approx(lift,1.),"full lift")
