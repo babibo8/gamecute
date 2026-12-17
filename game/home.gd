@@ -104,7 +104,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--lease-test":"lease_flow",
+	"--lease-test":"lease_flow","--lease-tour":"lease_tour",
 	"--lift-test":"lift","--lift-tour":"lift_tour",
 	"--world-tour":"world_tour",
 	"--world-test":"world",
