@@ -34,7 +34,7 @@ func _init(g,pet,i):
 	actor=pet
 	store=i
 	place=g.town.outlet(g.layout.plots[destination(g,i)])
-	sold=place.sold[i]
+	sold=place.counter_units(i)
 	slot=place.served[i]
 	actor.direct(0)
 	actor.social_clip="outing"
@@ -60,7 +60,7 @@ func purchase(g):
 func step(g,hours):
 	var t=place
 	var zone=g.layout.plots[destination(g,store)][1]
-	if t.sold[store]!=sold or t.served[store]!=slot or t.remaining[store]<=0.:
+	if t.counter_units(store)!=sold or t.served[store]!=slot or t.remaining[store]<=0.:
 		if inside: purchase(g)
 		else: finish()
 		return true

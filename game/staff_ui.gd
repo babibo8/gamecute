@@ -106,6 +106,11 @@ func act(id):
 			notify(FRIENDS.NAMES[candidate]+"上班啦    ·    工资 −%d 金币"%wage)
 			if not g.speed: g.speed=1
 			panel="店内"
+		"dailyShift":
+			var t=store()
+			t.daily[i]=not t.daily[i]
+			g.save()
+			notify("每天 8 点自动招一位早班店员" if t.daily[i] else "已停止自动招聘，当前班次不受影响")
 		"shortShift": duration_choice=4
 		"longShift": duration_choice=8
 		"autoMode","manualMode":
@@ -176,8 +181,10 @@ func recruitment():
 	for k in 2:
 		var on=auto==(k==0)
 		button(["autoMode","manualMode"][k],799+k*222,475,208,44,["委托经营","手动上架"][k],accent if on else Color("f6e3c6"),WHITE if on else INK,18)
-	word(785,557,458,"店员自动备货、上架和收款" if auto else "店员负责备货，房东负责上架和收款",18)
-	word(785,590,458,"钱包 %d 金币   ·   下班后会自己逛店"%g.town.money.balance(a),17,BROWN)
+	var daily=store().daily[i]
+	button("dailyShift",799,535,180,43,"每日早班  "+("开" if daily else "关"),TEAL if daily else Color("f6e3c6"),WHITE if daily else INK,17)
+	word(982,557,264,"8 点自动招人  ·  56~72 金币",16,BROWN)
+	word(785,600,458,"钱包 %d 金币   ·   "%g.town.money.balance(a)+("店员自动上架和收款" if auto else "由房东上架和收款"),16,BROWN)
 	if hired:
 		button("staffDone",799,628,430,55,"已预付本班工资   ·   返回",accent,WHITE,19)
 	elif booked:
@@ -220,7 +227,10 @@ func results():
 		var y=364+k*76
 		word(757,y,280,["总营收（含小费）","经营支出","开店与扩建投入","店铺净现金流"][k],20,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(1017,y,198,str(amount),25,TEAL if k==3 and amount>=0 else INK,HORIZONTAL_ALIGNMENT_RIGHT)
-	word(176,702,1088,"工资与进货当场记账，店员自制商品在收款时扣材料费。支持查看最近七天。",17,BROWN)
+	var note="工资与进货当场记账，店员自制商品在收款时扣材料费。支持查看最近七天。"
+	if local_book and total:
+		note="商品收入含精灵钱包消费 %d 份，共 %d 金币。进货时已付材料费的商品，售出后不再扣费。"%[store().local_units[district],store().local_sales[district]]
+	word(176,702,1088,note,17,BROWN)
 
 func store_overview():
 	var shops=[]
@@ -248,7 +258,7 @@ func store_overview():
 		if worker>=0:
 			paint_actor(Crew.resting(worker,tick),Vector2(550,y+38),71.)
 			word(588,y+39,110,FRIENDS.NAMES[worker],18)
-		else: word(514,y+40,184,"等待排班" if open else "—",18,BROWN)
+		else: word(514,y+40,184,("已约早班" if t.daily[i] else "等待排班") if open else "—",18,BROWN)
 		word(713,y+40,112,"%d / 12"%t.stock[i] if open else "—",18)
 		var row=t.team.report(i,g.day) if open else Payroll.EMPTY
 		var profit=Payroll.profit(row)
@@ -257,7 +267,7 @@ func store_overview():
 		button("enterStore"+str(index),1076,y+17,155,46,"去收款" if ready else ("管理" if open else "去开店"),TINT[i],WHITE,18)
 	word(189,689,650,"从世界地图新建分店，每家店独立排班、进货和收款。",17,BROWN)
 	if overview_page: button("prevOutlet",914,667,69,44,"‹",HONEY)
-	word(989,690,170,"%d / %d"%( [overview_page+1,ceili(shops.size()/5.)] ),18)
+	word(989,690,170,"%d / %d"%[overview_page+1,ceili(shops.size()/5.)],18)
 	if (overview_page+1)*5<shops.size(): button("nextOutlet",1164,667,69,44,"›",HONEY)
 
 func wallets():

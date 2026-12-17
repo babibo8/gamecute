@@ -149,12 +149,13 @@ func act(id):
 		select_item(district+1)
 		return
 	if id=="mapBack":
-		if not map_camera.is_empty():
+		var target_plot=active_shop(district)
+		if not map_camera.is_empty() and (panel!="店内" or destination_plot==target_plot):
 			resume_view()
 		else:
 			open_world()
-			region(g.layout.plots[district+1][1])
-			center_plot(district+1)
+			region(g.layout.plots[target_plot][1])
+			center_plot(target_plot)
 		return
 	if panel!="世界地图":
 		if id in ["街区","close2","招租","home","follow","findTenant","area0","area1","area2"]: shop_plot=-1

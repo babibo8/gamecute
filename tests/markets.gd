@@ -42,16 +42,23 @@ func run(home):
 	await button("pickWorker0")
 	check(not ui.buttons.has("hire"),"already employed")
 	await button("pickWorker1")
+	await button("dailyShift")
+	check(b.daily[0] and not a.daily[0],"per-shop morning roster")
+	await capture("daily")
 	await button("longShift")
 	await button("hire")
 	g.advance_clock(.4)
+	await RenderingServer.frame_post_draw
+	ui.tick+=2.1
 	await capture("counter")
 	await button("outlets")
 	await capture("outlets")
 	check(a.team.worker[0]==0 and b.team.worker[0]==1 and t.money.balance(1)==56,"concurrent shifts")
 	check(m.put(1,Vector2(2630,1050),n+1) and m.rewind() and m.rewind(true) and t.outlet(m.plots[n+1])==b,"relocation and undo")
 	check(b.team.report(0)[2]==112 and b.prepaid[0]==6,"first batch reserved without a second fee")
+	var previous=b.preference(0)
 	g.advance_clock(3.6)
+	check(b.local_units[0]==1 and b.local_sales[0]==48 and b.counter_units(0)==6 and b.preference(0)==previous,"walk-in does not change counter order")
 	check(a.team.worker[0]==-1 and b.team.worker[0]==1,"first shift ended")
 	check(t.money.spent[0]==48 and t.money.balance(0)==16 and t.money.spent[1]==0,"off-duty purchase")
 	check(t.money.recent[0][2]==b.title(0) and t.money.recent[0][3]==-48,"receipt at active branch")
@@ -81,8 +88,18 @@ func run(home):
 	layout.restore(cfg)
 	copy.bind_layout(layout,cfg)
 	check(copy.money.earned==t.money.earned and copy.money.spent==t.money.spent and copy.money.recent==t.money.recent,"wallet restore")
-	check(copy.report_all(-1)==totals and copy.outlet(layout.plots[n+1]).team.worker[0]==1,"outlet restore")
+	check(copy.report_all(-1)==totals and copy.outlet(layout.plots[n+1]).team.worker[0]==1 and copy.outlet(layout.plots[n+1]).daily[0],"outlet restore")
 	check(copy.advance(3.)==t.advance(3.) and copy.report_all(-1)==t.report_all(-1),"resume batches exactly once")
+	g.advance_clock(15.)
+	check(g.hour==8. and g.day==2 and a.team.worker[0]==-1 and b.team.worker[0]>=0 and b.team.hours[0]==8.,"daily shift across midnight")
+	var worker=b.team.worker[0]
+	var pay=8*t.Payroll.WAGE[worker]
+	check(b.team.report(0,2)[3]==pay and t.money.earned[worker]>=pay,"one new wage")
+	var saved_cash=g.coins
+	check(not t.money.morning(g) and saved_cash==g.coins,"active shift protected")
+	g.advance_clock(8.)
+	g.coins=0
+	check(not t.money.morning(g) and not g.coins,"no credit for unaffordable payroll")
 	# Simulate a save made before independent branches.
 	cfg.erase_section("commerce")
 	cfg.set_value("town","level",[2,0,0])
@@ -96,5 +113,28 @@ func run(home):
 	check(legacy.branches.size()==2 and legacy.report_all(-1)==legacy.team.report(-1),"legacy migration without duplicated accounts")
 	for local in legacy.branches.values():
 		check(local.level[0]==2 and not local.stock[0] and local.team.worker[0]<0,"legacy opening status only")
+	# Move an operating outlet between realms and renumber the plot array.
+	m.zone=1
+	m.expand()
+	check(m.put(1,Vector2(1640,1330),n) and m.remove(4),"move shop across regions")
+	check(t.outlet(m.plots[n-1])==a,"plot index is not a store id")
+	for i in [1,2]:
+		m.zone=i
+		if i==2: m.expand()
+		check(m.put(i+1,Vector2(2160,1160)),"other trades")
+		var other=t.prepare_branch(m.plots[-1])
+		other.upgrade(i,1000,3,g.day)
+		t.register(other)
+		check(other.hire(i,i+2,4,2000,g.day,false)>0 and other.restock(i,2,500,g.day)==2*t.Payroll.MATERIAL[i],"hire and pay wholesaler")
+		check(other.start(i) and other.supplies[i]==0,"manual prepaid order")
+		other.advance(1.5,g.day)
+		check(other.collect(i,g.day)==2*t.PRICES[i] and not other.collect(i,g.day),"exactly one manual checkout")
+		check(t.report_all(i)[5]==2,"grouped by trade")
+	await button("outlets")
+	await button("nextOutlet")
+	await button("enterStore"+str(m.plots.size()-1))
+	check(ui.store().trade==2 and ui.store().team.worker[2]==4,"last page routes to sky bookstore")
+	await button("mapBack")
+	check(ui.panel=="世界地图" and m.zone==2,"map follows selected shop")
 	print("MARKETS TEST failures=",issues)
 	g.get_tree().quit(int(issues>0))

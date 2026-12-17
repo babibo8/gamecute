@@ -172,7 +172,7 @@ func market():
 	shop_art(i,310,321)
 	var level=t.level[i]
 	var name=g.Spirit.NAMES[i]
-	word(711,345,412,Town.SHOPS[i]+("    "+str(level)+" 级" if level else ""),27)
+	word(711,345,412,t.title(i)+("    "+str(level)+" 级" if level else ""),24)
 	word(710,397,416,name+" · "+["吃草莓","浇花","看雪"][i]+"可获得"+Town.GOODS[i],19,BROWN)
 	if i>=g.tenants:
 		word(710,473,416,"邀请"+name+"入住，解锁这家店",20)

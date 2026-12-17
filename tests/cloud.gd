@@ -80,6 +80,7 @@ func run(home):
 		var branch=g.town.prepare_branch(g.layout.plots[-3])
 		branch.upgrade(0,1000,2,1)
 		g.town.register(branch)
+		branch.daily[0]=true
 		branch.restock(0,4,1000,1)
 		branch.hire(0,1,8,1000,1,false)
 		branch.start(0)
@@ -143,7 +144,7 @@ func run(home):
 	check(g.household.state(2).log.has("今天认识了新邻居"),"daily life round trip")
 	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134,"login from server")
 	var restored=g.town.outlet(g.layout.plots[-3])
-	check(restored and restored.team.worker[0]==1 and restored.team.hours[0]==8. and restored.sold[0]==2 and restored.prepaid[0]==2 and restored.team.report(0,1)[3]==56 and g.town.money.balance(1)==56,"cloud branch, wallet and books")
+	check(restored and restored.daily[0] and restored.team.worker[0]==1 and restored.team.hours[0]==8. and restored.sold[0]==2 and restored.prepaid[0]==2 and restored.team.report(0,1)[3]==56 and g.town.money.balance(1)==56,"cloud branch, wallet and books")
 	check(g.town.team.worker[0]==0 and g.town.team.hours[0]==4. and g.ties.level(1,2)==1,"payroll and friends")
 	var second=preload("res://game/star_net.gd").new()
 	g.add_child(second)

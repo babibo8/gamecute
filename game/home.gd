@@ -628,6 +628,7 @@ func advance_clock(hours):
 		hour+=elapsed
 		left-=elapsed
 		if floor(hour)>floor(before):
+			if hour==8. and town.money.morning(self): settled=true
 			var paid=town.money.shop(self,int(hour))
 			if paid>0:
 				coins+=paid

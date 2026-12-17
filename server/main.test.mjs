@@ -118,18 +118,19 @@ test('branch receipts affect rankings but remain private, employees work one shi
   const state=structuredClone(save)
   state.world.plots.push([1,2,[420,440],7])
   state.payroll.worker=[0,-1,-1]
-  const branch={id:7,trade:0,level:1,worker:3,hours:4,prep:.25,auto_sell:true,stock:4,
+  const branch={id:7,trade:0,level:1,daily:true,local_units:1,local_sales:48,worker:3,hours:4,prep:.25,auto_sell:true,stock:4,
     prepaid:4,batch:0,sold:2,served:0,supplies:0,remaining:0,quoted:0,tips:0,
     totals:[96,0,56,28,160,2],days:[],since:1}
   const zeros=Array(9).fill(0)
-  state.commerce={earned:[32,0,0,28,0,0,0,0,0],spent:zeros,last_day:zeros,
+  state.commerce={earned:[32,64,0,28,0,0,0,0,0],spent:[0,48,0,0,0,0,0,0,0],last_day:zeros,
+    daily:[false,false,false],local_units:z,local_sales:z,
     recent:[[1,3,'branch payroll',28]],prepaid:z,branches:[branch]}
   state.planet.totals={shop:1,sold:2}
   const {view,xp}=inspect(state)
   assert.equal(xp,48)
   assert.deepEqual(view.plots.at(-1),[1,2,420,440,7])
   assert.doesNotMatch(JSON.stringify(view),/commerce|worker|earned|payroll|spent|prepaid/)
-  for (const patch of [{worker:0},{id:6},{sold:4},{prepaid:5},{trade:1}]) {
+  for (const patch of [{worker:0},{id:6},{local_sales:0},{sold:4},{prepaid:5},{trade:1}]) {
     state.commerce.branches=[{...branch,...patch}]
     assert.throws(()=>inspect(state),/invalid_save/)
   }

@@ -84,6 +84,8 @@ func shop(g,hour):
 		var price=store.sales(trade,1)
 		var cost=store.consume(trade,1)
 		store.sold[trade]+=1
+		store.local_units[trade]+=1
+		store.local_sales[trade]+=price
 		store.team.record(trade,g.day,Pay.SALES,price)
 		store.team.record(trade,g.day,Pay.COST,cost)
 		store.team.record(trade,g.day,Pay.UNITS,1)
@@ -100,3 +102,35 @@ func shop(g,hour):
 			g.household.note(resident,g,msg)
 		g.ui.notify(Pay.PEOPLE.NAMES[who]+msg)
 	return payout
+
+# Optional morning shift. Never replace an active worker or settle an
+# outstanding manual order on behalf of the player.
+func morning(g):
+	var count=0
+	var wages=0
+	for plot in g.layout.plots:
+		if plot[0] not in [1,2,3]: continue
+		var store=g.town.outlet(plot)
+		var i=plot[0]-1
+		if not store or not store.daily[i] or not store.level[i]: continue
+		if store.team.worker[i]>=0 or store.batch[i]: continue
+		var best=-1
+		var best_score=-1e20
+		for who in 9:
+			if busy(who) or Pay.WAGE[who]*8>g.coins: continue
+			var resident=g.household.tenants.get(who)
+			if resident and resident.busy: continue
+			var zone=resident.block_zone if resident else g.friends.location[who]
+			# Prefer local specialists, then rotate to those with fewer wages.
+			var score=80*int(zone==plot[1])+64*int(Pay.TRADE[who]==i)-earned[who]
+			if score>best_score:
+				best=who
+				best_score=score
+		if best<0: continue
+		var wage=store.hire(i,best,8,g.coins,g.day,true)
+		if wage:
+			g.coins-=wage
+			count+=1
+			wages+=wage
+	if count: g.ui.notify("早班开工啦   ·   %d 家店发放工资 %d 金币"%[count,wages])
+	return count>0

@@ -4,8 +4,9 @@ const PlushActor=preload("res://game/plush.gd")
 func shopper(i):
 	if g.outing and g.outing.inside and g.outing.store==i and g.outing.place==store(): return g.outing.actor.idx
 	var pool=off_duty(g.layout.plots[active_shop(i)][1])
-	var n=store().sold[i]+store().served[i]
-	if pool.is_empty() or (n%3==2 and store().customer(i)>=g.tenants): return store().customer(i)
+	var t=store()
+	var n=t.counter_units(i)+t.served[i]
+	if pool.is_empty() or (n%3==2 and t.customer(i)>=g.tenants): return t.customer(i)
 	return 3+pool[(n-floori(n/3.))%pool.size()]
 
 const OPTIONS=[["杏仁薄片","薄荷叶","奶油花"],["天空蓝","草莓红","蜂蜜金"],["月亮","北斗七星","星云"]]
@@ -232,9 +233,9 @@ func scene(i,who,happy,serving):
 	# Customers already waiting when entering a shop stay at the counter.
 	# A new local customer approaches on foot, by flight or by swimming.
 	var guest=who if serving or happy else -1
-	if last_store!=i or tick-last_counter_frame>.2: arrival_time=-5.
+	if last_store!=active_shop(i) or tick-last_counter_frame>.2: arrival_time=-5.
 	elif guest!=last_shopper: arrival_time=tick
-	last_store=i
+	last_store=active_shop(i)
 	last_shopper=guest
 	last_counter_frame=tick
 	if serving or happy:
@@ -298,7 +299,7 @@ func dialog():
 	var happy=cheer_until>tick
 	var who=customer_id if happy else shopper(i)
 	scene(i,who,happy,serving)
-	button("街区",26,24,129,47,"店铺经营",FACE,INK,18)
+	button("街区",26,24,129,47,"总店经营",FACE,INK,18)
 	button("mapBack",166,24,127,47,"世界地图",FACE,INK,18)
 	var who_works=t.team.worker[i]
 	var title="招聘店员" if who_works<0 else FRIENDS.NAMES[who_works]+"  ·  "+shift_clock(i)
@@ -338,9 +339,9 @@ func dialog():
 	var space=Town.CAP-t.stock[i]
 	var price=Payroll.MATERIAL[i]
 	if space:
-		button("buyOne",x+12,631,160,44,"进 1 份  −%d"%price,PALE[i],INK,17)
+		button("buyOne",x+12,631,160,44,"进货 1 份  −%d"%price,PALE[i],INK,17)
 		var count=mini(4,space)
-		if count>1: button("buyFour",x+184,631,164,44,"进 %d 份  −%d"%[count,price*count],TINT[i],WHITE,17)
+		if count>1: button("buyFour",x+184,631,164,44,"进货 %d 份  −%d"%[count,price*count],TINT[i],WHITE,17)
 		else: word(x+181,654,168,"仅剩 1 个空位",16,BROWN)
 	else: word(x,654,width,"货架已满   ·   12 / 12",18,TEAL)
 	if not n and t.level[i]<Town.MAX_LEVEL:

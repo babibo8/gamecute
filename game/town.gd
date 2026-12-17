@@ -42,6 +42,9 @@ var last=[-1,-1,-1]
 const Economy=preload("res://game/economy.gd")
 const STOCK_FIELDS=["level","stock","prepaid","batch","quoted","supplies","remaining","sold","served","tips"]
 var prepaid=[0,0,0]
+var daily=[false,false,false]
+var local_units=[0,0,0]
+var local_sales=[0,0,0]
 var money=Economy.new()
 var branches={}
 var branch_id=0
@@ -82,7 +85,7 @@ func report_all(i,day=0):
 
 func pack_branch():
 	var i=trade
-	var data={"id":branch_id,"trade":i,"since":team.since,"totals":team.report(i),"days":[]}
+	var data={"id":branch_id,"trade":i,"daily":daily[i],"local_units":local_units[i],"local_sales":local_sales[i],"since":team.since,"totals":team.report(i),"days":[]}
 	for key in STOCK_FIELDS: data[key]=get(key)[i]
 	for key in ["worker","hours","prep","auto_sell"]: data[key]=team.get(key)[i]
 	for day in team.days: data.days.append([day,team.report(i,day)])
@@ -95,6 +98,9 @@ func load_branch(row):
 		var value=row.get(key)
 		if not (value is int or (key=="remaining" and value is float)) or value<0 or value>1e12: return false
 		get(key)[i]=value
+	daily[i]=row.get("daily")==true
+	if row.get("local_units") is int: local_units[i]=clampi(row.local_units,0,sold[i])
+	if row.get("local_sales") is int: local_sales[i]=maxi(0,row.local_sales)
 	if stock[i]>CAP or prepaid[i]>stock[i] or batch[i]>4 or served[i]>batch[i]: return false
 	if not team.valid_row(row.get("totals")) or not row.get("since") is int: return false
 	team.totals[i]=row.totals.duplicate()
@@ -153,7 +159,8 @@ func consume(i,count):
 
 func write(cfg):
 	money.write(cfg)
-	cfg.set_value("commerce","prepaid",prepaid.duplicate())
+	for key in ["prepaid","daily","local_units","local_sales"]:
+		cfg.set_value("commerce",key,get(key).duplicate())
 	cfg.set_value("commerce","branches",branches.values().map(func(t): return t.pack_branch()))
 	team.write(cfg)
 	for key in KEYS: cfg.set_value("town",key,get(key).duplicate())
@@ -165,10 +172,14 @@ func restore(cfg):
 		if saved is Array and saved.size()==3: set(key,saved.duplicate())
 	team.restore(cfg,level)
 	money.restore(cfg)
-	var paid=cfg.get_value("commerce","prepaid",[])
-	if paid is Array and paid.size()==3:
+	for key in ["prepaid","daily","local_units","local_sales"]:
+		var values=cfg.get_value("commerce",key,[])
+		if not values is Array or values.size()!=3: continue
 		for i in 3:
-			if paid[i] is int: prepaid[i]=clampi(paid[i],0,stock[i])
+			if key=="daily": daily[i]=values[i]==true
+			elif values[i] is int:
+				var limit=stock[i] if key=="prepaid" else (sold[i] if key=="local_units" else 1000000000000)
+				get(key)[i]=clampi(values[i],0,limit)
 	ledger=cfg.get_value("town","ledger",[]).duplicate()
 
 func log_entry(day,text):
@@ -226,11 +237,15 @@ func start(i):
 	remaining[i]=.75+.25*batch[i]
 	return true
 
+# Direct wallet purchases must not advance a guest already at the counter.
+func counter_units(i):
+	return sold[i]-local_units[i]
+
 func customer(i):
-	return (i+1+(sold[i]+served[i])%2)%3
+	return (i+1+(counter_units(i)+served[i])%2)%3
 
 func preference(i):
-	return (i*7+level[i]+(sold[i]+served[i])*2)%3
+	return (i*7+level[i]+(counter_units(i)+served[i])*2)%3
 
 func serve(i,pick):
 	if not batch[i] or remaining[i]<=0 or served[i]>=batch[i]: return -1
@@ -268,6 +283,7 @@ func collect(i,day):
 func advance(hours,day=1):
 	var payout=0
 	for local in branches.values():
+		if local.team.worker[local.trade]<0 and not local.remaining[local.trade]: continue
 		payout+=local.advance(hours,day)
 		if local.receipts_changed:
 			receipts_changed=true

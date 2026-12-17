@@ -25,6 +25,9 @@ function commerce(save,sites) {
     requireThat(Array.isArray(row) && row.length===4 && integer(row[0],1,save.home.day) &&
       integer(row[1],0,8) && typeof row[2]==='string' && row[2].length<30 && integer(row[3],-1e6,1e6))
   }
+  requireThat(list(c.daily,3,v=>typeof v==='boolean') && ints(c.local_units,3,0,1e9) && ints(c.local_sales,3,0,1e12))
+  requireThat(c.local_units.every((n,i)=>n<=save.town.sold[i]))
+  let purchases=sum(c.local_sales)
   const working=new Set()
   function assign(id) {
     requireThat(integer(id,-1,8) && !working.has(id))
@@ -40,6 +43,8 @@ function commerce(save,sites) {
     requireThat(integer(s.sold,0,1e9) && integer(s.batch,0,s.level+1) && integer(s.served,0,s.batch))
     requireThat(integer(s.tips,0,96) && integer(s.quoted,0,544) && integer(s.supplies,0,108) &&
       range(s.remaining,0,1.75) && integer(s.since,0,save.home.day))
+    requireThat(typeof s.daily==='boolean' && integer(s.local_units,0,s.sold) && integer(s.local_sales,0,1e12))
+    purchases+=s.local_sales
     assign(s.worker)
     requireThat(range(s.hours,0,8) && (s.hours>0)===(s.worker>=0) && range(s.prep,0,1) && typeof s.auto_sell==='boolean')
     requireThat(ints(s.totals,6,0,1e12) && s.totals[5]===s.sold && Array.isArray(s.days) && s.days.length<=7)
@@ -49,6 +54,7 @@ function commerce(save,sites) {
     levels+=s.level
     units+=s.sold
   }
+  requireThat(purchases===sum(c.spent))
   return [levels,units]
 }
 
