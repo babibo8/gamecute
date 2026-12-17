@@ -256,7 +256,7 @@ func dialog():
 			word(480,314,480,"雪松公寓   ·   %d 层"%g.floors,26,TEAL)
 			if g.floors==3:
 				word(480,405,480,"已经盖到顶层啦。",22,BROWN)
-				button("close2",515,530,410,60,"回到公寓",TEAL,WHITE)
+				button("街区",515,530,410,60,"前往街区开店",TEAL,WHITE)
 			else:
 				word(477,376,486,"新增 1 间套房   ·   %s"%STYLES[g.floors],21)
 				word(480,437,480,"建造费用   %d 金币"%g.cost(),22,BROWN)
@@ -266,7 +266,7 @@ func dialog():
 				button("floor"+str(i),515+i*140,288,130,44,"%d 楼"%(i+1),TEAL if selected==i else Color("f4daba"),WHITE if selected==i else INK)
 			for i in 3:
 				var fill=[Color("f7b9b1"),Color("a8d9c4"),Color("c5c5f4")][i]
-				button("style"+str(i),515,362+i*66,410,51,STYLES[i]+("   ✓" if g.themes[selected]==i else ""),fill)
+				button("style"+str(i),515,349+i*53,410,44,STYLES[i]+("   ✓" if g.themes[selected]==i else ""),fill)
 			button("lamp",515,567,410,46,"关灯" if g.rooms[selected].lit else "开灯",TEAL,WHITE)
 		"租客":
 			for i in g.floors:

@@ -13,6 +13,7 @@ var lit=true
 var index
 var curtain
 var flakes=[]
+var ornament
 var clock=0.
 
 func accent(node,slot):
@@ -276,3 +277,36 @@ func garden():
 		box(self,4.918,-.668-i*.125,3.235+i*.396,2.12+i*.235,.218,.53,WOOD)
 	for i in 19:
 		ball(self,(i-9.)*.455,-.756,3.504,.941,.388+cos(i*1.79)*.151,.972,SNOW)
+
+# Three anchors keep gifts clear of the bed and the visitor's suitcase.
+func decorate(kind,slot):
+	if ornament: ornament.queue_free()
+	ornament=null
+	if kind<0: return
+	ornament=group(self,[-3.67,1.27,4.03][slot],3.21,-1.38)
+	var o=ornament
+	for side in [-1,1]:
+		drum(o,side*.365,.91,0,.026,1.82,GOLD)
+	box(o,0,0,0,.97,.097,.66,WOOD,.038)
+	match kind:
+		0:
+			drum(o,0,.128,0,.495,.18,GOLD)
+			berry(o,0,.515,0,1.1)
+			lamp(o,0,.5,.23,1.6,.55)
+		1:
+			box(o,0,.274,0,.74,.286,.45,"59b2a5",.055)
+			for side in [-1,1]:
+				ball(o,side*.236,.151,.22,.217,.217,.095,OAK)
+				ball(o,side*.236,.151,.27,.086,.086,.026,GOLD)
+			for k in 3:
+				var x=(k-1)*.236
+				var y=.55+.12*(k%2)
+				for j in 5:
+					ball(o,x+.112*sin(j*TAU/5),y+.112*cos(j*TAU/5),0,.136,.136,.092,MILK)
+				ball(o,x,y,.076,.122,.122,.074,GOLD)
+		2:
+			ball(o,0,.478,0,.765,.765,.144,LIT)
+			ball(o,.109,.552,.075,.619,.619,.086,"524783")
+			for j in 5:
+				var a=TAU*j/5.
+				ball(o,.104+.081*sin(a),.534+.081*cos(a),.159,.099,.182,.06,"lfff5bb").rotation.z=-a

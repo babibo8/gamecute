@@ -4,6 +4,8 @@ const Bunny=preload("res://game/bunny.gd")
 const Room=preload("res://game/room.gd")
 const Spirit=preload("res://game/spirit.gd")
 const H=Room.HEIGHT
+const Town=preload("res://game/town.gd")
+var town=Town.new()
 var rooms=[]
 var pets=[]
 var roof
@@ -67,6 +69,7 @@ func add_floor(i):
 	room.position.y=i*H
 	room.build(i,themes[i])
 	rooms.append(room)
+	room.decorate(town.decor[i],town.position[i])
 
 func add_pet(i):
 	var pet=Bunny.new() if i==0 and not run_args.has("--portraits") else Spirit.new()
@@ -95,12 +98,14 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 func _ready():
-	demo=run_args.has("--bunny-test") or run_args.has("--portraits") or run_args.has("--preview") or run_args.has("--test-play")
+	demo=run_args.has("--village") or run_args.has("--bunny-test") or run_args.has("--portraits") or run_args.has("--preview") or run_args.has("--test-play")
 	add_child(chimes)
 	var cfg=ConfigFile.new()
 	if not demo and cfg.load(save_path)==OK:
 		for key in ["day","hour","coins","floors","tenants","themes"]:
 			set(key,cfg.get_value("home",key,get(key)))
+	town.restore(cfg)
+	for i in 3: themes[i]=clampi(themes[i],0,2)
 	chimes.muted=cfg.get_value("home","muted",false)
 	world()
 	for i in floors:
@@ -123,6 +128,8 @@ func _ready():
 		await capture("first")
 		get_tree().quit()
 
+	if OS.has_feature("editor") and run_args.has("--village"):
+		await load("res://tests/village.gd").new().run(self)
 	if OS.has_feature("editor") and run_args.has("--bunny-test"):
 		await load("res://tests/bunny.gd").new().run(self)
 	if OS.has_feature("editor") and run_args.has("--portraits"):
@@ -151,7 +158,7 @@ func frame(dt):
 
 func _process(dt):
 	frame(dt)
-	if ui.panel=="" and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	if ui.panel in ["","街区"] and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
 	sun.light_energy=.52+daylight*.65
@@ -160,7 +167,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/hud.gd")
+const HUD=preload("res://game/town_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -228,6 +235,7 @@ func reset_camera():
 	zoom=1.
 
 func watch(i):
+	if i<0 or i>=pets.size(): return
 	follow=i
 	zoom=maxf(11.34,7.04*floors+3.29)/5.67
 
@@ -313,6 +321,7 @@ func click_world(p):
 func interact(i,a):
 	if i>=tenants or a<0: return
 	var pet=pets[i]
+	if a>0: town.order(i,a)
 	if a==0:
 		pet.needs.z=minf(100,pet.needs.z+6)
 		pet.affection=1.21
@@ -341,6 +350,7 @@ func expand():
 	if building or floors>=3 or coins<cost(): return
 	building=true
 	reset_camera()
+	town.log_entry(day,"加盖第 %d 层    −%d"%[floors+1,cost()])
 	coins-=cost()
 	floors+=1
 	add_floor(floors-1)
@@ -371,19 +381,27 @@ func invite():
 	save()
 
 func advance(hours):
+	town.advance(hours)
 	var old=hour
 	hour+=hours
 	if old<6. and hour>=6.:
-		coins+=income()
+		town.last_rent=income()
+		town.log_entry(day,"公寓租金    +%d"%town.last_rent)
+		coins+=town.last_rent
 		ui.notify("早安，房东！今天收到 %d 金币"%income())
 	if hour>=24.:
 		day+=1
+		ui.notify("新的一天，信箱里有精灵的来信")
 		hour-=24.
 	for pet in pets:
 		var p=screen(pet,1.67)
 		pet.look=(ui.pointer-p)*Vector2(1,-1)/310.
 		pet.look=pet.look.limit_length(1.)
 		pet.step(hours*22.,hour,hours)
+		var event=town.observe(pet.idx,pet.action if pet.affection<=0. else 0,hours,day)
+		if event!="":
+			ui.notify(Spirit.NAMES[pet.idx]+"  ·  "+event)
+			save()
 	if guest: guest.animate(hours*22.)
 
 func save():
@@ -394,6 +412,7 @@ func save():
 	for pet in pets:
 		cfg.set_value("needs",str(pet.idx),pet.needs)
 		cfg.set_value("routine",str(pet.idx),Vector3(pet.position.x,pet.goal,pet.timer))
+	town.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)
 	for i in floors:
 		cfg.set_value("lights",str(i),rooms[i].lit)

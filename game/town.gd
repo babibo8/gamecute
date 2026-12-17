@@ -61,7 +61,7 @@ func claim(i,day):
 	claimed_day[i]=day
 	bond[i]+=1
 	ready[i]=false
-	if bond[i]==1: decor[i]=i
+	if bond[i]==1 and decor[i]==-1: decor[i]=i
 	log_entry(day,["奶芙","栗栗","星眠"][i]+"的谢礼    +%d"%pay)
 	return pay
 
