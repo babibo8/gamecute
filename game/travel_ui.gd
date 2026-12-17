@@ -102,7 +102,9 @@ func act(id):
 			if passenger not in local_group(): return
 			joy_until=tick+1.8
 			g.chimes.ding([880,1175])
-			if g.friends.pet(passenger,g.day): g.save()
+			if g.friends.pet(passenger,g.day):
+				g.planet.mark("travel")
+				g.save()
 		"findStaff":
 			var shop=g.town.team.worker.find(passenger)
 			if shop>=0:
@@ -205,7 +207,7 @@ func social_step(dt):
 
 func _process(dt):
 	super._process(dt)
-	social_step(dt)
+	if not g.visiting: social_step(dt)
 	if overlay=="ride":
 		ride_time+=dt
 		if ride_time>=duration: finish_ride()
@@ -338,7 +340,7 @@ func dialog():
 		ride_scene()
 		return
 	super.dialog()
-	if editing or gesture=="moving": return
+	if g.visiting or editing or gesture=="moving": return
 	var installed=g.layout.station(g.layout.zone)>=0
 	button("lift",179,23,145,47,"乘坐电梯" if installed else "安装电梯",Color("b45638") if not installed else SHADES[g.layout.zone],WHITE,19)
 	if meetup: button("watchChat",338,737,166,46,"看看小伙伴",TEAL,WHITE,18)

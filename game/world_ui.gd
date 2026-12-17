@@ -464,6 +464,7 @@ func dialog():
 				draw_arc(pos,1.9+j%6,0.,TAU,15,Color(1.,1.,1.,.44),1.2,true)
 				dot(pos.x-1,pos.y-1,1,WHITE)
 			else: dot(pos.x,pos.y,1.65+sin(j+tick),Color(1.,1.,.86,.86))
+	if g.visiting: return
 	if tool>=0 and not stroke_tool() and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
 		var anchor=ghost_pos(world_cursor)
 		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)

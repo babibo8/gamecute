@@ -6,6 +6,11 @@ const Spirit=preload("res://game/spirit.gd")
 const H=Room.HEIGHT
 const Town=preload("res://game/town.gd")
 var town=Town.new()
+var galaxy=preload("res://game/galaxy.gd").new()
+var planet=preload("res://game/planet.gd").new()
+var visiting=false
+var last_xp=0
+var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var layout=preload("res://game/layout.gd").new()
@@ -106,6 +111,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--planet-test":"stars",
 	"--routine-test":"routine_test",
 	"--room-test":"room_test","--catalogue":"catalogue",
 	"--quality-test":"quality",
@@ -150,10 +156,23 @@ func _ready():
 		for arg in run_args:
 			if arg in TESTS: test=TESTS[arg]
 	demo=not test.is_empty() or run_args.has("--preview")
-	if test.is_empty(): fit_window()
+	if demo:
+		if not get_tree().has_meta("test_planets"):
+			get_tree().set_meta("test_planets","res://.tools/stars_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()])
+		galaxy.root=get_tree().get_meta("test_planets")
+	if test=="stars":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(galaxy.root))
+	if not demo or test=="stars": save_path=galaxy.load_active()
+	var tour=get_tree().get_meta("tour_slot",-1)
+	if tour>=0 and tour<galaxy.COUNT:
+		visiting=true
+		save_path=galaxy.path(tour)
+	if test.is_empty() and not get_tree().has_meta("window_fitted"):
+		fit_window()
+		get_tree().set_meta("window_fitted",true)
 	add_child(chimes)
 	var cfg=ConfigFile.new()
-	if not demo and cfg.load(save_path)==OK:
+	if (not demo or test=="stars") and cfg.load(save_path)==OK:
 		for key in ["day","hour","coins","floors","tenants","themes"]:
 			set(key,cfg.get_value("home",key,get(key)))
 	town.restore(cfg)
@@ -161,6 +180,10 @@ func _ready():
 	layout.restore(cfg)
 	friends.restore(cfg)
 	ties.restore(cfg)
+	planet.restore(cfg)
+	planet.sync(self,true)
+	last_xp=planet.xp()
+	last_rank=planet.level()
 	for i in 3: themes[i]=clampi(themes[i],0,2)
 	chimes.muted=cfg.get_value("home","muted",false)
 	world()
@@ -222,7 +245,10 @@ func frame(dt):
 
 func _process(dt):
 	frame(dt)
-	if ui.panel in ["","街区","店内","世界地图"] and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	if visiting:
+		for pet in pets: pet.step(dt,hour,0.)
+		if guest: guest.animate(dt)
+	elif ui.panel in ["","街区","店内","世界地图"] and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -232,7 +258,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/design_ui.gd")
+const HUD=preload("res://game/planet_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -332,6 +358,12 @@ func _input(e):
 	if not ui or building: return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
 		toggle_fullscreen()
+		return
+	if visiting:
+		ui.tour_input(e)
+		return
+	if ui.panel==ui.STAR:
+		ui.star_input(e)
 		return
 	if ui.panel==ui.EDIT:
 		ui.design_input(e)
@@ -475,6 +507,9 @@ func interact(i,a,furniture=-1):
 		pet.affection=1.21
 		chimes.ding([784,988])
 		ui.feedback.append([pet,1.15])
+		if "care" not in planet.totals or ("care" in planet.daily and "care" not in planet.finished):
+			planet.event("care")
+			save()
 		ui.notify(["房东，耳朵也想被摸摸。","尾巴今天很蓬松呢，房东！","呼噜呼噜……"][i])
 	else:
 		pet.direct(a,9. if a==2 else 5.,furniture)
@@ -566,7 +601,10 @@ func advance_clock(hours):
 			dawn()
 			settled=true
 		if hour>=24.:
+			planet.sync(self)
 			day+=1
+			planet.next_day(day,town.level.max()>0)
+			settled=true
 			hour=0.
 			ui.notify("新的一天，信箱里有精灵的来信")
 	if settled or town.receipts_changed:
@@ -591,7 +629,14 @@ func advance(hours):
 	if guest: guest.animate(hours*22.)
 
 func save():
-	if demo and save_path==SAVE_PATH: return
+	if visiting: return OK
+	planet.sync(self)
+	var current=planet.xp()
+	if current>last_xp and ui:
+		ui.reward(current-last_xp,planet.level()>last_rank)
+		last_xp=current
+		last_rank=planet.level()
+	if demo and save_path==SAVE_PATH: return OK
 	var cfg=ConfigFile.new()
 	for key in ["day","hour","coins","floors","tenants","themes"]:
 		cfg.set_value("home",key,get(key))
@@ -606,6 +651,7 @@ func save():
 	layout.write(cfg)
 	friends.write(cfg)
 	ties.write(cfg)
+	planet.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)
 	cfg.set_value("home","economy",economy)
 	for i in floors:
@@ -614,6 +660,7 @@ func save():
 		cfg.set_value("lights",str(i),ui.old_light if ui and ui.panel==ui.EDIT and ui.selected==i else rooms[i].lit)
 	var err=cfg.save(save_path)
 	if err!=OK and ui: ui.notify("保存失败，请检查磁盘空间")
+	return err
 
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui: save()

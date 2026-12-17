@@ -68,6 +68,7 @@ func end_room(accept):
 		warning="请把床、桌子、书柜和小花盆放回房间"
 		return
 	if accept:
+		if floor_room.plan.spots!=draft: g.planet.event("design")
 		floor_room.plan.spots=draft.duplicate()
 		g.furnishing_changed(selected)
 	floor_room.arrange(floor_room.plan.spots)
