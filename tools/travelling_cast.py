@@ -3,6 +3,7 @@ from collections import defaultdict
 from math import sin, cos, pi, tau
 from pathlib import Path
 import bpy
+import crafts
 import numpy as np
 from mathutils import Vector
 from sculpt import vec, mix, ramp, rings
@@ -10,7 +11,7 @@ from sculpt import vec, mix, ramp, rings
 FUR = ['b56b3d','ffe0b3','d97731','ffadae','7eb9ec','fff5ed','ffd151','fff1e5','89d8af']
 CREAM, GOLD = 'fff1da','ffbf46'
 PARTS = [(-1,'L'),(1,'R')]
-LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12)
+LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12, **crafts.LENGTH)
 
 
 def body(r,i):
@@ -126,6 +127,7 @@ def bake(scene,cam,args,obj,light,Studio,emit):
         joint(s+'Paw',root,(0,0,0))
         joint(s+'Wing',root,(k*.506,.867,-.174))
         joint(s+'Foot',root,(k*.269,.189,.115))
+    bench=crafts.Bench(r,i,SCALE[i],args.clips or LENGTH,obj,pivots)
     emit(r,pivots)
     scene.render.use_persistent_data=True
     scene.cycles.use_animated_seed=False
@@ -142,7 +144,7 @@ def bake(scene,cam,args,obj,light,Studio,emit):
             file=Path(args.out)/str(i)/clip/f'{j:02}.png'
             if file.exists() and not args.force: continue
             file.parent.mkdir(parents=True,exist_ok=True)
-            pose(i,root,head,joints,clip,j,n)
+            pose(i,root,head,joints,clip,j,n,bench)
             scene.render.filepath=str(file.absolute())
             bpy.ops.render.render(write_still=True)
 
@@ -154,7 +156,7 @@ def envelope(t,start,peak,hold,end):
     return float(ramp((t-start)/(peak-start))*ramp((end-t)/(end-hold)))
 
 
-def gesture(i,k,s,joints,reach,lift,joy,flutter,lead):
+def gesture(i,k,s,joints,reach,lift,joy,flutter,lead,hands):
     # Invert the orthographic shop camera at the depth of the serving rim.
     # Left and right contacts stay on the same rigid dish throughout its lift.
     marine=i in (3,4,5)
@@ -165,6 +167,7 @@ def gesture(i,k,s,joints,reach,lift,joy,flutter,lead):
     depth=.716 if not bird else .614
     contact=Vector(((k*50.-11.*lift)/px,-depth,
                     center+(6.-height+32.*lift)/px+.1022*depth))
+    if hands: contact=hands[0 if k<0 else 1]
     if bird:
         wing=joints[s+'Wing']
         # Fold from the shoulder, with the leading feathers following the rim.
@@ -183,6 +186,9 @@ def gesture(i,k,s,joints,reach,lift,joy,flutter,lead):
         fin=neutral @ Vector((k*.238,-.13,-.395))
         arm.location.y=-.16-.182*reach
         arm.location.z=1.288-.106*reach
+        if hands:
+            arm.location.y-=.128*reach
+            arm.location.z-=.061*reach
         direction=contact-arm.location
         q=fin.rotation_difference(direction) @ neutral
         arm.rotation_euler=neutral.slerp(q,reach).to_euler()
@@ -208,7 +214,7 @@ def gesture(i,k,s,joints,reach,lift,joy,flutter,lead):
     bpy.data.objects[s+'Paw'].hide_render=weight<.01
 
 
-def pose(i,root,head,joints,clip,j,n):
+def pose(i,root,head,joints,clip,j,n,bench):
     move=clip=='move'
     u=.5-.5*cos(pi*j/(n-1))
     a=tau*j/n
@@ -232,6 +238,7 @@ def pose(i,root,head,joints,clip,j,n):
                          look*(idle+1.25*happy)-.098*wave+.084*work-.085*flutter,
                          -.108*idle-.121*work-.069*wave+.09*happy)
     head.location.z=1.715+.044*idle-.059*work+.083*lift-.057*dip
+    hands=bench.pose(clip,j/n if clip=='knead' else t,head)
     # Close about the eye line; the lids meet in an embroidered arc.
     blinking=clip=='blink'
     aperture=(.43,.0,.62)[j] if blinking else 1.
@@ -243,6 +250,8 @@ def pose(i,root,head,joints,clip,j,n):
     for k,s in PARTS:
         lead=k==(-1 if i in (0,2,4,7) else 1)
         reach=envelope(t,.0 if lead else .037,.21 if lead else .25,.81 if lead else .79,1.) if clip=='work' else 0.
+        if hands:
+            reach=1. if clip=='knead' else envelope(t,-.05,.145,.81,1.02)
         joy=envelope(t,.10 if lead else .17,.35 if lead else .42,.68 if lead else .58,1.) if clip=='cheer' else 0.
         if s+'Ear' in joints:
             joints[s+'Ear'].rotation_euler.y=k*(.086+.15*idle+.226*happy+.143*wave)
@@ -275,7 +284,7 @@ def pose(i,root,head,joints,clip,j,n):
         if s+'Wing' in joints:
             wing=joints[s+'Wing']
             wing.rotation_euler=(.14,k*(-.26+.52*wave+.283*idle+joy*(.12+.56*flutter)),-k*(.22+.23*joy))
-        gesture(i,k,s,joints,reach,lift,joy,flutter,lead)
+        gesture(i,k,s,joints,reach,lift,joy,flutter,lead,hands)
     if 'Tail' in joints:
         tail=joints['Tail']
         tail.rotation_euler=(.159*wave,.206*wave-.135*idle-.25*happy,.35*wave-.16*idle+1.81*turn)

@@ -2,18 +2,35 @@ extends RefCounted
 
 # Pre-rendered Cycles poses. Use distance to drive planted feet, and elapsed
 # time for strokes, ear movements and the anticipation of a jump.
-const COUNTS={"idle":10,"blink":3,"cheer":17,"work":21,"turn":5,"move":12}
+const COUNTS={"idle":10,"blink":3,"cheer":17,"work":21,"turn":5,"move":12,"knead":16,"arrange":18,"shelve":18}
 const TEMPO=[.92,1.02,1.19,1.05,.79,.97,1.29,.94,1.12]
 const FEET=[.908,.886,.852,.733,.728,.74,.87,.87,.867]
 # Compensate the camera framing used for wide tails, keeping the root on
 # the path while the animal turns. Mirrors reverse the offset as well.
 const PIVOT_X=[0.,0.,.54/3.66,.314/3.81,.314/4.08,.314/3.95,0.,0.,.20/3.52]
 const STRIDE=[.983/3.19,.983/3.59,.983/3.66]
+const CRAFTS=["knead","arrange","shelve"]
+const TASKS=["揉面团","插花","整理书架"]
 static var cache={}
+static var loaded_crafts=[]
+
+static func craft(i,job,remaining):
+	# Sample the actual preparation timer. Knead twice per 15 game minutes;
+	# finish the arrangement or book and pause to admire the result.
+	var u=1.-fposmod(remaining,.25)*4.
+	if is_zero_approx(fposmod(remaining,.25)): u=0.
+	var clip=CRAFTS[job]
+	var frame_number=roundi((COUNTS[clip]-1)*clampf((u-.04)/.79,0.,1.))
+	if job==0: frame_number=roundi(u*COUNTS[clip]*2.)%COUNTS[clip]
+	return frame(i,clip,frame_number)
+
 
 static func frame(i,clip,index):
 	var key="%d/%s"%[i,clip]
 	if not cache.has(key):
+		if clip in CRAFTS:
+			if loaded_crafts.size()>=4: cache.erase(loaded_crafts.pop_front())
+			loaded_crafts.append(key)
 		var sequence=[]
 		for k in COUNTS[clip]: sequence.append(load("res://assets/crew/%s/%02d.png"%[key,k]))
 		cache[key]=sequence

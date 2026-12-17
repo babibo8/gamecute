@@ -1,5 +1,5 @@
 #!/bin/bash
-# Render all six clips for each traveller. Pass --force to replace existing frames.
+# Render all nine clips for each traveller. Pass --force to replace existing frames.
 set -eu
 cd "$(dirname "$0")/.."
 studio="${STUDIO_PYTHON:-.tools/studio/bin/python}"
