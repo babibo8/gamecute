@@ -101,6 +101,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--lift-test":"lift","--lift-tour":"lift_tour",
 	"--world-tour":"world_tour",
 	"--world-test":"world",
 	"--tour":"tour", "--fox-test":"residents", "--residents":"residents",
@@ -180,7 +181,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/world_ui.gd")
+const HUD=preload("res://game/travel_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false

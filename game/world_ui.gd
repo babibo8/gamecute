@@ -6,10 +6,11 @@ const HOUSES=preload("res://assets/world/cottages.png")
 const GARDEN=preload("res://assets/world/garden.png")
 const ISLANDS=preload("res://assets/world/islands.png")
 const CATEGORIES=["建筑","庭院","海底","云端","铺路"]
-const TRAYS=[[0,1,2,3,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24]]
+const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
-const ERASE=25
+const CABIN=preload("res://assets/travel/lift.png")
+const ERASE=26
 var editing=false
 var folded=false
 var shelf=0
@@ -76,6 +77,7 @@ func zoom_map(at_point,factor):
 
 func region(z):
 	g.layout.zone=z
+	if tool==Layout.LIFT: moving=g.layout.station(z)
 	reset_map()
 	g.save()
 
@@ -110,6 +112,7 @@ func act(id):
 			g.reset_camera()
 		"design":
 			editing=not editing
+			folded=false
 			clear_tool()
 		"fold": folded=not folded
 		"clear": clear_tool()
@@ -134,6 +137,7 @@ func act(id):
 				clear_tool()
 				tool=int(id.substr(4))
 				if tool<4: moving=tool
+				if tool==Layout.LIFT: moving=g.layout.station(g.layout.zone)
 
 func select_item(index):
 	clear_tool()
@@ -148,7 +152,7 @@ func sorted_items():
 	order.sort_custom(func(a,b):
 		var left=data[a]
 		var right=data[b]
-		if (left[0]>=Layout.ROAD)!=(right[0]>=Layout.ROAD): return left[0]>=Layout.ROAD
+		if Layout.road(left[0])!=Layout.road(right[0]): return Layout.road(left[0])
 		return left[2].y<right[2].y)
 	return order
 
@@ -178,11 +182,22 @@ func place_item(p):
 	if message!="":
 		notify(message)
 		return false
-	if not layout.put(tool,anchor,moving): return false
+	var install=tool==Layout.LIFT and moving<0
+	if not layout.put(tool,anchor,moving):
+		notify("其他领地缺少空地，先腾出一处站点吧")
+		return false
+	if install:
+		folded=false
+		clear_tool()
+		editing=false
+		notify("三站已连通，点击星铃电梯选择目的地")
 	g.save()
 	g.chimes.ding([784,988])
 	if moving>=0: clear_tool()
 	return true
+
+func stroke_tool():
+	return tool==ERASE or Layout.road(tool)
 
 func paint(pos):
 	if not valid_field(pos): return
@@ -197,9 +212,11 @@ func paint(pos):
 func dab(pos):
 	if tool==ERASE:
 		var j=hit_map(pos)
-		if j>=4: g.layout.remove(j,false)
+		if j>=4:
+			if g.layout.plots[j][0]==Layout.LIFT: notify("已收起三座车站，可以撤销")
+			g.layout.remove(j,false)
 		elif j>=0: notify("主建筑可以搬家，不能收起")
-	elif tool>=Layout.ROAD:
+	elif stroke_tool():
 		g.layout.put(tool,pos+Vector2(0,15),-1,false)
 
 func finish_stroke(cancel=false):
@@ -269,7 +286,7 @@ func world_input(e):
 					if id.begins_with("kind"): gesture="palette"
 					return
 				if not valid_field(p): return
-				if tool>=Layout.ROAD:
+				if stroke_tool():
 					gesture="painting"
 					before_stroke=g.layout.plots.duplicate()
 					stroke_last=map_point(p)
@@ -284,8 +301,8 @@ func world_input(e):
 			clear_tool()
 		elif gesture=="press" or gesture=="palette":
 			if valid_field(p):
-				if tool>=0 and tool<Layout.ROAD: place_item(p)
-				elif tool>=Layout.ROAD:
+				if tool>=0 and not stroke_tool(): place_item(p)
+				elif stroke_tool():
 					before_stroke=g.layout.plots.duplicate()
 					gesture="painting"
 					dab(map_point(p))
@@ -296,6 +313,7 @@ func world_input(e):
 		drag_id=-1
 
 func art(kind):
+	if kind==Layout.LIFT: return [CABIN,Rect2(132,0,933,1312)]
 	if kind<4: return [HOUSES,Rect2((kind%2)*627,(kind>>1)*627,627,627)]
 	if kind<13:
 		var idx=kind-4
@@ -309,7 +327,7 @@ func art(kind):
 	return [ISLANDS,box]
 
 func draw_icon(kind,box,modulate_color=Color.WHITE):
-	if kind>=Layout.ROAD:
+	if Layout.road(kind):
 		var c=[Color("ce9274"),Color("986047"),Color("f6cf79")][kind-Layout.ROAD]
 		var center=box.get_center()
 		var size=box.size.x
@@ -347,7 +365,7 @@ func render_item(kind,p,selected=false,valid=true):
 	if kind==20 and not editing:
 		box.position.y+=3.*sin(tick*.86+p.x)
 	var w=box.size.x
-	if kind>=Layout.ROAD:
+	if Layout.road(kind):
 		draw_icon(kind,box)
 		return
 	var tint=Color.WHITE
@@ -376,9 +394,9 @@ func render_item(kind,p,selected=false,valid=true):
 	if kind==6 or kind==18:
 		var center=Vector2(p.x-w*.18,p.y-box.size.y*.68)
 		for j in 5: dot(center.x,center.y,(13-j*2)*(1.+.07*sin(tick*3.)),Color(1.,.78,.24,.07))
-	if not editing and kind<4 and not selected:
+	if not editing and (kind<4 or kind==Layout.LIFT) and not selected:
 		var name=Layout.LABELS[kind]
-		var ready=kind>0 and g.town.batch[kind-1]>0 and g.town.remaining[kind-1]<=0.
+		var ready=kind>0 and kind<4 and g.town.batch[kind-1]>0 and g.town.remaining[kind-1]<=0.
 		if ready: name="可收款"
 		if show_labels or ready or box.has_point(map_point(world_cursor)):
 			var span=font.get_string_size(name,0,-1,17).x+34
@@ -406,6 +424,9 @@ func panel_bounds():
 	if panel=="世界地图": return Rect2(0,0,1440,810)
 	return super.panel_bounds()
 
+func draw_locals():
+	pass
+
 func dialog():
 	if panel!="世界地图":
 		super.dialog()
@@ -430,6 +451,7 @@ func dialog():
 			var feet=building[2]+Vector2(-18.+(i*76. if building==layout.plots[0] else 0.),61.)
 			feet.y=minf(767.,feet.y)
 			draw_walker(i,feet)
+		draw_locals()
 	draw_set_transform(Vector2.ZERO)
 	if z==0: snowfall(0,0,1440,810,128)
 	else:
@@ -439,7 +461,7 @@ func dialog():
 				draw_arc(pos,1.9+j%6,0.,TAU,15,Color(1.,1.,1.,.44),1.2,true)
 				dot(pos.x-1,pos.y-1,1,WHITE)
 			else: dot(pos.x,pos.y,1.65+sin(j+tick),Color(1.,1.,.86,.86))
-	if tool>=0 and tool<Layout.ROAD and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
+	if tool>=0 and not stroke_tool() and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
 		var anchor=ghost_pos(world_cursor)
 		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 		render_item(tool,anchor,true,layout.blocked(tool,anchor,moving)=="")
@@ -466,12 +488,13 @@ func dialog():
 		button("closer",1362,y,48,45,"+",FACE,INK,23)
 	if editing or tool>=0:
 		var hint="直接拖动场景里的物件，或选下方素材放置"
-		if tool==ERASE: hint="拖过摆件或小路即可收起"
-		elif tool>=Layout.ROAD: hint="按住拖动铺路"
+		if tool==ERASE: hint="拖过摆件或小路即可收起，电梯会三站一起收起"
+		elif stroke_tool(): hint="按住拖动铺路"
 		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
+		if tool==Layout.LIFT and moving<0: hint="选择空地免费安装，另两个领地自动设站"
 		if gesture=="moving": hint="松开鼠标放置   ·   红色位置不可用"
 		if folded and tool<0: hint="拖动物件，或展开素材选择新物件"
-		if tool>=0 and tool<Layout.ROAD and valid_field(world_cursor):
+		if tool>=0 and not stroke_tool() and valid_field(world_cursor):
 			var obstacle=layout.blocked(tool,ghost_pos(world_cursor),moving)
 			if obstacle!="": hint=obstacle
 		var w=font.get_string_size(hint,0,-1,17).x+40

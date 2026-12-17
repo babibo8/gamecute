@@ -100,7 +100,9 @@ func blocked(kind,p,skip=-1,area=zone):
 			continue
 		var a=box
 		var b=bounds(k,other[2])
-		if building(kind) and building(k):
+		if LIFT in [kind,k]:
+			if a.grow(2.).intersects(b.grow(2.)): return "给电梯留一点空间吧"
+		elif building(kind) and building(k):
 			if a.grow(-10.).intersects(b.grow(-10.)): return "这里放不下两栋房子"
 		else:
 			# Tall foliage may overlap at the crown. Reserve its base and

@@ -1,0 +1,408 @@
+extends "res://game/world_ui.gd"
+
+# The map editor and its undo history stay independent of passenger progress.
+var overlay=""
+var passenger=-1
+var pending_invite=-1
+var destination=-1
+var ride_time=0.
+var duration=0.
+var joy_until=0.
+var pressed_friend=-1
+var friend_boxes={}
+var landed=-1
+var landing_time=0.
+var landing_point=Vector2.ZERO
+
+func open_world():
+	super.open_world()
+	overlay=""
+	landed=-1
+	pending_invite=-1
+	pressed_friend=-1
+
+func clear_tool():
+	super.clear_tool()
+	pending_invite=-1
+
+func place_item(p):
+	var guest_id=pending_invite
+	var placed=super.place_item(p)
+	if placed and guest_id>=0 and g.friends.location[guest_id]==g.layout.zone:
+		boarding(guest_id)
+	return placed
+
+func local_group():
+	return g.friends.locals(g.layout.zone)
+
+func choose_friend(i):
+	passenger=i
+	joy_until=0.
+	overlay="album"
+	toast_time=0.
+
+func boarding(i=-1):
+	var group=local_group()
+	passenger=i if i in group else (-1 if group.is_empty() else group[0])
+	overlay="station"
+	toast_time=0.
+
+func visit_item(j):
+	if j>=0 and g.layout.plots[j][0]==Layout.LIFT: boarding()
+	else: super.visit_item(j)
+
+func act(id):
+	if panel!="世界地图":
+		super.act(id)
+		return
+	var z=g.layout.zone
+	match id:
+		"friends":
+			var group=local_group()
+			choose_friend(group[0] if group else 0)
+		"lift":
+			if g.layout.station(z)>=0: boarding()
+			else:
+				overlay=""
+				editing=true
+				folded=true
+				shelf=0
+				clear_tool()
+				tool=Layout.LIFT
+				toast_time=0.
+		"dismiss": overlay=""
+		"petFriend":
+			if g.friends.location[passenger]!=z: return
+			joy_until=tick+1.8
+			g.chimes.ding([880,1175])
+			if g.friends.pet(passenger,g.day): g.save()
+		"meet":
+			region(g.friends.location[passenger])
+			overlay=""
+			landed=-1
+			show_labels=true
+		"inviteRide":
+			if g.friends.location[passenger]!=z: return
+			if g.layout.station(z)<0:
+				act("lift")
+				pending_invite=passenger
+			else: boarding(passenger)
+		"prevFriend","nextFriend":
+			var group=local_group()
+			group.append(-1)
+			passenger=group[posmod(group.find(passenger)+(1 if id=="nextFriend" else -1),group.size())]
+		"skipRide": finish_ride()
+		_:
+			if id.begins_with("passport"): choose_friend(int(id.right(1)))
+			elif id.begins_with("rideTo"): start_ride(int(id.right(1)))
+			else: super.act(id)
+
+func start_ride(z):
+	var from=g.layout.zone
+	if overlay!="station" or from==z or z not in FRIENDS.ORDER: return
+	if g.layout.station(from)<0 or g.layout.station(z)<0: return
+	if passenger>=0 and g.friends.location[passenger]!=from: return
+	destination=z
+	ride_time=0.
+	duration=2.15+1.15*abs(FRIENDS.LEVELS[z]-FRIENDS.LEVELS[from])
+	overlay="ride"
+	reset_map()
+	g.chimes.ding([659,880] if FRIENDS.LEVELS[z]>FRIENDS.LEVELS[from] else [880,659])
+
+func finish_ride():
+	if overlay!="ride": return
+	overlay=""
+	var z=destination
+	var gain=g.friends.arrive(passenger,g.layout.zone,z)
+	var msg="到站啦    ·    "+Layout.REGIONS[z]
+	if passenger>=0:
+		msg=FRIENDS.NAMES[passenger]+"  来到"+Layout.REGIONS[z]
+		if gain:
+			g.coins+=gain
+			g.town.log_entry(g.day,FRIENDS.NAMES[passenger]+"的旅行谢礼    +%d"%gain)
+			msg+=("    ·    集齐三站" if gain==40 else "    ·    新邮戳")+"  +%d 金币"%gain
+	landed=passenger
+	landing_point=g.layout.plots[g.layout.station(z)][2]-Vector2(0,52)
+	landing_time=tick
+	region(z)
+	g.chimes.ding([1047,1319,1568])
+	notify(msg)
+
+func _process(dt):
+	super._process(dt)
+	if overlay=="ride":
+		ride_time+=dt
+		if ride_time>=duration: finish_ride()
+
+func world_input(e):
+	if overlay!="":
+		var key=e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
+		var down=e is InputEventMouseButton and e.pressed
+		if key or (down and e.button_index==MOUSE_BUTTON_RIGHT):
+			if overlay=="ride": finish_ride()
+			else: overlay=""
+		elif down and e.button_index==MOUSE_BUTTON_LEFT:
+			var id=at(e.position)
+			if id!="": act(id)
+		return
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			pressed_friend=-1
+			if not editing and gesture=="" and at(e.position)=="":
+				for i in friend_boxes:
+					if friend_boxes[i].has_point(e.position): pressed_friend=i
+		elif pressed_friend>=0 and gesture=="press" and not editing:
+			clear_tool()
+			choose_friend(pressed_friend)
+			pressed_friend=-1
+			return
+	super.world_input(e)
+
+# Space for the first three natives plus six possible guests in each habitat.
+const TRAILS=[
+	[Vector2(589,569),Vector2(710,675),Vector2(770,508)],
+	[Vector2(240,336),Vector2(716,272),Vector2(855,601)],
+	[Vector2(441,396),Vector2(1069,211),Vector2(1033,482)]]
+const EXTRA=[Vector2(1087,636),Vector2(316,160),Vector2(548,426),Vector2(1056,153),Vector2(157,517),Vector2(533,673)]
+
+# Re-evaluate walking space when the player moves a building or a companion.
+var trail_key=0
+var anchors={}
+
+func plan_trails(z):
+	var layout=g.layout
+	var key=hash([z,layout.plots,g.friends.location])
+	if key==trail_key and not anchors.is_empty(): return
+	trail_key=key
+	anchors.clear()
+	var buildings=[]
+	for plot in layout.plots:
+		if plot[1]==z and Layout.building(plot[0]):
+			buildings.append(Layout.bounds(plot[0],plot[2]))
+	var guests=0
+	for i in local_group():
+		var habitat=floori(i/3.)
+		var home=habitat==z
+		var p=TRAILS[z][i%3] if home else EXTRA[guests]
+		if not home: guests+=1
+		var best=INF
+		for attempt in 49:
+			var q=p
+			if attempt>0:
+				var offset=Vector2.from_angle(attempt*2.4)*sqrt(attempt)*85.
+				q=(p+offset).clamp(Vector2(147,177),Vector2(1293,671))
+			var score=p.distance_to(q)
+			for box in buildings:
+				if box.grow_individual(77,48,77,37).has_point(q): score+=1300.
+			for other in anchors.values():
+				if abs(q.x-other.x)<193 and abs(q.y-other.y)<122: score+=800.
+			if score<best:
+				best=score
+				anchors[i]=q
+			if best==0.: break
+
+func draw_locals():
+	var z=g.layout.zone
+	plan_trails(z)
+	for i in anchors:
+		var habitat=floori(i/3.)
+		var p=anchors[i]
+		var t=tick+i*2.53
+		var phase=t*(.5 if habitat==0 else .74)
+		var turn=cos(phase)
+		var moving_now=absf(turn)>.37
+		var size=100. if habitat==0 else 134.
+		p.x+=clampf(sin(phase)*1.08,-1.,1.)*(49. if habitat==0 else 77.)
+		var ground=p
+		match habitat:
+			0: p.y-=absf(sin(9.*t))*6. if moving_now else 0.
+			1: p.y+=17.*sin(t*1.7)+6.*sin(t*2.8)
+			2: p.y+=23.*sin(t*1.3)+6.*cos(t*5.6)
+		var arrival=landed==i and tick-landing_time<2.35
+		if arrival:
+			var blend=smoothstep(.15,2.35,tick-landing_time)
+			p=landing_point.lerp(p,blend)-Vector2(0,56*sin(PI*blend))
+			ground=p
+			size*=lerpf(.56,1.,blend)
+		var center=screen_point(p)
+		var s=size*magnify
+		friend_boxes[i]=Rect2(center-Vector2.ONE*s*.43,Vector2.ONE*s*.86)
+		var lit=friend_boxes[i].has_point(world_cursor) and overlay==""
+		var shadow=screen_point(ground+Vector2(0,size*.48 if habitat==0 else size*.71))
+		draw_set_transform(shadow,0.,Vector2(1.,.21)*magnify)
+		for k in 7: dot(0.,0.,size*(.34-k*.03),Color(.18,.07,.05,.065 if habitat==0 else .033))
+		draw_set_transform(Vector2.ZERO)
+		if (habitat==1)!=(z==1):
+			draw_circle(center,s*.55,Color(.55,.92,1.,.24))
+			draw_arc(center,s*.55,0,TAU,50,Color(.87,1.,1.,.87),2.,true)
+			draw_arc(center,s*.47,3.8,4.32,12,WHITE,3.,true)
+		if habitat==1:
+			for k in 3:
+				var u=fposmod(t*.55+k*.33,1.)
+				draw_arc(center+Vector2(.38+sin(k+u*5)*.07,-u*.72)*s,2.+u*4,0,TAU,16,Color(1.,1.,1.,1.-u),1.5,true)
+		var pose=2 if moving_now else 0
+		if arrival or lit or fposmod(t,8.)<.82: pose=1
+		friend_sprite(i,pose,center,s,pose==2 and turn<0)
+		if show_labels or lit or arrival:
+			var w=102 if i==4 else 82
+			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
+			word(center.x-w*.5,center.y+s*.46+15,w,FRIENDS.NAMES[i],16,WHITE)
+	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
+
+func dialog():
+	if panel!="世界地图":
+		super.dialog()
+		return
+	friend_boxes.clear()
+	if overlay=="ride":
+		ride_scene()
+		return
+	super.dialog()
+	if editing or gesture=="moving": return
+	var installed=g.layout.station(g.layout.zone)>=0
+	button("lift",179,23,145,47,"乘坐电梯" if installed else "安装电梯",Color("b45638") if not installed else SHADES[g.layout.zone],WHITE,19)
+	button("friends",175,737,150,46,"精灵手册",FACE,INK,18)
+	if overlay=="":
+		return
+	buttons.clear()
+	draw_rect(Rect2(0,0,1440,810),Color("26192e94"))
+	if overlay=="album": album()
+	else: station_panel()
+
+func album():
+	var i=passenger
+	var f=g.friends
+	var z=f.location[i]
+	var accent=SHADES[floori(i/3.)]
+	var here=z==g.layout.zone
+	var happy=tick<joy_until
+	rect(169,84,1102,642,36,Color("743f2c"),GOLD,3,18)
+	rect(178,93,1084,620,30,FACE,GOLD,2)
+	rect(743,109,500,586,27,Color("fffbef"),Color("f0d5af"),2)
+	word(205,148,500,"精灵手册",32)
+	button("dismiss",1182,124,43,40,"×",Color("f4dfbd"),INK,25)
+	for j in 9:
+		var row=floori(j/3.)
+		var x=206+j%3*170
+		var y=191+row*166
+		var lit=target("passport"+str(j),x,y,156,152) or i==j
+		rect(x,y,156,152,20,Color(["e4f0d7","d7f2f5","f1e3fc"][row]) if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
+		friend_sprite(j,1 if lit and happy and j==i else 0,Vector2(x+78,y+53),94.)
+		word(x,y+111,156,FRIENDS.NAMES[j],19)
+		word(x,y+135,156,Layout.REGIONS[f.location[j]],14,SHADES[f.location[j]])
+	word(775,157,429,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],27)
+	word(755,196,472,["森林","海洋","云端"][floori(i/3.)]+"精灵     ♥  亲密度 "+str(f.affection[i]),18,accent)
+	shadow_at(Vector2(992,430),95)
+	friend_sprite(i,1 if happy else 0,Vector2(992,324+4.*sin(tick*3.)),218.)
+	if happy:
+		for k in 7:
+			var phase=fposmod((1.8-joy_until+tick)*.8+k*.19,1.)
+			var x=992+(1 if k%2 else -1)*(109+k*6+sin(phase*TAU)*6.)
+			var y=399-177*phase
+			var alpha=sin(phase*PI)
+			if i==3:
+				draw_arc(Vector2(x,y),6.+k,0,TAU,32,Color(TEAL,alpha),1.8,true)
+				dot(x-3,y-4,2,Color(TEAL,alpha))
+			else:
+				word(x-24,y,48,"♪" if i==4 else ("♥" if k%2 else "✦"),20+k,Color(CORAL if k%2 else GOLD,alpha))
+	word(750,469,485,FRIENDS.THANKS[i] if happy else FRIENDS.GREET[i],20)
+	for j in 3:
+		var stamped=f.visited[i]&(1<<j)
+		var x=788+j*139
+		rect(x,505,129,38,17,SHADES[j] if stamped else Color("f3e6d5"))
+		word(x,524,129,("✓ " if stamped else "")+Layout.REGIONS[j],16,WHITE if stamped else BROWN)
+	word(760,572,466,"三站邮戳已集齐" if f.visited[i]==7 else "一起坐电梯，到新领地收集邮戳",17,BROWN)
+	if here:
+		button("petFriend",778,606,207,56,FRIENDS.PET[i]+("  ♥" if f.last_pet[i]!=g.day else ""),Color("f5d5a6"),INK,20)
+		button("inviteRide",999,606,207,56,"一起乘电梯" if g.layout.station(z)>=0 else "去安装电梯",accent,WHITE,20)
+	else: button("meet",818,606,350,56,"去"+Layout.REGIONS[z]+"找"+FRIENDS.NAMES[i],accent,WHITE,20)
+
+func cabin(x,y,h,joy=false):
+	var scale_px=h/1312.
+	for k in 22:
+		dot(x,y+h*.55,h*(.456-k*.012),Color(1.,.77,.31,.013))
+	draw_texture_rect(CABIN,Rect2(x-599.5*scale_px,y,1199.*scale_px,h),false)
+	if passenger>=0:
+		shadow_at(Vector2(x,y+h*.874),h*.145)
+		friend_sprite(passenger,1 if joy else 0,Vector2(x,y+h*.705+sin(tick*3.)*2.),h*.342)
+
+func station_panel():
+	var z=g.layout.zone
+	rect(227,98,986,617,34,Color("773c28"),GOLD,3,18)
+	rect(235,106,970,595,29,FACE,GOLD,2)
+	rect(251,122,409,562,24,Color("674033"),Color("c78351"),3)
+	line(455,123,455,168,GOLD,5)
+	cabin(455,138,441)
+	var name=FRIENDS.NAMES[passenger] if passenger>=0 else "独自出发"
+	word(340,616,230,name,25,FACE)
+	if local_group():
+		button("prevFriend",281,589,54,49,"‹",Color("ffd997"),INK,29)
+		button("nextFriend",575,589,54,49,"›",Color("ffd997"),INK,29)
+	word(263,657,385,"切换同行精灵" if local_group() else "本站暂无精灵",16,Color("ffe3b9"))
+	button("dismiss",1136,126,46,42,"×",Color("f4dfbd"),INK,25)
+	word(681,166,478,"星铃电梯",33)
+	word(693,216,454,"选择要去的领地",19,BROWN)
+	line(721,305,721,563,GOLD,5)
+	for k in 3:
+		var j=FRIENDS.ORDER[k]
+		var y=255+k*128
+		var here=j==z
+		var active=not here and target("rideTo"+str(j),751,y,410,103)
+		dot(721,y+51,15,GOLD)
+		dot(721,y+51,11,SHADES[j] if here else FACE)
+		rect(751,y,410,103,20,SHADES[j] if here else (Color("ffe2b0") if active else Color("fffaf0")),SHADES[j] if active or here else GOLD,2,4)
+		draw_icon([4,14,19][j],Rect2(764,y+10,82,82))
+		word(854,y+36,164,Layout.REGIONS[j],23,WHITE if here else INK,HORIZONTAL_ALIGNMENT_LEFT)
+		var msg="这里有 %d 位精灵"%g.friends.locals(j).size()
+		if passenger>=0 and not (g.friends.visited[passenger]&(1<<j)): msg="可收集新邮戳"
+		word(854,y+71,185,msg,16,FACE if here else BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+		word(1030,y+51,116,"本站" if here else ("↑  上行" if FRIENDS.LEVELS[j]>FRIENDS.LEVELS[z] else "↓  下行"),20,WHITE if here else SHADES[j])
+	word(688,652,476,"全程免费    ·    随时可以搭乘返程",17,BROWN)
+
+func ride_scene():
+	var source=g.layout.zone
+	var u=clampf(ride_time/duration,0.,1.)
+	var t=smoothstep(0.,1.,u)
+	var start_level=FRIENDS.LEVELS[source]
+	var end_level=FRIENDS.LEVELS[destination]
+	var level=lerpf(start_level,end_level,t)
+	var up=end_level>start_level
+	# Overlapping levels dissolve as the cabin passes the forest.
+	for j in FRIENDS.ORDER:
+		var dy=level-FRIENDS.LEVELS[j]
+		if absf(dy)>=1.: continue
+		var a=1. if dy<=0. else 1.-smoothstep(0.,1.,dy)
+		draw_texture_rect(LAND[j],Rect2(-270,-153+dy*152.,1980,1116),false,Color(1.,1.,1.,a))
+	draw_rect(Rect2(0,0,1440,810),Color("3318324d"))
+	for j in 58:
+		var x=fposmod(103.7*j,1440.)
+		var y=fposmod(73.6*j+level*(830.+j%5*78.),840.)-15
+		var radius=2.+j%5
+		if level<-.35: draw_arc(Vector2(x,y),radius+4,0,TAU,24,Color(1.,1.,1.,.64),1.8,true)
+		else: dot(x,y,radius,Color(1.,.94,.76,.68))
+	# Foreground objects belong to fixed altitudes, so a cloud never
+	# suddenly turns into a tree when passing the midpoint.
+	for item in [[13,1200,180,236],[15,161,680,327],[14,344,125,184],[13,1360,645,322],
+				[4,185,-955,468],[4,1304,-620,533],[5,1133,-416,183],[4,366,-362,302],
+				[19,1153,-1881,280],[20,1307,-1515,347],[19,307,-1641,178],[20,68,-2001,348]]:
+		var y=item[2]+(level+1.)*1090.
+		var size=item[3]
+		if y<-size or y>810+size: continue
+		draw_icon(item[0],Rect2(item[1]-size*.5,y-size*.5,size,size),Color(1.,1.,1.,.91))
+	var top=110.+(1. if up else -1.)*51.*cos(t*PI)
+	line(720,0,720,top+13,INK,11)
+	line(720,0,720,top+13,GOLD,5)
+	cabin(720,top,553.,u>.54)
+	rect(50,259,220,292,26,Color("462834e8"),GOLD,2,8)
+	line(90,321,90,489,GOLD,4)
+	for k in 3:
+		var y=321+k*84
+		var j=FRIENDS.ORDER[k]
+		dot(90,y,11,GOLD)
+		word(122,y,136,Layout.REGIONS[j],21,WHITE if abs(level-FRIENDS.LEVELS[j])<.5 else Color("e5bca2"),HORIZONTAL_ALIGNMENT_LEFT)
+	dot(90,405-level*84,16,FACE)
+	dot(90,405-level*84,10,Color("ffa52c"))
+	rect(484,729,472,57,27,FACE,GOLD,2,6)
+	var text=Layout.REGIONS[source]+("    ↑    " if up else "    ↓    ")+Layout.REGIONS[destination]
+	word(484,757,472,text,23)
+	button("skipRide",1262,732,148,48,"直接到站",FACE,INK,19)
