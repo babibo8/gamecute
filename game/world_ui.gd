@@ -1,0 +1,483 @@
+extends "res://game/shop_ui.gd"
+
+const Layout=preload("res://game/layout.gd")
+const LAND=[preload("res://assets/world/forest.png"),preload("res://assets/world/sea.png"),preload("res://assets/world/sky.png")]
+const HOUSES=preload("res://assets/world/cottages.png")
+const GARDEN=preload("res://assets/world/garden.png")
+const ISLANDS=preload("res://assets/world/islands.png")
+const CATEGORIES=["建筑","庭院","海底","云端","铺路"]
+const TRAYS=[[0,1,2,3,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24]]
+const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
+const CENTER=Vector2(720,405)
+const ERASE=25
+var editing=false
+var folded=false
+var shelf=0
+var tool=-1
+var moving=-1
+var drag_id=-1
+var gesture=""
+var start=Vector2.ZERO
+var last_pos=Vector2.ZERO
+var grab=Vector2.ZERO
+var focus=CENTER
+var magnify=1.
+var world_cursor=CENTER
+var before_stroke=[]
+var stroke_last=Vector2.ZERO
+var show_labels=false
+var map_shop=false
+
+func bar():
+	super.bar()
+	button("world",345,27,181,47,"       世界地图",FACE,INK,19)
+	draw_texture_rect_region(HOUSES,Rect2(355,28,43,43),Rect2(0,0,627,627))
+
+func open_world():
+	panel="世界地图"
+	immersive=false
+	editing=false
+	folded=false
+	shelf=0
+	show_labels=false
+	map_shop=false
+	clear_tool()
+	reset_map()
+	toast_time=0.
+	g.pressed=false
+	g.dragging=false
+
+func clear_tool():
+	tool=-1
+	moving=-1
+	drag_id=-1
+	gesture=""
+	grab=Vector2.ZERO
+
+func reset_map():
+	magnify=1.
+	focus=CENTER
+
+func map_point(p):
+	return (p-CENTER)/magnify+focus
+
+func screen_point(p):
+	return (p-focus)*magnify+CENTER
+
+func limit_view():
+	var margin=CENTER/magnify
+	focus=focus.clamp(margin,CENTER*2.-margin)
+
+func zoom_map(at_point,factor):
+	var pivot_point=map_point(at_point)
+	magnify=clampf(magnify*factor,1.,2.8)
+	focus+=pivot_point-map_point(at_point)
+	limit_view()
+
+func region(z):
+	g.layout.zone=z
+	reset_map()
+	g.save()
+
+func act(id):
+	if id=="world":
+		open_world()
+		return
+	if id=="locate":
+		open_world()
+		region(g.layout.plots[district+1][1])
+		editing=true
+		select_item(district+1)
+		return
+	if id=="mapBack":
+		open_world()
+		return
+	if panel!="世界地图":
+		if id in ["close","close2","街区"] and map_shop:
+			map_shop=false
+			if id!="街区":
+				open_world()
+				return
+		super.act(id)
+		return
+	var index=int(id.right(1))
+	match id:
+		"home":
+			clear_tool()
+			panel=""
+			g.reset_camera()
+		"design":
+			editing=not editing
+			clear_tool()
+		"fold": folded=not folded
+		"clear": clear_tool()
+		"manage": panel="街区"
+		"remove":
+			clear_tool()
+			tool=ERASE
+		"labels": show_labels=not show_labels
+		"undo","redo":
+			clear_tool()
+			if g.layout.rewind(id=="redo"): g.save()
+			else: notify("没有可以撤销的布置" if id=="undo" else "没有可以重做的布置")
+		"closer": zoom_map(CENTER,1.25)
+		"farther": zoom_map(CENTER,.8)
+		"resetMap": reset_map()
+		_:
+			if id.begins_with("zone"): region(index)
+			if id.begins_with("tray"):
+				clear_tool()
+				shelf=index
+			if id.begins_with("kind"):
+				clear_tool()
+				tool=int(id.substr(4))
+				if tool<4: moving=tool
+
+func select_item(index):
+	clear_tool()
+	moving=index
+	tool=g.layout.plots[index][0]
+
+func sorted_items():
+	var order=[]
+	var data=g.layout.plots
+	for j in data.size():
+		if data[j][1]==g.layout.zone: order.append(j)
+	order.sort_custom(func(a,b):
+		var left=data[a]
+		var right=data[b]
+		if (left[0]>=Layout.ROAD)!=(right[0]>=Layout.ROAD): return left[0]>=Layout.ROAD
+		return left[2].y<right[2].y)
+	return order
+
+func hit_map(pos):
+	var ids=sorted_items()
+	ids.reverse()
+	for j in ids:
+		var item=g.layout.plots[j]
+		var box=Layout.bounds(item[0],item[2])
+		if not box.has_point(pos): continue
+		var uv=(pos-box.position)/box.size
+		if absf(uv.x-.5)<.47 and uv.y>.04: return j
+	return -1
+
+func ghost_pos(p):
+	return (map_point(p)+grab).snapped(Vector2(2,2))
+
+func valid_field(p):
+	if p.y<84 or p.y>800: return false
+	if editing and not folded and gesture!="moving" and p.y>632: return false
+	return at(p)==""
+
+func place_item(p):
+	var layout=g.layout
+	var anchor=ghost_pos(p)
+	var message=layout.blocked(tool,anchor,moving)
+	if message!="":
+		notify(message)
+		return false
+	if not layout.put(tool,anchor,moving): return false
+	g.save()
+	g.chimes.ding([784,988])
+	if moving>=0: clear_tool()
+	return true
+
+func paint(pos):
+	if not valid_field(pos): return
+	var here=map_point(pos)
+	var step=18. if tool==ERASE else 24.
+	var delta=here-stroke_last
+	if delta.length()>260.: stroke_last=here
+	while stroke_last.distance_to(here)>=step:
+		stroke_last=stroke_last.move_toward(here,step)
+		dab(stroke_last)
+
+func dab(pos):
+	if tool==ERASE:
+		var j=hit_map(pos)
+		if j>=4: g.layout.remove(j,false)
+		elif j>=0: notify("主建筑可以搬家，不能收起")
+	elif tool>=Layout.ROAD:
+		g.layout.put(tool,pos+Vector2(0,15),-1,false)
+
+func finish_stroke(cancel=false):
+	if gesture!="painting": return
+	if cancel: g.layout.plots=before_stroke
+	else:
+		g.layout.history(before_stroke)
+		g.save()
+	before_stroke=[]
+	gesture=""
+
+func visit_item(j):
+	if j<0: return
+	var k=g.layout.plots[j][0]
+	if k==0: act("home")
+	elif k<4:
+		district=k-1
+		map_shop=true
+		panel="店内" if g.town.level[district] else "街区"
+		cheer_until=0.
+	elif k==9: panel="信箱"
+	else: notify(Layout.LABELS[k]+"   ·   点击「布置」可以移动或收起")
+
+func back():
+	finish_stroke(true)
+	if tool>=0 or gesture!="": clear_tool()
+	elif editing: editing=false
+	else: act("home")
+
+func world_input(e):
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_ESCAPE: back()
+		if e.keycode==KEY_Z and (e.meta_pressed or e.ctrl_pressed) and gesture=="": act("redo" if e.shift_pressed else "undo")
+		if e.keycode==KEY_F: reset_map()
+		return
+	if e is InputEventMagnifyGesture:
+		zoom_map(e.position,e.factor)
+		return
+	if not (e is InputEventMouseMotion or e is InputEventMouseButton): return
+	var p=e.position
+	world_cursor=p
+	if e is InputEventMouseMotion:
+		if gesture=="painting": paint(p)
+		if gesture=="press" and start.distance_to(p)>5:
+			if drag_id>=0 and tool<0:
+				select_item(drag_id)
+				grab=g.layout.plots[moving][2]-map_point(start)
+				gesture="moving"
+			elif tool<0: gesture="pan"
+		if gesture=="pan":
+			focus-=(p-last_pos)/magnify
+			limit_view()
+		last_pos=p
+		return
+	if e.pressed:
+		match e.button_index:
+			MOUSE_BUTTON_RIGHT: back()
+			MOUSE_BUTTON_WHEEL_UP: zoom_map(p,1.15)
+			MOUSE_BUTTON_WHEEL_DOWN: zoom_map(p,1./1.15)
+			MOUSE_BUTTON_LEFT:
+				if gesture!="": return
+				start=p
+				last_pos=p
+				var id=at(p)
+				if id!="":
+					act(id)
+					if id.begins_with("kind"): gesture="palette"
+					return
+				if not valid_field(p): return
+				if tool>=Layout.ROAD:
+					gesture="painting"
+					before_stroke=g.layout.plots.duplicate()
+					stroke_last=map_point(p)
+					dab(stroke_last)
+				else:
+					drag_id=hit_map(map_point(p))
+					gesture="press"
+	elif e.button_index==MOUSE_BUTTON_LEFT:
+		if gesture=="painting": finish_stroke()
+		elif gesture=="moving":
+			if valid_field(p): place_item(p)
+			clear_tool()
+		elif gesture=="press" or gesture=="palette":
+			if valid_field(p):
+				if tool>=0 and tool<Layout.ROAD: place_item(p)
+				elif tool>=Layout.ROAD:
+					before_stroke=g.layout.plots.duplicate()
+					gesture="painting"
+					dab(map_point(p))
+					finish_stroke()
+				elif editing and drag_id>=0: select_item(drag_id)
+				elif not editing: visit_item(drag_id)
+		gesture=""
+		drag_id=-1
+
+func art(kind):
+	if kind<4: return [HOUSES,Rect2((kind%2)*627,(kind>>1)*627,627,627)]
+	if kind<13:
+		var idx=kind-4
+		var region_rect=Rect2((idx%3)*418,floori(idx/3.)*418,418,418)
+		if idx in [1,6,7,8]: region_rect=region_rect.grow_individual(0,-42,0,0)
+		return [GARDEN,region_rect]
+	var box=[
+		Rect2(0,0,418,397),Rect2(419,0,417,397),Rect2(837,0,417,391),
+		Rect2(0,401,418,384),Rect2(419,403,417,385),Rect2(839,391,415,402),
+		Rect2(0,792,418,462),Rect2(418,800,418,454),Rect2(837,796,417,458)][kind-13]
+	return [ISLANDS,box]
+
+func draw_icon(kind,box,modulate_color=Color.WHITE):
+	if kind>=Layout.ROAD:
+		var c=[Color("ce9274"),Color("986047"),Color("f6cf79")][kind-Layout.ROAD]
+		var center=box.get_center()
+		var size=box.size.x
+		if kind==23:
+			for n in 2:
+				var y=center.y+(n-.5)*size*.3
+				rect(center.x-size*.5,y-size*.14,size,size*.29,3,c,INK,.7)
+				line(center.x-size*.39,y-2,center.x+size*.32,y-2,GOLD,1.)
+		else:
+			var seed_angle=sin(center.x*9.93+center.y*41.2)
+			for j in 4:
+				var r=size*(.205+.041*sin(seed_angle*7+j*3.5))
+				var p=center+Vector2((j-1.5)*size*.24,cos(j*3.1+seed_angle)*size*.13)
+				var base=Color("cda38b") if kind==22 else Color("f8c75e")
+				var hue=base.lightened(.23+.18*sin(j+seed_angle))
+				for n in 3:
+					var shape=PackedVector2Array()
+					for k in 12:
+						var t=k*TAU/12.+seed_angle
+						var v=Vector2(cos(t),sin(t)*.69)*r*(1.+.098*sin(4*t+j))
+						shape.append(p+v*(1.-n*.084)+Vector2(0,2.-n))
+					draw_colored_polygon(shape,[Color(.35,.15,.12,.23),base.darkened(.22),hue][n])
+				line(p.x-r*.53,p.y-r*.29,p.x+r*.12,p.y-r*.51,Color(1.,.97,.88,.7),1.4)
+		return
+	var regions=art(kind)
+	var src=regions[1]
+	var scale_factor=minf(box.size.x/src.size.x,box.size.y/src.size.y)
+	var dims=src.size*scale_factor
+	draw_texture_rect_region(regions[0],Rect2(box.position+(box.size-dims)*.5,dims),src,modulate_color)
+
+func render_item(kind,p,selected=false,valid=true):
+	var box=Layout.bounds(kind,p)
+	var w=box.size.x
+	if kind>=Layout.ROAD:
+		draw_icon(kind,box)
+		return
+	var tint=Color.WHITE
+	if selected:
+		tint=Color(.88,1.,.89,.86) if valid else Color(1.,.42,.39,.76)
+		draw_set_transform(screen_point(p-Vector2(0,9)),0.,Vector2(1.,.32)*magnify)
+		dot(0,0,w*.54,Color(tint,.34))
+		draw_arc(Vector2.ZERO,w*.53,0.,TAU,56,TEAL if valid else CORAL,3.,true)
+	else:
+		draw_set_transform(screen_point(p-Vector2(0,7)),0.,Vector2(1.,.24)*magnify)
+		for j in 7: dot(0,0,w*(.54-j*.041),Color(.17,.085,.16,.052))
+	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
+	if Layout.building(kind) and g.layout.zone!=0:
+		draw_icon(17 if g.layout.zone==1 else 20,Rect2(p.x-w*.68,p.y-w*.68,w*1.36,w*1.23),tint)
+		box.position.y-=w*.055
+	# Match the opaque silhouette to the footprint, allowing for atlas gutters.
+	var scale_fix=1.04
+	if kind==0: scale_fix=1.06
+	if kind in [4,6,9,12,19]: scale_fix=1.1
+	var dimensions=art(kind)[1].size
+	var ratio=maxf(box.size.x/dimensions.x,box.size.y/dimensions.y)
+	var size=dimensions*ratio*scale_fix
+	var origin=Vector2(p.x-size.x*.5,box.end.y-size.y*.966)
+	if kind in [5,7,10,11,12,17,20]: origin.y+=size.y*.065
+	draw_icon(kind,Rect2(origin,size),tint)
+	if kind==6 or kind==18:
+		var center=Vector2(p.x-w*.18,p.y-box.size.y*.68)
+		for j in 5: dot(center.x,center.y,(13-j*2)*(1.+.07*sin(tick*3.)),Color(1.,.78,.24,.07))
+	if not editing and kind<4 and not selected:
+		var name=Layout.LABELS[kind]
+		var ready=kind>0 and g.town.batch[kind-1]>0 and g.town.remaining[kind-1]<=0.
+		if ready: name="可收款"
+		if show_labels or ready or box.has_point(map_point(world_cursor)):
+			var span=font.get_string_size(name,0,-1,17).x+34
+			rect(p.x-span*.5,p.y+1,span,32,16,FACE,GOLD,1.8,5)
+			word(p.x-span*.5,p.y+17,span,name,17)
+
+func draw_walker(i,p):
+	var t=fposmod(tick+i*3.,13.)
+	var walking=t<3. or (t>6.5 and t<9.5)
+	var key=("right" if t<3. else "left") if walking else "idle"
+	var phase=fmod(t,6.5)
+	var x=clampf(phase/3.,0.,1.)
+	if t>6.5: x=1.-x
+	p.x+=lerpf(-62.,62.,x)
+	var frames=PlushActor.sequence(i,key)
+	var f=int(phase*11.)%16 if walking else roundi(7.5+7.5*sin(phase*2.7))
+	var tex=frames[f]
+	var w=105.*tex.get_width()/tex.get_height()
+	draw_set_transform(screen_point(p),0.,Vector2(1.,.24)*magnify)
+	dot(0,0,25,Color(.25,.13,.18,.22))
+	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
+	draw_texture_rect(tex,Rect2(p.x-w*.5,p.y-98,w,105),false)
+
+func panel_bounds():
+	if panel=="世界地图": return Rect2(0,0,1440,810)
+	return super.panel_bounds()
+
+func dialog():
+	if panel!="世界地图":
+		super.dialog()
+		return
+	var layout=g.layout
+	var z=layout.zone
+	var accent=SHADES[z]
+	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
+	draw_texture_rect(LAND[z],Rect2(0,0,1440,810),false)
+	var sorted=sorted_items()
+	for j in sorted:
+		if moving==j: continue
+		var item=layout.plots[j]
+		render_item(item[0],item[2])
+	if not editing and tool<0:
+		for i in g.tenants:
+			var shop=layout.plots[i+1]
+			var building=shop if g.town.level[i] or i>0 else layout.plots[0]
+			if building[1]!=z: continue
+			var feet=building[2]+Vector2(-18.,61.)
+			feet.y=minf(767.,feet.y)
+			draw_walker(i,feet)
+	draw_set_transform(Vector2.ZERO)
+	if z==0: snowfall(0,0,1440,810,128)
+	else:
+		for j in 57:
+			var pos=Vector2(fposmod(j*127.9+sin(tick+j)*5.,1440.),810.-fposmod(j*83.67+tick*(9+j%19),810.))
+			if z==1:
+				draw_arc(pos,1.9+j%6,0.,TAU,15,Color(1.,1.,1.,.44),1.2,true)
+				dot(pos.x-1,pos.y-1,1,WHITE)
+			else: dot(pos.x,pos.y,1.65+sin(j+tick),Color(1.,1.,.86,.86))
+	if tool>=0 and tool<Layout.ROAD and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
+		var anchor=ghost_pos(world_cursor)
+		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
+		render_item(tool,anchor,true,layout.blocked(tool,anchor,moving)=="")
+		draw_set_transform(Vector2.ZERO)
+	button("home",24,23,142,48,"返回公寓",FACE,INK,19)
+	rect(494,16,452,62,29,FACE,GOLD,2,6)
+	for j in 3:
+		button("zone"+str(j),502+147*j,23,142,44,Layout.REGIONS[j],accent if z==j else FACE,WHITE if z==j else INK,19)
+	if not editing:
+		button("manage",1141,22,124,48,"店铺经营",FACE,INK,18)
+		button("design",1277,22,139,48,"布置世界",accent,WHITE,20)
+		button("labels",25,737,137,46,"隐藏地名" if show_labels else "显示地名",FACE,INK,18)
+	else:
+		button("undo",1072,23,91,45,"撤销",FACE,INK,18)
+		button("redo",1173,23,91,45,"重做",FACE,INK,18)
+		button("design",1276,22,138,47,"完成",accent,WHITE)
+		if gesture!="moving":
+			button("fold",179,23,130,48,"展开素材" if folded else "隐藏素材",FACE,INK,18)
+			if not folded: tray(accent)
+	if gesture!="moving":
+		var y=573 if editing and not folded else 735
+		button("farther",1194,y,48,45,"−",FACE,INK,23)
+		button("resetMap",1250,y,104,45,"%d%%"%roundi(magnify*100),FACE,INK,17)
+		button("closer",1362,y,48,45,"+",FACE,INK,23)
+	if editing or tool>=0:
+		var hint="直接拖动场景里的物件，或选下方素材放置"
+		if tool==ERASE: hint="拖过摆件或小路即可收起"
+		elif tool>=Layout.ROAD: hint="按住拖动铺路"
+		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
+		if gesture=="moving": hint="松开鼠标放置   ·   红色位置不可用"
+		var w=font.get_string_size(hint,0,-1,17).x+40
+		rect(720-w/2,91,w,36,18,Color("472e29dc"))
+		word(720-w/2,109,w,hint,17,WHITE)
+
+func tray(accent):
+	rect(72,633,1296,161,26,FACE,GOLD,2,7)
+	for j in CATEGORIES.size():
+		button("tray"+str(j),98+j*115,644,104,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
+	button("clear",1082,644,123,36,"移动",accent if tool<0 else Color("f4dfc0"),WHITE if tool<0 else INK,17)
+	button("remove",1215,644,124,36,"收起",CORAL if tool==ERASE else Color("f4dfc0"),WHITE if tool==ERASE else INK,17)
+	var list=TRAYS[shelf]
+	var left=720-list.size()*67
+	for j in list.size():
+		var k=list[j]
+		var x=left+j*134
+		var lit=target("kind"+str(k),x,692,126,91) or tool==k
+		rect(x,692,126,91,15,Color("fce5bd") if lit else Color("fffaf0"),accent if tool==k else Color("efd4af"),2)
+		draw_icon(k,Rect2(x+32,694,62,62))
+		word(x,767,126,Layout.LABELS[k],16)
