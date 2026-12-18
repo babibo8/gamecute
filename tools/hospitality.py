@@ -6,7 +6,7 @@ import numpy as np
 from crafts import box
 from sculpt import vec
 
-LENGTH = dict(roll=16, checkin=12, tuck=12)
+LENGTH = dict(soak=18, roll=16, checkin=12, tuck=12)
 GOLD='ffbc4d'
 
 class Hotel:
@@ -65,6 +65,15 @@ class Hotel:
     def pose(self,i,clip,a,t,head,root):
         wanted={'roll':['case','roller1','roller-1','handle'],'checkin':['key'],'tuck':['quilt']}.get(clip,[])
         for key in self.parts: bpy.data.objects[key].hide_render=key not in wanted
+        if clip=='soak':
+            # Sink gently into the water, with a half-beat delay in the head.
+            relax=.5-.5*cos(a)
+            root.location.z=-.081*relax
+            head.rotation_euler=(-.038-.119*relax,.088*sin(a-.4),-.082*cos(a))
+            head.location.z+=.027*sin(a-.47)
+            aperture=max(0.,min(1.,(cos(a)+.08)*3.4))
+            hands=[Vector((k*(.615+.065*sin(a)), -.529+.04*k*cos(a),1.072+.041*sin(a+k))) for k in (-1,1)]
+            return hands,aperture
         if clip=='roll':
             marine=i in (3,4,5)
             root.location.x=.12

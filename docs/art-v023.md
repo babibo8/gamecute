@@ -1,0 +1,8 @@
+# v0.23 酒店图集
+
+内置 imagegen 生成的[透明图集](../assets/hotel/specials.png)。按行排列三款招牌菜、三套温泉用品和三件客房摆设。
+
+A premium cozy fantasy animal hotel game sprite sheet, square transparent PNG. EXACTLY nine isolated items arranged in a regular 3 by 3 invisible grid of equal square cells. Each object centered inside its own cell with clear transparent margins, entirely visible. No panels, no letters or text, no outline border, no ground or background, no cast shadow outside the objects. Polished rich miniature 3D animated film look, warm golden rim lighting, jewel colors, tactile materials, appetizing, exquisite ornate details. Front view slightly from above. Each centered at 1/6, 3/6, 5/6 in each axis.
+Top row of delicious signature dishes: left a tiny adorable stack of golden fluffy pancakes topped with red forest strawberries and cream on a cream saucer, middle an elegant turquoise ceramic shell bowl of thick pearl chowder with pink seashells & shrimp, right a gorgeous lavender cloud mousse cake with gold star topper and blueberries on a blue saucer.
+Second row of spa props: left a cedar bucket with bamboo ladle and white rolled towels, middle a wooden tub of fresh whole glowing orange yuzu fruit green leaves and petals, right a gold tray of starry purple bath crystals and delicate glass perfume bottles with moon stoppers.
+Third row of enchanted furnishings: left an ornate lit strawberry shaped red mosaic glass table lamp on a gilded leafy base, center a tiny magical round aquarium on a golden carved stand with turquoise water and coral and one goldfish, right a luminous golden crescent moon lamp with twinkling stars on a fluffy lilac cloud base.
