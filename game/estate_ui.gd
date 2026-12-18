@@ -412,7 +412,7 @@ func watch_step():
 		"酒店值班","结伴旅行":
 			for j in range(4,g.layout.plots.size()):
 				var hotel=g.layout.plots[j]
-				if Layout.Hotel.built(hotel) and (watch_id in hotel[3].staff or watch_id in hotel[3].get("trip",[])):
+				if Layout.Hotel.built(hotel) and (watch_id in hotel[3].staff or watch_id in hotel[3].get("trip",[]) or hotel[3].guests.any(func(a):return a.get("hosted",false) and a.who==watch_id)):
 					open_world()
 					region(hotel[1])
 					enter_room(j)

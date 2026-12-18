@@ -50,10 +50,10 @@ func draw_room():
 	for who in h.pals:
 		if who in h.get("trip",[]): people.append({"who":who,"local":true,"room":-1})
 		elif who in free: people.append({"who":who,"local":true,"room":0})
-	if not h.level and not people and h.staff.max()<0 and not h.get("interiors",{}):
+	if inn_mode==0 and not h.level and not people and h.staff.max()<0 and not h.get("interiors",{}):
 		if tourist_origin!="": enter_room(indoor)
 		super.draw_room()
-		if not g.visiting: button("innDesk",1098,24,311,51,"酒店经营   ·   扩建到 3 位",TEAL,WHITE,19)
+		if not g.visiting: button("innDesk",1190,24,220,51,"酒店经营 · 扩建",TEAL,WHITE,19)
 		return
 
 	# Each room shares a single itinerary. Switching cameras never summons guests.
@@ -65,13 +65,16 @@ func draw_room():
 		if not routes.has(a.room):
 			if a.room==-1: routes[a.room]=Club.trip_route(h,g.hour)
 			elif a.room==0: routes[a.room]=[local_stop,"伙伴做客",0.]
-			else: routes[a.room]=Stay.sample(a,g.day,g.hour,h.level)
+			else: routes[a.room]=Inn.Holiday.route(h,a,g.day,g.hour)
 			parties[a.room]=[]
 		parties[a.room].append(i)
 	if not parties.has(room_key) or room_key==0:
 		directory=false
 		room_key=parties.keys()[0] if parties else 0
 	if watch_id in h.get("trip",[]): room_key=-1
+	if watch_id>=0:
+		for a in h.guests:
+			if a.get("hosted",false) and a.who==watch_id: room_key=a.room
 	var route=routes.get(room_key,[Stay.LOBBY,"等待旅客",0.])
 	var venue=route[0] if inn_mode==0 else inn_mode%4
 	if watch_id>=0 and watch_id in h.staff:
@@ -85,6 +88,7 @@ func draw_room():
 	match venue:
 		Stay.LOBBY: draw_foyer(people,visible_ids,routes,h.staff[0])
 		Stay.ROOM: draw_bedroom(people,visible_ids,clampi(assigned.size(),1,3),suite,route,h.staff[1],Club.room_data(h,room_key if room_key>0 else 201))
+		Stay.FAIRGROUND: draw_festival(people,assigned,z)
 		Stay.TRAIL: draw_companions(people,assigned,route,z)
 		Stay.DINING: draw_dining(people,visible_ids,h.staff[2])
 		Stay.SPRING: draw_garden(people,visible_ids,z,h)
@@ -113,7 +117,7 @@ func draw_hotel_nav(people,h,parties,routes,route,venue):
 	if inn_greeting in range(people.size()) and tick-inn_tea<3.6:
 		var a=people[inn_greeting]
 		rect(424,99,592,56,22,FACE,GOLD,2,5)
-		if a.room<=0: word(431,127,578,FRIENDS.NAMES[a.who]+"   ·   "+FRIENDS.GREET[a.who],18)
+		if a.room<=0 or a.get("hosted",false): word(431,127,578,FRIENDS.NAMES[a.who]+"   ·   "+FRIENDS.GREET[a.who],18)
 		else:
 			var spend=0
 			for order in a.get("orders",{}).values(): spend+=order[1]
@@ -469,3 +473,33 @@ func draw_companions(people,ids,route,z):
 		var y=286+sin(tick*3.)*6
 		word(center-93,y,186,"♥",41,CORAL)
 	if z==0 and neighborhood().season(g.day)==0: Climate.particles(self,0,0,1440,810,63,true)
+
+func draw_festival(people,assigned,z):
+	draw_texture_rect(PLAZAS[z],Rect2(Vector2.ZERO,Layout.BASE),false,Color("ad9fdb"))
+	for j in 15:
+		var x=58.+95.*j
+		var y=98.+33.*sin(.72*j)
+		line(x-95,98.+33.*sin(.72*(j-1)),x,y,INK,2.)
+		dot(x,y+8,8,Color("fff19f"))
+		for r in 6: dot(x,y+8,12.+r*4.,Color(1.,.68,.15,.08))
+	for j in 2:
+		var pt=Vector2(211+j*1008,509)
+		shadow_at(pt,188)
+		fair_prop(j,pt,391)
+		fair_prop(3,Vector2(438+j*564,482),305)
+	for j in assigned.size():
+		var i=assigned[j]
+		var x=720.+(j-(assigned.size()-1)*.5)*272.
+		var y=622.+30.*cos(j*2.)
+		hotel_pose(people[i].who,"lantern",x,y,355,x>720.)
+		target("innPet"+str(i),x-117,y-245,234,248)
+	party_sky(neighborhood().season(g.day))
+
+func party_sky(kind):
+	var color=[Color("fff5cd"),Color("ffbbd8"),Color("cdfaff"),Color("ffca62")][kind]
+	for j in 58:
+		var y=fposmod(41.*j+(36.+j%17)*tick,800.)
+		var x=fposmod(89.*j+27.*sin(y*.012+j),1440.)
+		if kind==2: draw_arc(Vector2(x,800-y),7+j%6,0.,TAU,16,Color(color,.57),1.5,true)
+		elif kind in [1,3]: line(x,y,x+6*sin(y*.02+j),y+4,Color(color,.78),4.)
+		else: dot(x,y,1.5+j%3,Color(color,.7))

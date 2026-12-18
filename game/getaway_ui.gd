@@ -119,7 +119,8 @@ func draw_club():
 
 func draw_grades(h,z,stars):
 	rect(156,257,390,380,30,Color("f6dfba"))
-	if h.level: draw_resort(h.level-1,z,Rect2(206,269,292,257))
+	if h.get("skin",0): draw_skin(h.skin,Rect2(225,269,255,257))
+	elif h.level: draw_resort(h.level-1,z,Rect2(206,269,292,257))
 	else: draw_icon(0,Rect2(216,273,270,250))
 	var score=Club.score(h)
 	word(159,553,382,"%d 星   ·   综合 %d 分"%[stars,score],27,WINE)

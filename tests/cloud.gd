@@ -68,6 +68,8 @@ func run(home):
 		g.hour=17.
 		check(g.layout.Hotel.upgrade(g,inn_id)=="" and g.layout.Hotel.book(g,inn_id,1,"莓果星")=="","cloud group")
 		var hotel=g.layout.plots[inn_id][3]
+		hotel.skin=3
+		hotel.styles=[1,3]
 		hotel.menu=5
 		hotel.prices=[9,16,13,0,12,18]
 		hotel.interiors={"201":[1,0,0,95,[[2,172,560,202,0]]]}
@@ -132,6 +134,8 @@ func run(home):
 		var guest=ui.Postcard.validate(res.view)
 		var shared=g.layout.plots.slice(0,-1,1,true)
 		shared[-4][3]=g.layout.Hotel.preview(1)
+		shared[-4][3].skin=3
+		shared[-4][3].styles=[3]
 		check(guest and guest.get_value("world","plots").slice(0,-1)==shared and guest.get_value("world","plots")[-1][3]==[[0,2,g.layout.plots[-1][3][0][6]]] and guest.get_value("world","sides")==[2,1,1],"expanded friend")
 		check(res.view.floors.size()==2 and not res.view.has("coins") and not res.view.has("leases") and not res.view.has("household"),"guest view")
 		await button("tab3")
@@ -173,7 +177,7 @@ func run(home):
 	var loaded=g.town.money.village
 	check(loaded.guest_room(g)==g.layout.plots.size()-5 and g.layout.plots[-5][3].guests.size()==2 and loaded.guest.origin=="莓果星" and loaded.guest.room==201 and loaded.guest.day==g.day,"cloud hotel recovery")
 	var resort=g.layout.plots[-5][3]
-	check(resort.menu==5 and resort.prices[0]==9 and resort.interiors["201"][4]==[[2,172,560,202,0]],"cloud hotel decor and menu")
+	check(resort.skin==3 and resort.styles==[1,3] and resort.menu==5 and resort.prices[0]==9 and resort.interiors["201"][4]==[[2,172,560,202,0]],"cloud hotel decor and menu")
 	var local=loaded.site(g.town.outlet(g.layout.plots[-4]),0)
 	check(loaded.contact=="牛奶星" and loaded.fields[1][0]==2 and local.decor==[[1,166,635]] and local.contract==5 and local.price==2,"friend travel, farm and shop cloud round trip")
 	var restored=g.town.outlet(g.layout.plots[-3])

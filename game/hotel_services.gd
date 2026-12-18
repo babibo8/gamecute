@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Stay=preload("res://game/hotel_day.gd")
+const Holiday=preload("res://game/holiday.gd")
 const DISH=["莓果松饼","星贝浓汤","云朵慕斯"]
 const BATH=["清泉浴","柚香木汤","月光晶浴"]
 const COST=[3,6,5,0,4,7]
@@ -185,7 +186,10 @@ static func step(g,h,start):
 	for minute in range(floori(start*60.)+1,floori(g.hour*60.)+1):
 		var at=minute/60.
 		for a in h.guests:
+			if a.get("hosted",false): continue
 			var route=Stay.sample(a,g.day,at,h.level)
+			# Dinner is served outdoors during a festival. No spa visits then.
+			if route[0]==Stay.SPRING and Holiday.open(h,g.day,at): continue
 			sell(h,a,slot_for(a,g.day,at,route[0]),g.day)
 	var after=totals(h,g.day)
 	var income=after[1]+after[2]-sales

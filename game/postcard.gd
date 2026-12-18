@@ -19,7 +19,9 @@ static func encode(g):
 	var plots=[]
 	for item in g.layout.plots:
 		var extra=[] if item[0]==Map.FARM else item.slice(3)
-		if Map.Hotel.built(item): extra=[{"level":item[3].level}]
+		if Map.Hotel.built(item):
+			extra=[{"level":item[3].level}]
+			if item[3].get("skin",0): extra[0].skin=item[3].skin
 		if item[0]==Map.APARTMENT: extra=[item[3].map(func(r): return Map.Flats.display(r))]
 		plots.append([item[0],item[1],item[2].x,item[2].y]+extra)
 	return pack({"name":g.planet.name,"rank":g.planet.level(),"hour":g.hour,"tenants":g.tenants,
@@ -143,7 +145,11 @@ static func validate(d,private_save=false):
 					plot.append(item[4])
 				else:
 					if not whole(item[4].get("level"),0,3): return null
+					if not whole(item[4].get("skin",0),0,4): return null
 					plot.append(Map.Hotel.preview(int(item[4].level)))
+					if item[4].get("skin",0):
+						plot[3].skin=int(item[4].skin)
+						plot[3].styles=[plot[3].skin]
 				placed.append(plot)
 				continue
 			if plot[0] in Map.STORES:

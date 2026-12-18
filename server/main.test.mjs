@@ -251,3 +251,28 @@ test('hotel layouts, companion trips, prices and paid upgrades are private and b
     assert.throws(()=>inspect(state),/invalid_save/)
   }
 })
+
+test('resort visits show only the chosen exterior and grade, while the household and festival stay private',()=>{
+  const state=structuredClone(save)
+  state.home.day=state.planet.date=3
+  state.friendship.pairs={1:[3,3,3],2:[1,1,3],14:[1,2,3]}
+  state.planet.totals.friend=5
+  state.friendship.bonds=[[0,1,2,3]]
+  const guests=[0,1,2].map(who=>({origin:'房东招待',hosted:true,who,zone:0,kind:2,cost:0,paid:false,fare:0,shop:'',room:201,arrival:600,span:42,day:3}))
+  const hotel={level:1,price:36,rep:74,staff:[-1,-1,-1],pals:[],book:[[3,0,0,0,3]],favorite:-1,
+    review:'',guests,skin:2,styles:[1,2],events:[[3,-1,0,2],[2,50,3,1]]}
+  state.world.plots.push([0,0,[440,420],hotel])
+  const {view}=inspect(state)
+  assert.deepEqual(view.plots[4],[0,0,440,420,{level:1,skin:2}])
+  assert.doesNotMatch(JSON.stringify(view),/styles|events|bonds|hosted|房东招待/)
+  for (const patch of [{skin:4},{styles:[2,2]},{events:[[3,160,1,2]]},{staff:[2,-1,-1]},
+    {guests:[guests[0],guests[1],{...guests[2],hosted:false}]}]) {
+    state.world.plots[4][3]={...hotel,...patch}
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+  state.world.plots[4][3]=hotel
+  for (const bonds of [[[1,2,0,3]],[[1,0,2,4]],[[0,1,2,3],[1,0,-1,3]]]) {
+    state.friendship.bonds=bonds
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+})

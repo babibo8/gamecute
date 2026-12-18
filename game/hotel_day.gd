@@ -7,7 +7,8 @@ const DINING=1
 const SPRING=2
 const ROOM=3
 const TRAIL=4
-const STOPS=["酒店大堂","花园餐厅","温泉庭院","独立客房","旅伴小径"]
+const FAIRGROUND=5
+const STOPS=["酒店大堂","花园餐厅","温泉庭院","独立客房","旅伴小径","节日广场"]
 const PARTY=[1,2,3,2]
 
 static func rooms(h):

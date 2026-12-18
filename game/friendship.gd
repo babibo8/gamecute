@@ -48,9 +48,11 @@ func partner(a,group,day):
 func write(cfg):
 	cfg.set_value("friendship","pairs",pairs.duplicate(true))
 	cfg.set_value("friendship","last_visit",last_visit)
+	cfg.set_value("friendship","bonds",bonds.duplicate(true))
 
 func restore(cfg):
 	pairs.clear()
+	bonds.clear()
 	var date=cfg.get_value("friendship","last_visit",0)
 	last_visit=date if date is int and date>=0 else 0
 	var data=cfg.get_value("friendship","pairs",{})
@@ -60,3 +62,47 @@ func restore(cfg):
 		var row=data[id]
 		if row is Array and row.size()==3 and row.all(func(v):return v is int and v>=0):
 			if row[0]>0 and row[1]>=row[0] and row[2]<=3: pairs[id]=row.duplicate()
+	load_bonds(cfg.get_value("friendship","bonds",[]))
+
+# Resident IDs in a household are unique. The third member is family by
+# choice, with their own friendships, never an inferred child or partner.
+var bonds=[]
+
+func circle(who):
+	for row in bonds:
+		if who==row[0] or who==row[1] or who==row[2]: return row
+	return []
+
+func couple(a,b):
+	var row=circle(a)
+	return row and a!=b and a in row.slice(0,2) and b in row.slice(0,2)
+
+func title(a,b):
+	if couple(a,b): return "恋人"
+	if circle(a) and circle(a)==circle(b): return "家人"
+	return ["初识","熟人","朋友","知己"][mini(level(a,b),3)]
+
+func promise(a,b,day):
+	if a==b or mini(a,b)<0 or maxi(a,b)>8: return "请选择两位不同的伙伴"
+	if circle(a) or circle(b): return "已有伴侣或家庭"
+	if level(a,b)<3: return "至少在三个不同的日子相聚，成为知己后再来吧"
+	bonds.append([a,b,-1,day])
+	return ""
+
+func join_family(a,b,c):
+	if not couple(a,b): return "请先选择一对恋人"
+	var row=circle(a)
+	if row[2]>=0 or c<0 or c>8 or circle(c): return "请选择还没有家庭的伙伴"
+	if level(a,c)<1 or level(b,c)<1: return "第三位伙伴要分别与两位恋人有过共同回忆"
+	row[2]=c
+	return ""
+
+func load_bonds(data):
+	bonds.clear()
+	if not data is Array: return
+	for row in data:
+		if not row is Array or row.size()!=4 or not row.all(func(n): return n is int): continue
+		var a=row[0]
+		var b=row[1]
+		if row[3]<1 or promise(a,b,row[3])!="": continue
+		if row[2]>=0: join_family(a,b,row[2])

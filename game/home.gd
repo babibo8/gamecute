@@ -120,6 +120,7 @@ func arrive():
 const TESTS={
 	"--hotel-test":"hotel",
 	"--getaway-test":"getaway",
+	"--resort-life-test":"resort_life",
 	"--resort-test":"resort",
 	"--estate-test":"estate",
 	"--careers-test":"careers",
@@ -295,7 +296,7 @@ func _process(dt):
 	if visiting:
 		for pet in pets: pet.step(dt,hour,0.)
 		if guest: guest.animate(dt)
-	elif (ui.panel in ["","街区","店内","世界地图","同桌","农庄","郊游"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif (ui.panel in ["","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -305,7 +306,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/getaway_ui.gd")
+const HUD=preload("res://game/promenade_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -419,6 +420,9 @@ func _input(e):
 			elif e.button_index==MOUSE_BUTTON_LEFT:
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
+		return
+	if ui.panel==ui.PROMENADE:
+		ui.promenade_input(e)
 		return
 	if ui.panel==ui.STUDIO:
 		ui.studio_input(e)

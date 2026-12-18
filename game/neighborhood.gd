@@ -134,6 +134,12 @@ func finish_shift(t,i,who,day):
 		end_contract(t,i)
 
 func new_day(g):
+	for bond in g.ties.bonds:
+		var together=g.day-bond[3]
+		if together>0 and together%7==0:
+			var memory="相恋 %d 天纪念日"%together
+			g.estate.record_memory(g,bond[0],bond[1],memory)
+			log_event(g,Names.NAMES[bond[0]]+"和"+Names.NAMES[bond[1]]+"的"+memory)
 	for who in 9:
 		var k=contract_for(who)
 		if k=="" or sites[k].rest==g.day-1:
@@ -296,6 +302,7 @@ func bind_hotels(g):
 				var id=p[3].staff[role]
 				if id>=0: hotel_jobs[id]=role
 			for a in p[3].guests:
+				if a.get("hosted",false): touring.append(a.who)
 				if not latest or a==guest: latest=a
 			Hotel.Stay.migrate(p[3],g.day)
 			if p[3].has("trip"): touring.append_array(p[3].trip.slice(0,2))
@@ -339,7 +346,7 @@ func travellers(g,hour):
 				var kind=2 if open>=3 else open-1
 				if Hotel.book(g,j,kind,GUEST_STARS[(hour+j)%3])=="": g.town.receipts_changed=true
 		for a in h.guests:
-			if not a.paid: party.append(a)
+			if not a.paid and not a.get("hosted",false): party.append(a)
 	return party
 
 func hourly(g,hour):

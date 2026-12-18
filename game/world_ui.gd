@@ -7,6 +7,9 @@ const BOUTIQUES=preload("res://assets/world/boutiques.png")
 const HOUSES=preload("res://assets/world/cottages.png")
 const GARDEN=preload("res://assets/world/garden.png")
 const ISLANDS=preload("res://assets/world/islands.png")
+const FACADES=preload("res://assets/hotel/facades.png")
+const FAIR=preload("res://assets/hotel/fair.png")
+const PLAZAS=[preload("res://assets/hotel/grove.png"),preload("res://assets/hotel/reef.png"),preload("res://assets/hotel/aerie.png")]
 const RESORTS=preload("res://assets/resort/resorts.png")
 const CATEGORIES=["建筑","庭院","海底","云端","铺路","商店农场"]
 const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31]]
@@ -495,7 +498,9 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 	var size=dimensions*ratio*scale_fix
 	var origin=Vector2(p.x-size.x*.5,box.end.y-size.y*.966)
 	if kind in [5,7,10,11,12,17,20]: origin.y+=size.y*.065
-	if index>=4 and kind==0 and Layout.Hotel.level(g.layout.plots[index]):
+	if index>=4 and kind==0 and Layout.Hotel.built(g.layout.plots[index]) and g.layout.plots[index][3].get("skin",0):
+		draw_skin(g.layout.plots[index][3].skin,box,tint)
+	elif index>=4 and kind==0 and Layout.Hotel.level(g.layout.plots[index]):
 		var col=Layout.Hotel.level(g.layout.plots[index])-1
 		draw_resort(col,g.layout.zone,box,tint)
 	elif stage:
@@ -720,3 +725,13 @@ func tray(accent):
 		var name=Layout.LABELS[k]
 		if shelf==0 and not relocate and k<4: name=["精灵别馆","烘焙分店","花铺分店","书屋分店"][k]
 		word(x,767,126,name,16)
+
+func draw_skin(skin,box,tint=Color.WHITE):
+	var n=skin-1
+	var crop=Rect2((n%2)*627+2,0 if n<2 else 620,623,615)
+	draw_texture_rect_region(FACADES,box,crop,tint)
+
+func fair_prop(n,point,size):
+	var area=[Rect2(63,4,549,580),Rect2(645,0,579,571),Rect2(29,596,619,615),Rect2(757,574,356,657)][n]
+	var dims=area.size*(size/area.size.y)
+	draw_texture_rect_region(FAIR,Rect2(point-Vector2(dims.x*.5,dims.y),dims),area)
