@@ -42,6 +42,7 @@ func advance(g,dt):
 		Stage.ARRIVING:
 			if friend.at_seat():
 				stage=Stage.TOGETHER
+				if includes(0) and includes(1): g.beacon.meet(g)
 				g.chimes.ding([784,880,1047])
 				g.ui.notify(host.NAMES[host.idx]+"和"+host.NAMES[friend.idx]+"一起吃点心啦")
 		Stage.TOGETHER:

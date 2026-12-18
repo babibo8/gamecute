@@ -429,6 +429,7 @@ func act(id):
 						return
 					counter=-1
 					g.board.signed(row,renter)
+					g.beacon.welcome(renter)
 					g.household.sync(g)
 					g.household.tenants[renter].happy=1.
 					notify("%s 签好了 %d 天的租约"%[FRIENDS.NAMES[renter],nights])

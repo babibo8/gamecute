@@ -282,6 +282,16 @@ export function inspect(save) {
   // v0.25.1 has nine passports and three permanent residents. The client
   // migrates their pair keys before uploading an expanded roster.
   const count=f.location?.length
+  if (save.beacon!==undefined) {
+    const s=save.beacon
+    requireThat(record(s) && typeof s.shared==='boolean' && typeof s.folded==='boolean')
+    requireThat(integer(s.shade,0,2) && integer(s.stars,0,5) && integer(s.traveler,-1,count-1) && integer(s.lit_day,0,h.day))
+    requireThat((!s.shared || h.tenants>=2) && (!s.shade || s.shared) && (!s.stars || (s.shade && h.tenants===3)))
+    requireThat(!s.lit_day || (s.stars===5 && s.traveler>=0))
+    const habitat=[0,0,0,1,1,1,2,2,2,0,0,1,1,2,2]
+    requireThat(ints(s.replies,3,-1,count-1) && s.replies.every((id,z)=>id===-1 || habitat[id]===z))
+    requireThat(s.traveler<0 ? s.replies.every(id=>id===-1) : s.replies.includes(s.traveler))
+  }
   const width=count+3
   requireThat([9,15].includes(count) && (b.width??12)===width)
   requireThat(ints(f.location,count,0,2) && ints(f.affection,count,0,h.day+3) && record(b.pairs))

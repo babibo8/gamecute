@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var nature=preload("res://game/ecology.gd").new()
+var beacon=preload("res://game/beacon.gd").new()
 var board=preload("res://game/lettings.gd").new()
 var estate=preload("res://game/estate.gd").new()
 var layout=preload("res://game/layout.gd").new()
@@ -120,7 +121,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome",
+	"--welcome-test":"welcome","--beacon-test":"beacon",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -222,6 +223,7 @@ func _ready():
 	household.sync(self)
 	commute.restore(self,cfg)
 	board.restore(self,cfg)
+	beacon.restore(self,cfg)
 	nature.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
@@ -239,6 +241,7 @@ func _ready():
 		rooms[i].automatic=cfg.get_value("automatic",str(i),rooms[i].lit)
 	rooms[0].garden()
 	roof=rooms[0].roof()
+	if beacon.lit_day: rooms[0].hang_beacon(roof,beacon.shade)
 	roof.position.y=H*floors
 	update_home()
 	for i in tenants:
@@ -258,7 +261,7 @@ func _ready():
 			else: pet.direct(int(routine.y),routine.z)
 	setup()
 	# Existing saves and full-menu test tours keep their original layout.
-	var first_run=not cfg.has_section("home") and (test.is_empty() or test=="welcome")
+	var first_run=not cfg.has_section("home") and (test.is_empty() or test in ["welcome","beacon"])
 	ui.configure_home(cfg.get_value("home","compact",first_run)==true and not visiting)
 	arrive()
 	frame(1.)
@@ -321,7 +324,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/welcome_ui.gd")
+const HUD=preload("res://game/beacon_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -812,6 +815,7 @@ func save():
 	town.write(cfg)
 	leases.write(cfg)
 	board.write(self,cfg)
+	beacon.write(cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)

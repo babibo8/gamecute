@@ -587,3 +587,33 @@ func dress_door(animate=false):
 	if animate:
 		garland.scale.y=.01
 		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(garland,"scale:y",1.,.77)
+
+# Fasten the lamps to the moving roof, clear of the central clock tower.
+func hang_beacon(top,shade,animate=false):
+	var lights=group(top,0,.52,3.68)
+	var glass="lff4524" if shade==1 else "l195ded"
+	for side in [-1,1]:
+		var frame=group(lights,side*3.64,0,0)
+		drum(frame,0,.64,0,.13,1.61,DARK)
+		drum(frame,0,.09,0,.72,.16,GOLD)
+		ball(frame,0,.71,0,1.08,1.32,1.04,glass)
+		for k in [-1,1]:
+			drum(frame,.437*k,.696,.22,.065,1.04,GOLD)
+			drum(frame,0,.69+.53*k,0,1.03,.125,OAK)
+		drum(frame,0,1.35,0,.93,.22,"a73b46" if shade==1 else "3b477e",.56)
+		ball(frame,0,1.53,0,.24,.24,.24,GOLD)
+		star(frame,0,.708,.52,.29)
+		var glow=halo(frame,0,.72,.65,3.46)
+		if shade==2:
+			var moon=glow.mesh.material.duplicate()
+			moon.albedo_color=Color("339bff")
+			glow.material_override=moon
+		for j in 4:
+			var x=side*(.66+j*.68)
+			var y=.05-.12*j-.24*sin(j)
+			drum(frame,x,y+.1,0,.025,.4,GOLD)
+			ball(frame,x,y-.09,0,.18,.23,.18,glass)
+			halo(frame,x,y-.09,.12,.83)
+	if animate:
+		lights.scale.y=.01
+		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(lights,"scale:y",1.,.82)

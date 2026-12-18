@@ -348,3 +348,12 @@ test('neighborhood and applications remain private and reference unique, valid I
     assert.throws(()=>inspect(copy))
   }
 })
+
+test('lantern progress is private and follows the household',()=>{
+  const state=structuredClone(save)
+  state.beacon={shared:false,shade:0,stars:0,traveler:-1,replies:[-1,-1,-1],lit_day:0,folded:true}
+  assert.ok(!inspect(state).view.beacon)
+  for (const patch of [{stars:5},{lit_day:1},{shared:true},{traveler:99},{traveler:2,replies:[-1,2,-1]},{folded:"yes"}]) {
+    assert.throws(()=>inspect({...state,beacon:{...state.beacon,...patch}}))
+  }
+})
