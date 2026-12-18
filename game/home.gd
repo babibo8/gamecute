@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var nature=preload("res://game/ecology.gd").new()
+var railway=preload("res://game/railway.gd").new()
 var beacon=preload("res://game/beacon.gd").new()
 var board=preload("res://game/lettings.gd").new()
 var estate=preload("res://game/estate.gd").new()
@@ -121,7 +122,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -224,6 +225,7 @@ func _ready():
 	commute.restore(self,cfg)
 	board.restore(self,cfg)
 	beacon.restore(self,cfg)
+	railway.restore(self,cfg)
 	nature.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
@@ -324,7 +326,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/beacon_ui.gd")
+const HUD=preload("res://game/railway_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -504,6 +506,9 @@ func _input(e):
 			ui.immersive=false
 			return
 		var id=ui.at(e.position)
+		if ui.panel==ui.RAIL_VIEW and id=="diveFree":
+			ui.aim_dive(e.position)
+			return
 		if id!="":
 			ui.act(id)
 			return
@@ -816,6 +821,7 @@ func save():
 	leases.write(cfg)
 	board.write(self,cfg)
 	beacon.write(cfg)
+	if railway.ready(self): railway.write(cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)

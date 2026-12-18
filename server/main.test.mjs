@@ -357,3 +357,19 @@ test('lantern progress is private and follows the household',()=>{
     assert.throws(()=>inspect({...state,beacon:{...state.beacon,...patch}}))
   }
 })
+
+test('railway saves stay private and validate progress, route and collected tickets',()=>{
+  const s=structuredClone(save)
+  s.home.tenants=s.home.floors=3
+  s.planet.totals={floor:2,lease:2}
+  for (const k of ['rooms','lights','needs','routine']) s[k][1]=s[k][2]=s[k][0]
+  s.beacon={shared:true,shade:1,stars:5,traveler:1,replies:[1,-1,-1],lit_day:1,folded:false}
+  s.railway={stage:11,clues:7,echo:4,cargo:7,answers:[1,1,2,2,1],incidents:[1,5],melody:[2,0,1,0],
+    turns:[0,0,0,0,0,0,0,0,0],ending:3,album:4,paid:1,folded:false}
+  assert.ok(!inspect(s).view.railway)
+  assert.throws(()=>inspect({...s,beacon:undefined}))
+  for (const patch of [{stage:0},{clues:6},{turns:Array(9).fill(1)},{ending:2},{answers:[2,2,2,2,2]},
+    {incidents:[1,1]},{melody:[1,1,1,0]},{paid:2},{echo:0},{album:0},{cargo:3},{stage:12}]) {
+    assert.throws(()=>inspect({...s,railway:{...s.railway,...patch}}))
+  }
+})

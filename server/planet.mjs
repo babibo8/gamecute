@@ -262,6 +262,27 @@ function validateNeighborhood(save,count) {
   requireThat(Array.isArray(e.history) && e.history.length<=6 && e.history.every(s=>typeof s==='string' && s.length<80))
 }
 
+// The only all-nine path through these fixed straight and elbow tiles
+// snakes from the top left to the bottom right. Straight pieces repeat at 180°.
+function validateRailway(r,day,lit) {
+  requireThat(lit>0 && record(r) && integer(r.stage,0,11) && typeof r.folded==='boolean')
+  const k=r.stage
+  requireThat(integer(r.album,0,7) && integer(r.paid,0,day) && (!r.paid || r.album))
+  requireThat(ints(r.answers,5,0,2) && r.answers.every((a,i)=>(a>0)===(k>[2,4,6,7,9][i])))
+  requireThat(ints(r.incidents,k?2:0,0,5) && (!k || r.incidents[0]!==r.incidents[1]))
+  requireThat(ints(r.melody,k?4:0,0,2))
+  if (k) requireThat(new Set(r.melody.slice(0,3)).size===3 && r.melody[2]!==r.melody[3])
+  for (const [key,step,max] of [['clues',1,7],['echo',3,4],['cargo',5,7]]) {
+    requireThat(integer(r[key],k>step?max:0,k<step?0:max))
+  }
+  requireThat(ints(r.turns,9,0,3))
+  if (k>8) requireThat(r.turns.every((v,i)=>v%([2,3,5,6].includes(i)?4:2)===0))
+  if (k===11) {
+    requireThat(integer(r.ending,1,3) && (r.album & (1<<(r.ending-1))))
+    if (r.ending===3) requireThat(r.answers.filter(a=>a===1).length>=3)
+  } else requireThat(r.ending===0)
+}
+
 export function inspect(save) {
   requireThat(record(save) && save.format === 1)
   const {home:h, planet:p, town:t, world:w, travellers:f, friendship:b} = save
@@ -292,6 +313,7 @@ export function inspect(save) {
     requireThat(ints(s.replies,3,-1,count-1) && s.replies.every((id,z)=>id===-1 || habitat[id]===z))
     requireThat(s.traveler<0 ? s.replies.every(id=>id===-1) : s.replies.includes(s.traveler))
   }
+  if (save.railway!==undefined) validateRailway(save.railway,h.day,save.beacon?.lit_day)
   const width=count+3
   requireThat([9,15].includes(count) && (b.width??12)===width)
   requireThat(ints(f.location,count,0,2) && ints(f.affection,count,0,h.day+3) && record(b.pairs))

@@ -127,6 +127,18 @@ func run(home):
 		g.layout.zone=2
 		check(g.nature.discover(g,0) and g.nature.adopt(g,0,14) and g.nature.tend(g,0),"raise a cub")
 		g.layout.zone=0
+		g.floors+=1
+		g.add_floor(2)
+		g.roof.position.y=g.H*3
+		g.invite()
+		g.beacon.shared=true
+		g.beacon.shade=1
+		g.beacon.stars=5
+		g.beacon.welcome(2)
+		g.beacon.light(g)
+		g.railway.begin(g)
+		g.railway.find_item(g,2)
+		Engine.set_meta("rail_draw",g.railway.incidents.duplicate())
 		g.save()
 		check(await net.flush(),"upload "+net.problem)
 		await button("planet")
@@ -145,6 +157,7 @@ func run(home):
 		check(not res.has("error"),"other accepted")
 		res=await other.call_api("visit",{"name":"maple"})
 		check(not res.view.has("ecology") and not res.view.has("lettings"),"private family and applications")
+		check(not res.view.has("railway") and not res.view.has("beacon"),"private story")
 		var guest=ui.Postcard.validate(res.view)
 		var shared=g.layout.plots.slice(0,-1,1,true)
 		shared[0][3]=shared[0][3].map(func(r):return g.layout.Flats.display(r))
@@ -152,7 +165,7 @@ func run(home):
 		shared[-4][3].skin=3
 		shared[-4][3].styles=[3]
 		check(guest and guest.get_value("world","plots").slice(0,-1)==shared and guest.get_value("world","plots")[-1][3]==[[0,2,g.layout.plots[-1][3][0][6]]] and guest.get_value("world","sides")==[2,1,1],"expanded friend")
-		check(res.view.floors.size()==2 and not res.view.has("coins") and not res.view.has("leases") and not res.view.has("household"),"guest view")
+		check(res.view.floors.size()==3 and not res.view.has("coins") and not res.view.has("leases") and not res.view.has("household"),"guest view")
 		await button("tab3")
 		await wait_ui()
 		check(ui.rows.size()==1 and ui.rows[0].relation=="friend","friends")
@@ -176,7 +189,7 @@ func run(home):
 		next(3,"returnHome")
 		return
 	if phase==3:
-		check(not g.visiting and g.online and g.coins==1134 and g.tenants==2,"return")
+		check(not g.visiting and g.online and g.coins==1134 and g.tenants==3,"return")
 		check(g.town.team.worker[0]==0 and g.ties.level(1,2)==1,"typed keys and timers")
 		await button("planet")
 		await button("tab4")
@@ -192,10 +205,11 @@ func run(home):
 		return
 	check(g.layout.home_level==1 and g.layout.plots[0][3][2].slice(0,5)==[2,14,150,3,3],"main wing restored")
 	check(g.layout.sides==[2,1,1] and g.layout.plots[-2]==[0,0,Vector2(2550,1170),1] and g.layout.plots[-1][3][0].slice(0,6)==[0,2,80,7,7,2] and g.layout.Flats.furniture(g.layout.plots[-1][3][0])[0].is_equal_approx(ui.Plan.NOOK[0]),"cloud land reload")
+	check(g.railway.clues==4 and g.railway.incidents==Engine.get_meta("rail_draw"),"cloud story reload")
 	check(g.board.notices.size()==1 and g.board.find_room(g.layout.plots[0][3][1]).region==2,"cloud listings")
 	check(g.nature.care[0]==1 and g.nature.guardian[0]==14 and not g.nature.tend(g,0),"cloud cub progress")
 	check(g.household.state(2).log.has("今天认识了新邻居"),"daily life round trip")
-	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134, "login from server")
+	check(g.online and g.planet.name=="枫糖星" and g.tenants==3 and g.coins==1134, "login from server")
 	check(g.layout.home_level==1 and g.estate.investment==420,"cloud property")
 	check(g.town.outlet(g.layout.plots[-4]).category==3 and g.town.money.training[3][3]==12.25 and g.commute.trips.has(2),"occupation, cafe and route")
 	var loaded=g.town.money.village
