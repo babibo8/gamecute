@@ -440,7 +440,7 @@ func watch_step():
 			lounge_start=tick
 			panel="同桌"
 		"在家":
-			for j in range(4,g.layout.plots.size()):
+			for j in g.layout.plots.size():
 				var plot=g.layout.plots[j]
 				if Flats.residential(plot) and is_same(plot[3],p.block):
 					open_world()

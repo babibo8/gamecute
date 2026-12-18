@@ -18,6 +18,9 @@ func run(home):
 	g.reset_camera()
 	g.frame(2.)
 	await RenderingServer.frame_post_draw
+	await button("upgradeMain")
+	check(ui.panel=="整栋升级","upgrade shortcut when full")
+	await button("exit20")
 	await button("扩建")
 	await button("upgradeMain")
 	await capture("upgrade28")
@@ -65,6 +68,9 @@ func run(home):
 	await button("findSuite5")
 	check(ui.level_index==5 and ui.suite_base==3 and not ui.overview,"open from rent roll")
 	await button("mainHouse")
+	ui.begin_watch(units[5][1])
+	check(ui.in_apartment() and ui.indoor==0 and ui.level_index==5 and not ui.overview,"follow a tenant to the west wing")
+	ui.end_watch()
 	check(m.Flats.available(m.plots).size()==3 and g.household.tenants.size()==6,"unique residents")
 	check(g.estate.occupancy(g,0)==9 and g.income()==1020,"nine active leases")
 	g.day+=1
