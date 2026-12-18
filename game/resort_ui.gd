@@ -176,12 +176,13 @@ func dialog():
 				elif Inn.candidates(g,z): button("innHire"+str(j),1046,y-14,192,55,"聘用至午夜",TEAL,WHITE,18)
 				if j<2: line(618,y+87,1245,y+87,GOLD,1)
 		3:
-			for j in 9: word(589+j*76,268,74,["日期","房费","餐饮","温泉","材料","工资","建设","节庆","净收"][j],17,BROWN)
+			for j in 9: word(589+j*76,268,74,["日期","房费","餐饮","温泉","材料","工资","建设","活动","净收"][j],17,BROWN)
 			for i in h.book.size():
 				var r=h.book[i]
 				var e=Club.totals(h,r[0])
 				var fair=Inn.Holiday.current(h,r[0])
 				var event_income=maxi(0,fair[1])-Inn.Holiday.FEE if fair else 0
+				event_income+=Inn.Holiday.ticket_income(h,r[0])
 				var data=[str(r[0])+" 日",r[1],e[1],e[2],-e[3],-r[2],-r[3]-e[4],event_income,event_income+r[1]-r[2]-r[3]+e[1]+e[2]-e[3]-e[4]]
 				for j in 9: word(589+j*76,311+i*39,74,data[j],16,TEAL if j==8 else INK)
 			if not h.book: word(600,408,661,"还没有入住记录",21,BROWN)
@@ -206,5 +207,5 @@ func dialog():
 				word(x+91,y+34,104,FRIENDS.NAMES[who],18,WHITE if chosen else INK)
 				word(x+91,y+63,104,label,16,FACE if chosen else BROWN)
 			if slot==0: word(600,421,652,"用星铃电梯带伙伴到这里来吧",20)
-	var guide=["9 至 22 点可入住，次日 9 点退房。降价能吸引更多客人，调价只影响新订单。","酒店会占用更多土地，升级前请留出空地。","工资即时发放，员工当天不会再去其他店铺上班。","建设包括装修、外观与扩建。节庆列为活动收入扣除筹办费后的净额。","每天 8 至 20 点可组织一次旅行。前两位受邀伙伴同行，免费留床至午夜。"]
+	var guide=["9 至 22 点可入住，次日 9 点退房。降价能吸引更多客人，调价只影响新订单。","酒店会占用更多土地，升级前请留出空地。","工资即时发放，员工当天不会再去其他店铺上班。","建设含装修、扩建和游乐设施。活动列含节庆净额与游乐园门票。","每天 8 至 20 点可组织一次旅行。前两位受邀伙伴同行，免费留床至午夜。"]
 	word(155,704,1130,inn_hint if inn_hint!="" else guide[inn_tab],20,TEAL if inn_hint!="" else BROWN)

@@ -586,6 +586,17 @@ func draw_commuters():
 		if frame.zone!=g.layout.zone: continue
 		var size=frame.size*magnify
 		var point=screen_point(frame.pos)
+		if tracker==who and not frame.ride:
+			var t=g.commute.trips[who]
+			var route=t.first
+			if (t.has("peer") and t.time>=.60) or (not t.has("peer") and frame.zone!=t.start): route=t.last
+			if t.has("detour") and t.time<t.arrive: route=t.detour
+			if route:
+				for k in range(0,int(route.get_baked_length()),22):
+					var d=screen_point(route.sample_baked(k))
+					if d.distance_to(point)<size*.5: continue
+					dot(d.x,d.y,4.5,Color("805135ad"))
+					dot(d.x,d.y-1.,3.,Color("ffefb7"))
 		var v=neighborhood()
 		if frame.get("peer",-1)>=0:
 			var mate=frame.peer
@@ -616,14 +627,14 @@ func draw_commuters():
 			var offset=Crew.PIVOT_X[who]*size*(1 if frame.left else -1)
 			if frame.zone==0 and v.weather(g.day) in [4,7]: canopy(center,size,who)
 			if frame.collecting and frame.has("peer"):
-				var phase=frame.pose
+				var phase=clampf(frame.pose,0.,1.)
 				var reach=smoothstep(.03,.36,phase)*(1.-smoothstep(.66,.96,phase))
 				var clip="sit" if frame.peer<0 else ("cuddle" if frame.action=="约会" else "link")
 				paint_actor(Crew.frame(who,clip,roundi(reach*(Crew.COUNTS[clip]-1)*.61)),center,size,frame.left)
-				if frame.peer>=0 and who<frame.peer and reach>.12:
-					var spot=center+Vector2(.31,-.35*reach)*size
+				if frame.peer>=0 and who>frame.peer and reach>.12:
+					var spot=center+Vector2(-.48+.24*phase,(-.38 if frame.action=="约会" else .075)*reach)*size
 					if frame.action=="约会": word(spot.x-25,spot.y-15,50,"♥",27,CORAL)
-					else: trail_icon(2,spot,size*.4*reach)
+					else: draw_texture_rect_region(FLORAL,Rect2(spot-Vector2.ONE*size*.17,Vector2.ONE*size*.34*reach),CUTS[1])
 			elif frame.collecting: paint_actor(Crew.resting(who,tick),center,size)
 			else: paint_actor(Crew.frame(who,"move",frame.frame),center+Vector2(offset,0),size,frame.left)
 			if frame.goods>=0:

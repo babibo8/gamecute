@@ -258,7 +258,7 @@ func remove(index,remember=true):
 	if grade(index)>0: return false
 	if Hotel.built(plots[index]):
 		var hotel=plots[index][3]
-		if hotel.level or hotel.get("events",[]) or hotel.get("styles",[]) or hotel.guests or hotel.pals or hotel.staff.max()>=0: return false
+		if hotel.level or hotel.get("rides",[]) or hotel.get("events",[]) or hotel.get("styles",[]) or hotel.guests or hotel.pals or hotel.staff.max()>=0: return false
 	if plots[index][0]==FARM and plots[index][3].any(func(b):return b[0]>=0): return false
 	if plots[index][0]==APARTMENT and Flats.occupied(plots[index][3]): return false
 	var before=plots.duplicate()

@@ -129,7 +129,7 @@ func restore(cfg):
 
 # At most one purchase per spirit per day. A posted order is already
 # reserved, so only spare shelf stock may be sold to a local customer.
-func shop(g,hour):
+func shop(g,hour,on_road={}):
 	if hour<8 or hour>21: return 0
 	var payout=0
 	var choices=[]
@@ -143,7 +143,7 @@ func shop(g,hour):
 	if choices.is_empty(): return 0
 	for k in 9:
 		var who=(hour+g.day+k)%9
-		if g.commute.trips.has(who) or village.unavailable(who,g.day) or last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
+		if on_road.has(who) or village.unavailable(who,g.day) or last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
 		var resident=g.household.tenants.get(who)
 		if resident and (resident.busy or resident.goal==g.household.NAP): continue
 		var region=home_region(g,who)

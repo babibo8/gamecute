@@ -118,6 +118,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--park-test":"park",
 	"--district-test":"district",
 	"--hotel-test":"hotel",
 	"--getaway-test":"getaway",
@@ -307,7 +308,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/district_ui.gd")
+const HUD=preload("res://game/resort_fun.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -680,7 +681,7 @@ func advance_clock(hours):
 		if floor(hour)>floor(before):
 			if hour in [8.,14.] and town.money.morning(self,false,true,int(hour==14.)): settled=true
 			village.hourly(self,int(hour))
-			var paid=town.money.shop(self,int(hour))
+			var paid=town.money.shop(self,int(hour),commute.trips)
 			if paid>0:
 				coins+=paid
 				settled=true

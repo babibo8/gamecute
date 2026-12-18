@@ -93,6 +93,17 @@ function commerce(save,sites) {
 
 // Only the private save contains contracts, farm contents, visits and meals.
 function validateBonds(b,day) {
+  const vows=b.weddings??[]
+  requireThat(Array.isArray(vows) && vows.length<=4)
+  const married=new Set()
+  for (const r of vows) {
+    requireThat(ints(r,3,0,day+9) && Array.isArray(b.bonds))
+    const [a,c,date]=r
+    requireThat(date<=day && !married.has(a) && b.bonds.some(p=>Array.isArray(p) && p[3]<=date &&
+      ((a===p[0] && c===p[1]) || (a===p[1] && c===p[0]))))
+    married.add(a)
+    married.add(c)
+  }
   if (b.bonds===undefined) return
   requireThat(Array.isArray(b.bonds) && b.bonds.length<=4)
   const linked=new Set()
@@ -112,6 +123,17 @@ function validateBonds(b,day) {
 }
 
 function hotelServices(inn,day,occupied) {
+  const rides=inn.rides??[]
+  requireThat(Array.isArray(rides) && rides.length<=2 && rides.every(k=>integer(k,0,1)) &&
+    rides.length===new Set(rides).size)
+  const tickets=inn.tickets??[]
+  requireThat(Array.isArray(tickets) && tickets.length<=7)
+  for (const r of tickets) {
+    requireThat(ints(r,3,0,1000000) && integer(r[0],1,day))
+    for (const [i,fee] of [12,8].entries()) {
+      requireThat(!r[i+1] || (rides.includes(i) && r[i+1]<=12*fee && r[i+1]%fee===0))
+    }
+  }
   const styles=inn.styles===undefined?[]:inn.styles
   requireThat(Array.isArray(styles) && styles.length<=4 && styles.every(x=>integer(x,1,4)) &&
     new Set(styles).size===styles.length && (inn.skin===undefined || inn.skin===0 || styles.includes(inn.skin)))

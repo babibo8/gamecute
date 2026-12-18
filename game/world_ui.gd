@@ -316,6 +316,9 @@ func finish_stroke(cancel=false):
 	else:
 		g.layout.history(before_stroke)
 		g.save()
+		if Layout.road(tool):
+			var links=g.estate.district(g,g.layout.zone)
+			notify("道路已连接 %d / %d 栋建筑   ·   繁荣度 %d"%[links.connected,links.doors,links.score])
 	before_stroke=[]
 	gesture=""
 

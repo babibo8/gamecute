@@ -67,6 +67,16 @@ static func change_skin(g,h,skin):
 	return ""
 
 static func valid(h,seen):
+	var rides=h.get("rides",[])
+	if not rides is Array or rides.size()>2: return false
+	for k in rides:
+		if not k is int or k not in [0,1] or rides.count(k)!=1: return false
+	var tickets=h.get("tickets",[])
+	if not tickets is Array or tickets.size()>7: return false
+	for row in tickets:
+		if not row is Array or row.size()!=3 or not row.all(func(n):return n is int and n>=0) or row[0]<1: return false
+		for k in 2:
+			if row[k+1] and (k not in rides or row[k+1]%TICKET[k] or row[k+1]>12*TICKET[k]): return false
 	var styles=h.get("styles",[])
 	if not styles is Array or styles.size()>4: return false
 	for n in styles:
@@ -89,3 +99,33 @@ static func valid(h,seen):
 		if a.kind not in [1,2] or a.cost!=0 or a.who in h.pals or seen.has(a.who): return false
 		seen[a.who]=true
 	return true
+
+const BUILD=[230,160]
+const RIDES=["玫瑰摩天轮","湖畔观光列车"]
+const TICKET=[12,8]
+
+static func can_ride(g,a):
+	return a.day==g.day and g.hour<Stay.bedtime_for(a.room) and Stay.progress(a,g.day,g.hour)>=1.22
+
+static func take_ride(g,h,k):
+	if k not in h.get("rides",[]): return 0
+	if not h.has("tickets"): h.tickets=[]
+	var patrons=h.guests.filter(func(a):return not a.get("hosted",false) and can_ride(g,a))
+	if not h.tickets or h.tickets[0][0]!=g.day:
+		if not patrons: return 0
+		h.tickets.push_front([g.day,0,0])
+		if h.tickets.size()>7: h.tickets.pop_back()
+	var row=h.tickets[0]
+	if row[k+1]>0: return -1
+	row[k+1]=patrons.size()*TICKET[k]
+	var total=row[k+1]
+	if total:
+		g.coins+=total
+		g.estate.hotel_entry(g.day,total,0)
+		g.town.log_entry(g.day,RIDES[k]+"门票 +%d"%total)
+	return total
+
+static func ticket_income(h,day):
+	for row in h.get("tickets",[]):
+		if row[0]==day: return row[1]+row[2]
+	return 0

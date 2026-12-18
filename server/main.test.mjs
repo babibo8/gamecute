@@ -147,7 +147,7 @@ test('new stores and private career records survive a visit without leaking fina
   const jobs=state.careers={
     training:Array.from({length:9},()=>Array(6).fill(0)),
     rent_paid:[12,...zeros.slice(1)],aid:[28,...zeros.slice(1)],
-    chairs:zeros,last_item:Array(9).fill(-1),routes:[[0,[7,0],false,.5]]
+    chairs:zeros,last_item:Array(9).fill(-1),walks:[[2,-1,7,0,410,410,.3]],routes:[[0,[7,0],false,.5]]
   }
   jobs.training[0][3]=8.5
   assert.throws(()=>inspect(state),/invalid_save/)
@@ -156,9 +156,9 @@ test('new stores and private career records survive a visit without leaking fina
     local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
   const {view}=inspect(state)
   assert.deepEqual(view.plots.at(-1),[27,2,420,440,7])
-  assert.doesNotMatch(JSON.stringify(view),/careers|training|routes|rent_paid|aid|chairs|last_item/)
+  assert.doesNotMatch(JSON.stringify(view),/careers|training|walks|routes|rent_paid|aid|chairs|last_item/)
   for(const patch of [{rent_paid:[33,...zeros.slice(1)]},{training:[[]]},
-    {routes:[[0,[7,1],false,.4]]},{routes:[[0,[7,0],true,1]]},{routes:[...jobs.routes,...jobs.routes]}]) {
+    {walks:[[0,-1,7,0,410,410,.3]]},{walks:[[1,1,7,0,410,410,.3]]},{routes:[[0,[7,1],false,.4]]},{routes:[[0,[7,0],true,1]]},{routes:[...jobs.routes,...jobs.routes]}]) {
     state.careers={...jobs,...patch}
     assert.throws(()=>inspect(state),/invalid_save/)
   }
@@ -258,19 +258,25 @@ test('resort visits show only the chosen exterior and grade, while the household
   state.friendship.pairs={1:[3,3,3],2:[1,1,3],14:[1,2,3]}
   state.planet.totals.friend=5
   state.friendship.bonds=[[0,1,2,3]]
+  state.friendship.weddings=[[0,1,3]]
   const guests=[0,1,2].map(who=>({origin:'房东招待',hosted:true,who,zone:0,kind:2,cost:0,paid:false,fare:0,shop:'',room:201,arrival:600,span:42,day:3}))
   const hotel={level:1,price:36,rep:74,staff:[-1,-1,-1],pals:[],book:[[3,0,0,0,3]],favorite:-1,
-    review:'',guests,skin:2,styles:[1,2],events:[[3,-1,0,2],[2,50,3,1]]}
+    review:'',guests,skin:2,styles:[1,2],rides:[0,1],tickets:[[2,36,24]],events:[[3,-1,0,2],[2,50,3,1]]}
   state.world.plots.push([0,0,[440,420],hotel])
   const {view}=inspect(state)
   assert.deepEqual(view.plots[4],[0,0,440,420,{level:1,skin:2}])
-  assert.doesNotMatch(JSON.stringify(view),/styles|events|bonds|hosted|房东招待/)
-  for (const patch of [{skin:4},{styles:[2,2]},{events:[[3,160,1,2]]},{staff:[2,-1,-1]},
+  assert.doesNotMatch(JSON.stringify(view),/styles|events|bonds|hosted|rides|tickets|weddings|房东招待/)
+  for (const patch of [{rides:[0]},{tickets:[[2,5,16]]},{skin:4},{styles:[2,2]},{events:[[3,160,1,2]]},{staff:[2,-1,-1]},
     {guests:[guests[0],guests[1],{...guests[2],hosted:false}]}]) {
     state.world.plots[4][3]={...hotel,...patch}
     assert.throws(()=>inspect(state),/invalid_save/)
   }
   state.world.plots[4][3]=hotel
+  for (const invalid of [[[0,2,3]],[[1,0,4]],[[0,1,3],[1,0,3]]]) {
+    state.friendship.weddings=invalid
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+  state.friendship.weddings=[]
   for (const bonds of [[[1,2,0,3]],[[1,0,2,4]],[[0,1,2,3],[1,0,-1,3]]]) {
     state.friendship.bonds=bonds
     assert.throws(()=>inspect(state),/invalid_save/)

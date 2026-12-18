@@ -17,6 +17,11 @@ func run(home):
 	check(trips.trips.size()==3,"morning walkers")
 	var id=trips.trips.keys()[0]
 	var point=trips.sample(id).pos
+	var grid=trips.lattice(m,0)
+	check(grid.get_point_weight_scale(Vector2i(33,21))<2.,"prefer paving")
+	var path=trips.path(m,0,Vector2(210,216),Vector2(420,490))
+	for distance in range(0,int(path.get_baked_length()),5):
+		check(not grid.is_point_solid(Vector2i((path.sample_baked(distance)/20.).round())),"avoid buildings")
 	check(m.put(22,Vector2(820,556)),"new pavers")
 	trips.refresh(g)
 	check(point.distance_to(trips.sample(id).pos)<1.,"no jump on repave")
@@ -28,6 +33,20 @@ func run(home):
 	ui.reset_map()
 	g.advance_clock(.85)
 	check(not trips.trips,"walk completed")
+	check(trips.route(g,0,[0,0],false,.34),"commute")
+	var before=trips.sample(0).pos
+	check(m.put(22,Vector2(798,543)),"repaint during commute")
+	trips.refresh(g)
+	check(before.distance_to(trips.sample(0).pos)<1.,"smooth commuting detour")
+	trips.advance(g,.7)
+	check(trips.route(g,0,[0,0,1],true,.24),"collect order")
+	before=trips.sample(0).pos
+	check(m.put(22,Vector2(765,538)),"repaint during pickup")
+	trips.refresh(g)
+	check(before.distance_to(trips.sample(0).pos)<1.,"smooth shopping detour")
+	trips.advance(g,.26)
+	check(trips.sample(0).collecting,"arrived at till")
+	trips.advance(g,.5)
 	await button("design")
 	await button("tray6")
 	await capture("garden27")
@@ -88,5 +107,11 @@ func run(home):
 	check(visit and visit.get_value("world","sides")==[4,1,1],"share extension")
 	g.advance_clock(11.)
 	check(g.estate.days[0][2]>=g.estate.district(g,0).bonus,"paid subsidy")
+	check(m.put(m.APARTMENT,Vector2(1790,620)),"visit destination")
+	check(m.Flats.sign(m.plots,m.plots[-1][3][0],0,1,80,7,0,g.day,g.hour),"host")
+	g.hour=15.98
+	g.household.sync(g)
+	g.advance_clock(.52)
+	check(trips.trips.has(1) and trips.trips[1].host and trips.sample(1).action=="串门","greet at tenant front door")
 	print("DISTRICT TEST failures=",issues)
 	g.get_tree().quit(int(issues>0))

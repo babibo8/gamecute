@@ -49,9 +49,11 @@ func write(cfg):
 	cfg.set_value("friendship","pairs",pairs.duplicate(true))
 	cfg.set_value("friendship","last_visit",last_visit)
 	cfg.set_value("friendship","bonds",bonds.duplicate(true))
+	cfg.set_value("friendship","weddings",weddings.duplicate(true))
 
 func restore(cfg):
 	pairs.clear()
+	weddings.clear()
 	bonds.clear()
 	var date=cfg.get_value("friendship","last_visit",0)
 	last_visit=date if date is int and date>=0 else 0
@@ -63,6 +65,11 @@ func restore(cfg):
 		if row is Array and row.size()==3 and row.all(func(v):return v is int and v>=0):
 			if row[0]>0 and row[1]>=row[0] and row[2]<=3: pairs[id]=row.duplicate()
 	load_bonds(cfg.get_value("friendship","bonds",[]))
+	var dates=cfg.get_value("friendship","weddings",[])
+	if dates is Array:
+		for r in dates.slice(0,4):
+			if not r is Array or r.size()!=3 or not r.all(func(a):return a is int): continue
+			if couple(r[0],r[1]) and r[2]>=circle(r[0])[3] and not wed_day(r[0],r[1]): weddings.append(r.duplicate())
 
 # Resident IDs in a household are unique. The third member is family by
 # choice, with their own friendships, never an inferred child or partner.
@@ -78,7 +85,7 @@ func couple(a,b):
 	return row and a!=b and a in row.slice(0,2) and b in row.slice(0,2)
 
 func title(a,b):
-	if couple(a,b): return "恋人"
+	if couple(a,b): return "已婚伴侣" if wed_day(a,b) else "恋人"
 	if circle(a) and circle(a)==circle(b): return "家人"
 	return ["初识","熟人","朋友","知己"][mini(level(a,b),3)]
 
@@ -106,3 +113,10 @@ func load_bonds(data):
 		var b=row[1]
 		if row[3]<1 or promise(a,b,row[3])!="": continue
 		if row[2]>=0: join_family(a,b,row[2])
+
+var weddings=[]
+
+func wed_day(a,b):
+	for row in weddings:
+		if key(a,b)==key(row[0],row[1]): return row[2]
+	return 0

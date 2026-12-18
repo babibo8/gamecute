@@ -132,6 +132,18 @@ func refresh(g):
 			replan_stroll(g,who,trip)
 		elif route(g,who,trip.job,trip.back,trip.time):
 			trips[who].outing=trip.get("outing",false)
+			var leg=trips[who]
+			if not trip.last and not leg.last and trip.start==leg.start and trip.time>0.:
+				var old_frame=work_frame(who,trip)
+				var collecting=trip.back and trip.job.size()>2 and trip.job[2]>=0
+				var outward=collecting and trip.time<.45
+				if not old_frame.collecting:
+					var end=leg.first.sample_baked(0. if outward else leg.first.get_baked_length())
+					var segment=path(g.layout,leg.start,old_frame.pos,end-Vector2(0,32),true)
+					if segment and segment.get_baked_length()>.1:
+						leg.detour=segment
+						leg.depart=trip.time
+						leg.arrive=.45 if outward else 1.
 		elif not trip.back:
 			g.town.money.departures.erase(who)
 
@@ -169,6 +181,9 @@ func dispatch(g,clock):
 func sample(who):
 	var t=trips[who]
 	if t.has("peer"): return sample_stroll(who,t)
+	return work_frame(who,t)
+
+func work_frame(who,t):
 	var u=clampf(t.time,0.,1.)
 	# Purchases settle once when ordered. For pickup, traverse the return
 	# path backwards, pause at the till and carry the goods home.
@@ -183,13 +198,17 @@ func sample(who):
 	var progress=(u-t.split-.19)/(.81-t.split) if second else minf(1.,u/t.split)
 	# Ease in and out without sliding the feet. Both animation and position
 	# sample the same distance, even when the game clock is accelerated.
+	var detour=t.has("detour") and t.time<t.arrive
+	if detour:
+		path_now=t.detour
+		progress=inverse_lerp(t.depart,t.arrive,t.time)
 	var v=progress-.08*sin(TAU*progress)
 	var length=path_now.get_baked_length()
 	var d=length*v
 	var point=path_now.sample_baked(d)
 	var tangent=path_now.sample_baked(minf(length,d+13.))-path_now.sample_baked(maxf(0.,d-13.))
 	var size=75. if who<3 else 85.
-	var left=(tangent.x<0)!=outward
+	var left=(tangent.x<0)!=(outward and not detour)
 	var step=Crew.step_index(who,v,length,size,22.*(t.split if not second else .81-t.split))
 	var action="回家" if t.back else ("去聚餐" if t.get("outing",false) else "上班")
 	if shopping: action="去取货" if outward else ("取货中" if collecting else "购物归来")
@@ -248,13 +267,24 @@ func start_stroll(g,who,peer,p,elapsed=0.):
 	if trips.has(who) or g.town.money.busy(who) or g.town.money.home_region(g,who)!=p[1]: return false
 	var home=doorstep(g,who,p[1])
 	var curve=path(g.layout,p[1],home,p[2])
+	var host=home==p[2] and p[0]==Map.APARTMENT and peer>=0
+	if host:
+		var guest_path=path(g.layout,p[1],doorstep(g,peer,p[1]),p[2])
+		if not guest_path: return false
+		var entrance_pt=guest_path.sample_baked(guest_path.get_baked_length())
+		curve=Curve2D.new()
+		curve.add_point(entrance_pt+Vector2(0,-12))
+		curve.add_point(entrance_pt)
 	if not curve: return false
 	trips[who]={"first":curve,"last":curve,"time":elapsed,"start":p[1],"home":home,"target":p,
-		"peer":peer,"date":peer>=0 and g.ties.couple(who,peer),"from":0.,"returning":false}
+		"host":host,"peer":peer,"date":peer>=0 and g.ties.couple(who,peer),"from":0.,"returning":false}
 	return true
 
 func replan_stroll(g,who,t):
 	if t.target not in g.layout.plots or g.town.money.home_region(g,who)!=t.start: return
+	if t.host:
+		start_stroll(g,who,t.peer,t.target,t.time)
+		return
 	var point=sample_stroll(who,t).pos
 	var home=doorstep(g,who,t.start)
 	var dest=t.target[2]
@@ -285,7 +315,14 @@ func strolls(g,clock):
 		for p in g.layout.plots:
 			if p[1]!=z: continue
 			if p[0] in [7,8,14,18,19,20,34,Map.PARK] or (p[0]==0 and Map.Hotel.built(p)): spots.append(p)
-			if clock==16 and p[0]==Map.APARTMENT and Map.Flats.occupied(p[3]): spots.push_front(p)
+			if clock==16 and p[0]==Map.APARTMENT and pool.size()>1:
+				var hosts=pool.filter(func(w):return doorstep(g,w,z)==p[2])
+				var guests=pool.filter(func(w):return w not in hosts)
+				if hosts and guests and start_stroll(g,guests[0],hosts[0],p):
+					if start_stroll(g,hosts[0],guests[0],p):
+						spots.clear()
+						break
+					trips.erase(guests[0])
 		if not spots: continue
 		var a=pool[0]
 		var b=pool[1] if clock==16 and pool.size()>1 else -1
@@ -315,8 +352,9 @@ func sample_stroll(who,t):
 	var left=(tangent.x<0)!=(back and not t.returning)
 	var size=94. if who<3 else 101.
 	var action="回家" if back else "去"+Map.LABELS[t.target[0]]
+	if t.host: action="回家" if back else "等朋友"
 	if pause:
 		left=who>t.peer
 		action="小憩" if t.peer<0 else ("串门" if t.target[0]==Map.APARTMENT else ("约会" if t.date else "送礼"))
 	return {"zone":t.start,"pos":point,"left":left,"frame":Crew.step_index(who,progress,length,size,8.8),
-		"size":size,"action":action,"ride":false,"collecting":pause,"goods":-1,"peer":t.peer,"pose":(t.time-.4)*5.}
+		"size":size,"action":action,"ride":false,"collecting":pause or t.host,"goods":-1,"peer":t.peer,"pose":(t.time-.4)*5.}

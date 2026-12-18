@@ -148,6 +148,7 @@ func guide_action(id):
 				confirm_split=true
 				editor_notice="再次确认会解除伴侣和家庭关系，共同回忆保留"
 				return
+			ties.weddings=ties.weddings.filter(func(r):return ties.key(r[0],r[1])!=ties.key(a,b))
 			ties.bonds.erase(ties.circle(a))
 			confirm_split=false
 			editor_notice="两位伙伴回到朋友关系"
