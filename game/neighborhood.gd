@@ -137,8 +137,7 @@ func new_day(g):
 		var k=contract_for(who)
 		if k=="" or sites[k].rest==g.day-1:
 			morale[who]=mini(100,morale[who]+(32 if k!="" else 8))
-	Hotel.checkout(g)
-	guest={}
+	Hotel.close_shift(g)
 
 func trip_member(who):
 	return not meet.is_empty() and who in meet.ids
@@ -296,6 +295,7 @@ func bind_hotels(g):
 				if id>=0: hotel_jobs[id]=role
 			for a in p[3].guests:
 				if not latest or a==guest: latest=a
+			Hotel.Stay.migrate(p[3],g.day)
 		elif p[0]==0 and p.size()==3 and guest and p[1]==guest.zone: legacy=j
 	if not latest and guest and legacy>=0:
 		# The old single booking was paid on arrival.
@@ -304,6 +304,7 @@ func bind_hotels(g):
 		latest.cost=36
 		var h=Hotel.register(g,legacy)
 		h.guests.append(latest)
+		Hotel.Stay.migrate(h,g.day)
 		h.book.append([g.day,36,0,0,1])
 		g.estate.hotel_entry(g.day,36,0)
 	guest=latest
@@ -320,6 +321,7 @@ func lodge(g,origin):
 		var p=g.layout.plots[j]
 		if p[0]!=0 or (p.size()==4 and not Hotel.built(p)): continue
 		if Hotel.book(g,j,0,origin)=="": return ""
+	if g.hour<9: return "早上 9 点退房后开始接待"
 	return "今晚已结束接待" if g.hour>=22 else "没有空位或客源，请扩建别馆或调整房价"
 
 func travellers(g,hour):
@@ -328,7 +330,7 @@ func travellers(g,hour):
 		var p=g.layout.plots[j]
 		if not Hotel.built(p): continue
 		var h=p[3]
-		if h.staff[0]>=0 and hour<22:
+		if h.staff[0]>=0 and hour>=9 and hour<22:
 			var open=mini(Hotel.CAP[h.level]-h.pals.size(),Hotel.demand(h,g.day,p[1]))-h.guests.size()
 			if open>0:
 				var kind=2 if open>=3 else open-1
@@ -338,6 +340,10 @@ func travellers(g,hour):
 	return party
 
 func hourly(g,hour):
+	if hour==9:
+		Hotel.checkout(g)
+		if guest and last_guest<g.day: guest={}
+		g.town.receipts_changed=true
 	if hour<8 or hour>22: return
 	var visitors=travellers(g,hour)
 	var stores=[]

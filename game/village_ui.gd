@@ -128,6 +128,7 @@ func act(id):
 		g.ui.center_plot(j)
 		g.ui.remember_view(j)
 		g.ui.enter_room(j)
+		g.ui.room_key=v.guest.room
 		return
 	elif id=="seeTea" and v.meet:
 		if v.meet.sat:

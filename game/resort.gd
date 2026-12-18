@@ -2,13 +2,14 @@ extends RefCounted
 
 # One register per lodge, attached to its plot like farm beds. Prices change
 # future bookings only. The guest list holds one receipt per occupied bed.
+const Stay=preload("res://game/hotel_day.gd")
 const CAP=[1,3,6,12]
 const COST=[0,360,840,1680]
 const TITLE=[["森林小木屋","玫瑰花园民宿","枫林温泉别馆","雪松度假庄园"],
 	["珊瑚小屋","珍珠花园民宿","星贝温泉别馆","深海水晶宫"],
 	["云上小屋","云朵花园民宿","月光温泉别馆","星穹度假庄园"]]
 const ROOMS=["单人房","双人房","家庭房","豪华套房"]
-const SIZE=[1,2,3,2]
+const SIZE=Stay.PARTY
 const PREMIUM=[0,-3,-5,15]
 const ROLES=["前台","保洁","厨师"]
 const PAY=[24,18,30]
@@ -51,12 +52,16 @@ static func valid(h,seen):
 	for who in h.pals:
 		if not integer(who,0,8) or h.pals.count(who)>1: return false
 	if not h.get("guests") is Array or h.guests.size()+h.pals.size()>CAP[h.level]: return false
+	if not integer(h.get("service",0),0,3): return false
 	for a in h.guests:
 		if not a is Dictionary or not integer(a.get("who"),0,8) or not integer(a.get("kind"),0,3): return false
+		if a.has("room"):
+			if not integer(a.room,201,503) or a.room%100 not in [1,2,3]: return false
+			if not integer(a.get("day"),1,1000000) or not integer(a.get("arrival"),0,1404) or not integer(a.get("span"),1,42): return false
 		if not integer(a.get("cost"),0,99) or not integer(a.get("zone"),0,2) or not integer(a.get("fare"),0,196): return false
 		if not a.get("origin") is String or a.origin.length()>10 or not a.get("shop") is String or a.shop.length()>40: return false
 		if not a.get("paid") is bool or a.paid!=(a.fare>0): return false
-	return true
+	return Stay.valid_parties(h.guests)
 
 static func ledger(h,day):
 	if not h.book or h.book[0][0]!=day:
@@ -133,6 +138,7 @@ static func hire(g,index,role,who):
 	return ""
 
 static func book(g,index,kind,origin):
+	if g.hour<9.: return "早上 9 点退房后开始接待"
 	if g.hour>=22: return "今晚已停止接待"
 	var p=g.layout.plots[index]
 	var h=p[3] if built(p) else fresh()
@@ -143,10 +149,12 @@ static func book(g,index,kind,origin):
 	h=register(g,index)
 	var cost=quote(h,kind)
 	var v=g.town.money.village
+	var assignment=Stay.stamp(h,g)
 	for n in count:
 		var who=(g.day+origin.length()+index+h.guests.size())%9
 		var guest={"origin":origin,"who":who,"zone":p[1],"paid":false,"shop":"","fare":0,
 			"cost":h.price+PREMIUM[kind],"kind":kind}
+		guest.merge(assignment)
 		h.guests.append(guest)
 		if n==0: v.guest=guest
 	v.last_guest=g.day
@@ -159,16 +167,25 @@ static func book(g,index,kind,origin):
 	v.log_event(g,origin+"的 %d 位旅客入住"%count+TITLE[p[1]][h.level])
 	return ""
 
+static func close_shift(g):
+	for p in g.layout.plots:
+		if not built(p): continue
+		var h=p[3]
+		if h.guests: h.service=int(h.staff[1]>=0)+2*int(h.staff[2]>=0)
+		h.staff.fill(-1)
+		h.pals.clear()
+	g.town.money.village.hotel_jobs.clear()
+
 static func checkout(g):
 	for p in g.layout.plots:
 		if not built(p): continue
 		var h=p[3]
-		if h.guests:
+		if h.guests and h.guests[0].day<g.day:
 			var avg=0.
 			for a in h.guests: avg+=a.cost-PREMIUM[a.kind]
 			avg/=h.guests.size()
-			var clean=h.staff[1]>=0
-			var breakfast=h.staff[2]>=0
+			var clean=(h.get("service",0)&1)!=0
+			var breakfast=(h.get("service",0)&2)!=0
 			var points=76+h.level*3+int(clean)*12+int(breakfast)*10-roundi((avg-36)*.86)
 			if h.guests.size()>3 and not clean: points-=18
 			var comment="窗外的风景很美，下次还来！"
@@ -179,9 +196,7 @@ static func checkout(g):
 			h.rep=clampi(roundi(.55*h.rep+.45*points),0,100)
 			h.review=h.guests[0].origin+"  ·  "+comment
 			h.guests.clear()
-		h.staff.fill(-1)
-		h.pals.clear()
-	g.town.money.village.hotel_jobs.clear()
+			h.erase("service")
 
 static func preview(stage):
 	var h=fresh()

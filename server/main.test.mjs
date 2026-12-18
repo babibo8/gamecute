@@ -214,3 +214,23 @@ test('hotel grades are public, guest lists, staff, invitations and receipts rema
   state.world.plots.push([0,1,[940,430],{...hotel,guests:[],pals:[]}])
   assert.throws(()=>inspect(state),/invalid_save/)
 })
+
+test('hotel room and arrival survive overnight in private saves only',()=>{
+  const state=structuredClone(save)
+  state.home.day=state.planet.date=2
+  state.home.hour=6.5
+  const guest={origin:'薄荷星',who:4,zone:0,kind:0,cost:36,paid:false,fare:0,shop:'',room:201,arrival:660,span:42,day:1}
+  state.village={sites:{},fields:[[-1,0],[-1,0],[-1,0]],pantry:z,morale:Array(9).fill(70),
+    last_date:0,last_guest:1,meet:{},guest,contact:'',journal:[]}
+  const hotel={level:1,price:36,rep:74,staff:[-1,-1,-1],pals:[],book:[[1,36,0,0,1]],favorite:-1,
+    review:'',guests:[guest],service:3}
+  state.world.plots.push([0,0,[440,420],hotel])
+  assert.deepEqual(inspect(state).view.plots[4],[0,0,440,420,{level:1}])
+  for (const patch of [{room:204},{room:202},{kind:2},{span:0},{day:3},{arrival:-2}]) {
+    hotel.guests=[{...guest,...patch}]
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+  hotel.guests=[guest]
+  state.home.hour=9
+  assert.throws(()=>inspect(state),/invalid_save/)
+})

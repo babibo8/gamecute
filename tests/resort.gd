@@ -31,7 +31,6 @@ func run(home):
 	check(inn.book(g,j+2,0,"云星")=="" and not m.remove(j+2),"preserve bookings")
 	await button("innClose")
 	await capture("arrival23")
-	ui.inn_arrival-=5.
 	await capture("family23")
 	await button("innDesk")
 	for i in 2:
@@ -56,7 +55,6 @@ func run(home):
 	g.advance_clock(3.)
 	check(h.guests.size()==12 and h.book[0]==[1,429,72,2880,12],"auto group sales and costs "+str(h.book))
 	await button("innMode2")
-	ui.inn_arrival-=5.
 	await capture("bath23")
 	await button("innMode1")
 	await capture("breakfast23")
@@ -83,6 +81,8 @@ func run(home):
 	payload.world.plots[j][3].staff=[1,1,2]
 	check(cloud.decode(payload)==null,"reject duplicate workers")
 	g.advance_clock(12.)
+	check(h.guests.size()==12 and not v.hotel_jobs,"overnight stay and staff handover")
+	g.advance_clock(9.)
 	check(not h.guests and h.review!="" and h.rep>75 and not v.hotel_jobs and h.staff.max()==-1,"reviews checkout")
 	h.price=48
 	check(inn.demand(h,1,0)>inn.demand(h,8,0),"seasons")
@@ -96,7 +96,6 @@ func run(home):
 	check(h.pals==[0,1,2] and g.coins==cash and inn.invite(g,j+1,0)!="","free group invitations")
 	await capture("pals23")
 	await button("innClose")
-	ui.inn_arrival-=5.
 	await button("innMode1")
 	await capture("friends23")
 	await button("mapBack")
@@ -110,8 +109,11 @@ func run(home):
 		check(inn.book(g,id,2,"香草星")=="","book trip")
 		ui.open_world()
 		ui.visit_item(id)
+		g.hour=16.
 		ui.inn_mode=2
 		await capture("resort23"+str(z))
+		check(ui.buttons.has("innPet2"),"regional bathers")
+		g.hour=10.
 	ui.open_village()
 	ui.village_page=4
 	await RenderingServer.frame_post_draw

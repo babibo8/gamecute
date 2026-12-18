@@ -167,7 +167,7 @@ func run(home):
 	check(g.layout.home_level==1 and g.estate.investment==420,"cloud property")
 	check(g.town.outlet(g.layout.plots[-4]).category==3 and g.town.money.training[3][3]==12.25 and g.commute.trips.has(2),"occupation, cafe and route")
 	var loaded=g.town.money.village
-	check(loaded.guest_room(g)==g.layout.plots.size()-5 and g.layout.plots[-5][3].guests.size()==2 and loaded.guest.origin=="莓果星","cloud hotel recovery")
+	check(loaded.guest_room(g)==g.layout.plots.size()-5 and g.layout.plots[-5][3].guests.size()==2 and loaded.guest.origin=="莓果星" and loaded.guest.room==201 and loaded.guest.day==g.day,"cloud hotel recovery")
 	var local=loaded.site(g.town.outlet(g.layout.plots[-4]),0)
 	check(loaded.contact=="牛奶星" and loaded.fields[1][0]==2 and local.decor==[[1,166,635]] and local.contract==5 and local.price==2,"friend travel, farm and shop cloud round trip")
 	var restored=g.town.outlet(g.layout.plots[-3])

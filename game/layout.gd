@@ -170,7 +170,7 @@ func station(z,number=0):
 func blocked(kind,p,skip=-1,area=zone):
 	if skip>=4 and Hotel.built(plots[skip]) and plots[skip][1]!=area:
 		var hotel=plots[skip][3]
-		if hotel.guests or hotel.pals or hotel.staff.max()>=0: return "请在午夜结算后跨区搬迁酒店"
+		if hotel.guests or hotel.pals or hotel.staff.max()>=0: return "旅客退房、伙伴离开且员工下班后可跨区搬迁"
 	if kind==LIFT:
 		if skip<0 and plots.size()+3>LIMIT: return "需要为三座车站留出空间"
 		if skip>=0 and plots[skip][1]!=area: return "每条线路在各领地都有一站，请在当地移动"

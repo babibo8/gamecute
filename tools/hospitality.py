@@ -42,13 +42,26 @@ class Hotel:
             r.oval('key',(-.146,-.02,0),(.094,.106,.045),'b83439')
         if 'tuck' in clips:
             node('quilt')
-            box(r,'quilt',(.638,0,0),(.644,.57,.78),['388c83','d95953','8565bc'][i%3])
-            box(r,'quilt',(.043,0,0),(.113,.593,.808),'fff2d6')
-            for x in [.19,1.1]:
-                box(r,'quilt',(x,0,0),(.022,.58,.789),'ffc962')
+            # Round the foot end, arch the quilt over the tummy and drape the
+            # front hem down onto the mattress. Piping follows the same folds.
+            color=['388c83','d95953','8565bc'][i%3]
+            u=np.linspace(0,tau,96,endpoint=False)[None,:]
+            def cloth(x,angle):
+                loft=np.sqrt(np.maximum(.0001,1.-np.maximum(0.,(x-1.)/.37)**2))
+                wave=.046*np.sin(18.*x+np.sin(4.*angle))
+                height=.69+.09*np.cos(2.3*x)+wave
+                sn,cs=np.sin(angle),np.cos(angle)
+                z=loft*(.80+wave)*np.sign(sn)*abs(sn)**.52
+                y=loft*height*np.sign(cs)*abs(cs)**.81-.17*z*z-.095*x
+                return vec(x+.06*np.cos(2*angle),y,z)
+            r.surface('quilt',cloth(np.linspace(-.02,1.37,96)[:,None],u),color,fur=.018)
+            for x,radius,dye in [(.012,.115,'fff2d6'),(.172,.022,GOLD),(1.08,.022,GOLD)]:
+                r.tube('quilt',cloth(x,np.linspace(0,tau,90)),radius,dye,fur=.014)
             for j in range(3):
                 for k in range(3):
-                    r.oval('quilt',(.38+j*.26,.248*(k-1),.775),(.059,.066,.022),'ffe1ab')
+                    x=.366+j*.258
+                    point=cloth(x,1.12+.412*k)
+                    r.oval('quilt',point,(.046,.046,.039),'ffe1ab')
     def pose(self,i,clip,a,t,head,root):
         wanted={'roll':['case','roller1','roller-1','handle'],'checkin':['key'],'tuck':['quilt']}.get(clip,[])
         for key in self.parts: bpy.data.objects[key].hide_render=key not in wanted

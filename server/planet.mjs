@@ -117,7 +117,7 @@ function village(save) {
   }
   const g=v.guest
   if (Object.keys(g).length) {
-    requireThat(v.last_guest===day && short(g.origin,10) && integer(g.who,0,8) && integer(g.zone,0,2))
+    requireThat((v.last_guest===day || (v.last_guest===day-1 && save.home.hour<9)) && short(g.origin,10) && integer(g.who,0,8) && integer(g.zone,0,2))
     requireThat(typeof g.paid==='boolean' && short(g.shop,40) && integer(g.fare,0,196) && g.paid===(g.fare>0))
   }
 }
@@ -192,10 +192,28 @@ export function inspect(save) {
       requireThat(Array.isArray(inn.pals) && inn.pals.length<=9 && inn.pals.every(n=>integer(n,0,8)) &&
         new Set(inn.pals).size===inn.pals.length)
       requireThat(Array.isArray(inn.guests) && inn.guests.length+inn.pals.length<=[1,3,6,12][inn.level])
+      requireThat(integer(inn.service??0,0,3))
       for (const a of inn.guests) {
+        if (record(a) && a.room!==undefined) {
+          requireThat(integer(a.room,201,503) && [1,2,3].includes(a.room%100) &&
+            integer(a.day,Math.max(1,h.day-(h.hour<9?1:0)),h.day) &&
+            integer(a.arrival,0,1404) && integer(a.span,1,42))
+        }
         requireThat(record(a) && integer(a.who,0,8) && a.zone===zone && integer(a.kind,0,3) &&
           integer(a.cost,0,99) && typeof a.origin==='string' && [...a.origin].length<=10 &&
           typeof a.shop==='string' && [...a.shop].length<=40 && integer(a.fare,0,196) && a.paid===(a.fare>0))
+      }
+      const numbered=inn.guests[0]?.room!==undefined
+      for (let i=0,group=0;i<inn.guests.length;group++) {
+        const lead=inn.guests[i]
+        const size=[1,2,3,2][lead.kind]
+        requireThat(i+size<=inn.guests.length)
+        for (const member of inn.guests.slice(i,i+size)) {
+          requireThat(member.kind===lead.kind && (member.room!==undefined)===numbered)
+          if (numbered) requireThat(member.room===(2+Math.floor(group/3))*100+group%3+1 &&
+            member.day===inn.guests[0].day && member.arrival===lead.arrival && member.span===lead.span)
+        }
+        i+=size
       }
       return [kind,zone,...xy,{level:inn.level}]
     }
