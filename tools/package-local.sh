@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
-version=0.27.0
+version=0.28.0
 node_version=24.19.0
 dest="out/精灵公寓-$version-本机版"
 mkdir -p "$dest/runtime" "$dest/server" .tools
