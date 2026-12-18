@@ -28,6 +28,7 @@ func run(home):
 	await enter(n)
 	check(ui.in_apartment(),"enter")
 	await capture("offer")
+	await request_visit()
 	for k in 9: await button("flatMore")
 	await button("flatSign")
 	check(ui.counter>=0,"counter")
@@ -40,6 +41,7 @@ func run(home):
 	var funds=g.coins
 	await button("flatRaise")
 	await button("flatStyle")
+	await request_visit()
 	await button("flatDays")
 	await button("flatSign")
 	check(a.size()==2 and a[1][0]==0 and a[1][1]!=who and g.coins==funds-450 and g.floors==1,"own floors")
@@ -48,6 +50,7 @@ func run(home):
 	await button("mapBack")
 	await enter(n+1)
 	check(who not in ui.flat_pool and a[1][1] not in ui.flat_pool,"no duplicate tenants")
+	await request_visit()
 	await button("flatSign")
 	await button("mapBack")
 	await button("home")

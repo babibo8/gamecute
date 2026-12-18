@@ -344,7 +344,7 @@ func draw_locals():
 	for i in anchors:
 		var habitat=FRIENDS.HOME[i]
 		var p=anchors[i]
-		var t=tick+i*2.53
+		var t=tick*Trait.PACE[Trait.KIND[i]]+i*2.53
 		var size=Meetup.SIZE[i]
 		var motion=Crew.patrol(i,t,size)
 		p.x+=motion[1]
@@ -358,13 +358,24 @@ func draw_locals():
 			motion=meetup.actor(i,p,tick)
 			p=motion[1]
 		var ground=p
-		if habitat==1: p.y+=9.*sin(t*1.7)+2.*sin(t*2.8)
-		if habitat==2: p.y+=19.*sin(t*1.3)+3.*cos(t*5.6)
+		var depth=0.
+		var bank=0.
+		if habitat!=0:
+			var moving=not social and pastime==g.household.IDLE and z==habitat
+			var course=Habitat.arc(habitat,t,size,p.y)
+			if moving:
+				p.y+=course.x
+				depth=course.y
+				bank=course.z
+				size*=1.-depth*.22
+			else: p.y+=5.*sin(t*1.7)
 		var arrival=landed==i and tick-landing_time<2.35
 		if arrival:
 			var blend=smoothstep(.15,2.35,tick-landing_time)
 			p=landing_point.lerp(p,blend)-Vector2(0,56*sin(PI*blend))
 			ground=p
+			depth=0.
+			bank=0.
 			size*=lerpf(1.08,1.,blend)
 		var center=screen_point(p)
 		var s=size*magnify
@@ -373,7 +384,7 @@ func draw_locals():
 		var lit=friend_boxes[i].has_point(world_cursor) and overlay==""
 		var shadow=screen_point(ground+Vector2(0,size*(Crew.FEET[i]-.5) if habitat==0 else size*.79))
 		draw_set_transform(shadow,0.,Vector2(1.,.21)*magnify)
-		for k in 7: dot(0.,0.,size*(.34-k*.03),Color(.18,.07,.05,.065 if habitat==0 else .033))
+		for k in 7: dot(0.,0.,size*(.34-k*.03),Color(.18,.07,.05,.065 if habitat==0 else .033*(1.-depth)))
 		draw_set_transform(Vector2.ZERO)
 		if (habitat==1)!=(z==1):
 			draw_circle(center,s*.47,Color(.55,.92,1.,.24))
@@ -389,7 +400,13 @@ func draw_locals():
 			canopy(center,s,i)
 		if arrival or (lit and not social):
 			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
-		else: paint_actor(motion[0],center+Vector2(motion[3]*s,0),s,motion[2])
+		else:
+			var tint=Color.WHITE.lerp(Color("7ed2ed") if habitat==1 else Color("ebe0ff"),depth*.48)
+			tint.a=1.-depth*.21
+			draw_set_transform(center,bank*(-1 if motion[2] else 1))
+			draw_texture_rect(motion[0],Rect2(Vector2((motion[3]-.5)*s,-.5*s),Vector2(-s if motion[2] else s,s)),false,tint)
+			draw_set_transform(Vector2.ZERO)
+			if depth>.05: Habitat.traces(self,center,s,t,habitat,depth,motion[2])
 		if (show_labels and magnify>=.7) or lit or arrival:
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
@@ -457,8 +474,8 @@ func album():
 	button("readCareer",775,123,122,42,"职业手帐",TEAL,WHITE,17)
 	word(893,151,283,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],22)
 	var habit=Life.HOBBIES[i]
-	var description="%s精灵   ♥ %d    ·    在家 %02d–%02d 时喜欢%s"
-	word(755,193,472,description%[["森林","海洋","云端"][FRIENDS.HOME[i]],f.affection[i],habit.start,habit.end,habit.name],17,accent)
+	var description="%s   ♥ %d    ·    在家 %02d–%02d 时喜欢%s"
+	word(755,193,472,description%[Trait.NAME[Trait.KIND[i]],f.affection[i],habit.start,habit.end,habit.name],17,accent)
 	shadow_at(Vector2(992,430),95)
 	var size=262. if FRIENDS.HOME[i]==1 else 238.
 	var portrait_y=426.-size*(Crew.FEET[i]-.5)
@@ -486,10 +503,14 @@ func album():
 	var hint="三站邮戳已集齐" if f.visited[i]==7 else "一起旅行，收集邮戳"
 	if closest>=0: hint="好友 "+FRIENDS.name_of(closest)+"   ♥ "+str(g.ties.level(i,closest))
 	if playmate>=0:
-		word(766,571,233,hint,16,BROWN)
+		if here and z!=0 and FRIENDS.HOME[i]==z:
+			button("explore30",778,549,207,42,"潜入海底" if z==1 else "自由飞翔",accent,WHITE,17)
+		else: word(766,571,233,hint,16,BROWN)
 		var label="约"+FRIENDS.NAMES[playmate]+"一起玩"
 		if meetup and i in meetup.ids: label="去看看它们"
 		button("playTogether",999,549,207,42,label,TEAL,WHITE,17)
+	elif here and z!=0 and FRIENDS.HOME[i]==z:
+		button("explore30",818,549,350,42,"潜入海底" if z==1 else "自由飞翔",accent,WHITE,17)
 	else: word(760,572,466,hint,17,BROWN)
 	if g.commute.trips.has(i):
 		button("trackTrip",818,606,350,56,"跟随它   ·   "+g.commute.sample(i).action,accent,WHITE,19)

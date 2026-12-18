@@ -122,6 +122,11 @@ func run(home):
 		g.estate.investment=420
 		var wing=g.layout.plots[0][3]
 		check(g.layout.Flats.sign(g.layout.plots,wing[2],2,14,150,3,0,g.day,17.),"sign in the east wing")
+		check(g.board.publish(g,0,1,110,7,2),"post rental to cloud")
+		g.household.sync(g)
+		g.layout.zone=2
+		check(g.nature.discover(g,0) and g.nature.adopt(g,0,14) and g.nature.tend(g,0),"raise a cub")
+		g.layout.zone=0
 		g.save()
 		check(await net.flush(),"upload "+net.problem)
 		await button("planet")
@@ -139,6 +144,7 @@ func run(home):
 		var res=await other.call_api("accept",{"name":"maple"})
 		check(not res.has("error"),"other accepted")
 		res=await other.call_api("visit",{"name":"maple"})
+		check(not res.view.has("ecology") and not res.view.has("lettings"),"private family and applications")
 		var guest=ui.Postcard.validate(res.view)
 		var shared=g.layout.plots.slice(0,-1,1,true)
 		shared[0][3]=shared[0][3].map(func(r):return g.layout.Flats.display(r))
@@ -186,6 +192,8 @@ func run(home):
 		return
 	check(g.layout.home_level==1 and g.layout.plots[0][3][2].slice(0,5)==[2,14,150,3,3],"main wing restored")
 	check(g.layout.sides==[2,1,1] and g.layout.plots[-2]==[0,0,Vector2(2550,1170),1] and g.layout.plots[-1][3][0].slice(0,6)==[0,2,80,7,7,2] and g.layout.Flats.furniture(g.layout.plots[-1][3][0])[0].is_equal_approx(ui.Plan.NOOK[0]),"cloud land reload")
+	check(g.board.notices.size()==1 and g.board.find_room(g.layout.plots[0][3][1]).region==2,"cloud listings")
+	check(g.nature.care[0]==1 and g.nature.guardian[0]==14 and not g.nature.tend(g,0),"cloud cub progress")
 	check(g.household.state(2).log.has("今天认识了新邻居"),"daily life round trip")
 	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134, "login from server")
 	check(g.layout.home_level==1 and g.estate.investment==420,"cloud property")

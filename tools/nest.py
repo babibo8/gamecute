@@ -18,7 +18,27 @@ class Evening:
         for key in ['sip','book','taste']:
             if key not in clips: continue
             self.nodes[key]=pivots[key]=obj(key+' pivot',parent=root)
-            if key=='taste':
+            if key=='taste' and hasattr(r,'season'):
+                # Painted ceramic bowl and a different snack for each season.
+                s=r.season
+                r.oval(key,(0,-.02,0),(.312,.167,.269),['589ace','bd4e74','27797b','9c513b'][s])
+                r.oval(key,(0,.071,0),(.298,.059,.262),'ffe6af')
+                if s==0:
+                    r.oval(key,(0,.182,0),(.148,.166,.144),'ffd667',taper=-.35)
+                    r.oval(key,(.068,.341,0),(.049,.104,.039),'80b74d',-.89)
+                elif s==1:
+                    for n in range(5):
+                        a=n*tau/5
+                        r.oval(key,(.118*sin(a),.177,.116*cos(a)),(.104,.106,.101),'ff96a9')
+                    r.oval(key,(0,.226,0),(.097,.083,.083),'ffbb43')
+                elif s==2:
+                    r.oval(key,(0,.159,0),(.185,.151,.164),'84eeeb')
+                    r.oval(key,(.062,.226,.126),(.035,.028,.019),'fff6dc')
+                else:
+                    for j in range(3):
+                        r.oval(key,(0,.134+.061*j,0),(.206,.045,.205),'e48b43')
+                    r.oval(key,(0,.283,0),(.086,.039,.081),'ffdc7b')
+            elif key=='taste':
                 # Strawberry cream bun. Its origin is the centre of both grips.
                 r.oval(key,(0,-.018,0),(.315,.161,.269),'e89841')
                 r.oval(key,(0,.048,0),(.313,.055,.268),'ffeed3')

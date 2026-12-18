@@ -22,6 +22,8 @@ var counter=-1
 const Life=preload("res://game/household.gd")
 var diary_open=false
 var applicants_open=false
+var audience=-1
+const Trait=preload("res://game/temperament.gd")
 var building_page=0
 var suite_base=0
 
@@ -78,6 +80,11 @@ func book():
 			var vacant=i>=units.size() or units[i][Flats.TENANT]<0
 			var name="待扩建" if i>=units.size() else "空房"
 			var label="去加盖" if i>=units.size() else "去招租"
+			if i<units.size() and vacant:
+				var ad=g.board.find_room(units[i])
+				if ad:
+					label="查看公告"
+					word(598,y+57,325,"招租中   ·   %d 份申请"%ad.ids.size(),20,TEAL)
 			if not vacant:
 				var row=units[i]
 				name=FRIENDS.NAMES[row[Flats.TENANT]]
@@ -118,15 +125,11 @@ func select_suite(i):
 	counter=-1
 	renter=row[Flats.TENANT]
 	if not g.visiting:
-		flat_pool=Flats.available(g.layout.plots)
-		if renter<0 and flat_pool:
-			renter=flat_pool[0]
-			for who in flat_pool:
-				if g.friends.location[who]==g.layout.zone:
-					renter=who
-					break
-		quoted_rent=row[Flats.RATE] if row[Flats.RATE] else Lease.BASE[i%3]
-		nights=row[Flats.TERM] if row[Flats.TERM] else Lease.PREFERRED[i%3]
+		var ad=g.board.find_room(row)
+		flat_pool=ad.ids if ad else []
+		audience=ad.region if ad else -1
+		quoted_rent=ad.rent if ad else (row[Flats.RATE] if row[Flats.RATE] else Lease.BASE[i%3])
+		nights=ad.term if ad else (row[Flats.TERM] if row[Flats.TERM] else Lease.PREFERRED[i%3])
 	if not suite_view:
 		suite_view=SubViewport.new()
 		suite_view.own_world_3d=true
@@ -288,13 +291,26 @@ func act(id):
 			focus_suite(mini(int(id.right(1)),plot[3].size()-1))
 			return
 	if in_apartment() and not g.visiting:
+		var unit=g.layout.plots[indoor][3][level_index]
+		var ad=g.board.find_room(unit)
 		if applicants_open:
 			if id in ["cancelApplicant","mapBack"]:
 				applicants_open=false
-			elif id.begins_with("applicant"):
+			elif id=="withdrawAd":
+				g.board.take_down(unit)
+				select_suite(level_index)
+				g.save()
+			elif ad and id.begins_with("decline"):
+				var who=int(id.trim_prefix("decline"))
+				g.board.reject(ad,who,g)
+				if renter==who: renter=-1
+				g.save()
+			elif ad and id.begins_with("applicant"):
 				var who=int(id.trim_prefix("applicant"))
-				if who in flat_pool and who in Flats.available(g.layout.plots):
+				if who in ad.ids and who in Flats.available(g.layout.plots):
 					renter=who
+					quoted_rent=ad.rent
+					nights=ad.term
 					counter=-1
 					applicants_open=false
 					overview=false
@@ -302,8 +318,18 @@ func act(id):
 					place_lens(1.)
 			return
 		if id=="pickApplicant":
-			applicants_open=g.layout.plots[indoor][3][level_index][Flats.TENANT]<0
+			applicants_open=not ad.is_empty()
 			return
+		if not ad and unit[1]<0 and id=="audience":
+			audience=(audience+2)%4-1
+			return
+		if not ad and unit[1]<0 and id=="publish":
+			if g.board.publish(g,indoor,level_index,quoted_rent,nights,audience):
+				select_suite(level_index)
+				g.save()
+				notify("公告已贴出，10 游戏分钟后开始收申请")
+			return
+		if id=="flatSign" and unit[1]<0 and (not ad or renter not in ad.ids): return
 	if in_apartment() and id.begins_with("wingPage"):
 		var first=int(id.right(1))*3
 		if first>=g.layout.plots[indoor][3].size(): return
@@ -377,13 +403,8 @@ func act(id):
 				notify(FRIENDS.NAMES[renter]+" 亲密度 +1")
 			else: notify(FRIENDS.THANKS[renter])
 		_:
-			if row[Flats.LEFT]>0 or renter<0: return
+			if row[Flats.LEFT]>0 or (renter<0 and id not in ["flatMore","flatLess","flatDays"]): return
 			match id:
-				"flatPrev","flatNext":
-					if row[Flats.TENANT]!=-1 or flat_pool.size()<2: return
-					renter=flat_pool[posmod(flat_pool.find(renter)+(1 if id=="flatNext" else -1),flat_pool.size())]
-					counter=-1
-					return
 				"flatLess","flatMore":
 					var base=Lease.BASE[level_index%3]
 					quoted_rent=clampi(quoted_rent+(5 if id=="flatMore" else -5),base-30,base+60)
@@ -401,11 +422,13 @@ func act(id):
 				"flatSign":
 					var bond=g.friends.affection[renter]
 					var price=counter if counter>=0 else quoted_rent
-					if not Flats.sign(g.layout.plots,row,level_index,renter,price,nights,bond,g.day,g.hour):
-						counter=g.leases.limit(level_index%3,nights,bond)
+					var cap=g.board.budget(g,renter,level_index,nights) if row[1]<0 else g.leases.limit(level_index%3,nights,bond)
+					if price>cap or not Flats.sign(g.layout.plots,row,level_index,renter,price,nights,bond,g.day,g.hour):
+						counter=cap
 						notify("房东，每天 %d 金币可以吗？"%counter)
 						return
 					counter=-1
+					g.board.signed(row,renter)
 					g.household.sync(g)
 					g.household.tenants[renter].happy=1.
 					notify("%s 签好了 %d 天的租约"%[FRIENDS.NAMES[renter],nights])
@@ -430,6 +453,10 @@ func resident_spot(p):
 	return spot
 
 func draw_resident(p,scale_factor):
+	if not g.visiting:
+		var child=g.nature.guardian.find(p.id)
+		if child>=0 and p.level>=suite_base and p.level<suite_base+3 and stories[p.level-suite_base].visible:
+			draw_child(p,child,scale_factor)
 	if p.away: return
 	var i=p.floor-suite_base
 	if i<0 or i>=stories.size() or not stories[i].visible: return
@@ -498,6 +525,9 @@ func draw_tenants(units):
 			var y=center.y
 			var name="空房" if who<0 else FRIENDS.NAMES[who]
 			var description="待招租" if not resident else g.household.label(resident)
+			if not resident:
+				var ad=g.board.find_room(units[i])
+				if ad: description="招租中 · %d 份申请"%ad.ids.size()
 			var x=left-188.
 			rect(x,y-37,151,74,20,FACE,TEAL if i==level_index else GOLD,3,6)
 			word(x,y-13,151,floor_label(i)+"  "+name,18)
@@ -519,7 +549,7 @@ func draw_diary(p):
 	rect(x,143,390,482,28,FACE,GOLD,2,9)
 	word(x+12,183,315,FRIENDS.NAMES[p.id]+"   ·   "+g.household.label(p),23,TEAL)
 	button("closeDiary",x+331,158,40,38,"×",HONEY,INK,23)
-	word(x+10,221,370,Life.PROFILE[p.id],18)
+	word(x+10,221,370,Trait.NAME[Trait.KIND[p.id]]+"  ·  "+Life.PROFILE[p.id],16)
 	var times=[Life.WAKE[p.id],Life.BEDTIME[p.id]]
 	word(x+10,252,370,"%02d:%02d 起床    ·    %02d:%02d 睡觉"%[int(times[0]),int(times[0]*60)%60,int(times[1]),int(times[1]*60)%60],17,BROWN)
 	for k in 3:
@@ -555,6 +585,11 @@ func draw_room():
 		var chosen=i==level_index
 		button("unit"+str(i),742+99*(i%3),y+7,90,42,floor_label(i),accent if chosen else HONEY,WHITE if chosen else INK,19)
 	var occupied=row[Flats.TENANT]>=0
+	var ad={} if g.visiting else g.board.find_room(row)
+	if not occupied and not g.visiting:
+		flat_pool=ad.ids if ad else []
+		if renter not in flat_pool: renter=-1
+		if not ad: applicants_open=false
 	draw_tenants(units)
 	button("showBlock",1061,y+4,109,47,"近看" if overview else "整栋",TEAL,WHITE,18)
 	if units.size()>3 and not diary_open:
@@ -578,10 +613,19 @@ func draw_room():
 		var count=units.filter(func(r):return r[1]>=0).size()
 		if indoor==0: count+=g.tenants
 		word(1141,718,205,"入住 %d / %d 间"%[count,units.size()+(g.floors if indoor==0 else 0)],19,TEAL)
-	if renter<0:
-		word(296,718,827,"旅行伙伴都已入住，暂时没有新申请",22)
+	if not occupied and renter<0 and ad:
+		var wait=maxi(0,ad.next-g.board.now(g))
+		word(295,699,485,"%s  ·  %d 金币 / 天  ·  租 %d 天"%[audience_name(),ad.rent,ad.term],20)
+		var hint="时间已暂停，点右上角时钟继续" if not g.speed else "再过 %d 分钟收信  ·  有效期 3 天"%wait
+		if ad.ids.size()==g.board.LIMIT: hint="申请箱已满，婉拒后可以继续收信"
+		elif not ad.ids and g.board.now(g)-ad.posted>=10:
+			if g.household.tenants.size()==FRIENDS.COUNT: hint="旅行伙伴都已入住，暂时没有人在找房"
+			else: hint="暂时无人申请，可以撤回调整价格和范围"
+		word(295,738,485,hint,17,BROWN)
+		button("pickApplicant",791,685,324,67,"查看公告    ·    %d 份申请"%ad.ids.size(),TEAL,WHITE,20)
+		if applicants_open: draw_applicants(ad)
 		return
-	var name=FRIENDS.NAMES[renter]
+	var name=FRIENDS.NAMES[renter] if renter>=0 else ""
 	if row[Flats.LEFT]>0:
 		var status=g.household.label(g.household.tenants[renter])
 		word(292,718,495,"%s  ·  %s     %d 金币 / 天  ·  剩 %d 天"%[name,status,row[2],row[4]],19)
@@ -592,42 +636,77 @@ func draw_room():
 		word(298,698,191,name+" · 到期",19)
 		button("flatEnd",315,720,151,36,"办理退房",Color("f4dcc3"),INK,17)
 	else:
-		button("flatPrev",298,693,47,50,"‹",HONEY,INK,27)
-		button("pickApplicant",349,680,104,76,"",WASH[row[0]],INK,18)
-		word(350,703,102,name,20)
-		word(350,735,102,"选租客 ›",16,TEAL)
-		button("flatNext",457,693,47,50,"›",HONEY,INK,27)
+		if renter<0:
+			button("audience",300,688,204,60,audience_name()+"  ›",HONEY,INK,18)
+		else:
+			button("pickApplicant",300,688,204,60,name+" · 换一份",WASH[row[0]],INK,18)
 	button("flatLess",521,693,47,50,"−",HONEY,INK,25)
 	word(570,718,153,"%d 金币 / 天"%quoted_rent,19)
 	button("flatMore",723,693,47,50,"＋",HONEY,INK,22)
 	button("flatDays",785,690,133,56,"租 %d 天 ›"%nights,WASH[row[0]],INK,19)
-	var label="接受 %d 金币"%counter if counter>=0 else ("签约续租" if occupied else "招租签约")
+	if renter<0:
+		button("publish",936,686,184,65,"发布招租公告",TEAL,WHITE,19)
+		return
+	var label="接受 %d 金币"%counter if counter>=0 else ("签约续租" if occupied else "商量并签约")
 	button("flatSign",936,686,184,65,label,accent,WHITE,20)
-	if applicants_open: draw_applicants()
+	if applicants_open: draw_applicants(ad)
 
-func draw_applicants():
+func audience_name():
+	return ["全星球","森林精灵","海洋精灵","云端精灵"][audience+1]
+
+func draw_applicants(ad):
 	buttons.clear()
-	draw_rect(Rect2(0,0,1440,810),Color("2d193c98"))
-	rect(117,54,1206,702,36,FACE,GOLD,3,17)
-	word(163,111,263,"选择租客",31,INK,HORIZONTAL_ALIGNMENT_LEFT)
-	word(410,111,782,"还有 %d 位在找房   ·   选好后可以商量租金和租期"%flat_pool.size(),20,BROWN,HORIZONTAL_ALIGNMENT_RIGHT)
-	button("cancelApplicant",1228,85,54,48,"×",HONEY,INK,22)
-	for zone in FRIENDS.GROUPS.size():
-		var y=169+zone*188
-		var color=SHADES[zone]
-		var tint=Color(["e1f0d9","dbf0f7","efe1fa"][zone])
-		var group=FRIENDS.GROUPS[zone]
-		rect(155,y,106,171,21,tint)
-		word(155,y+68,106,["森林","海洋","云端"][zone],22,color)
-		word(155,y+104,106,"%d 位待租"%group.filter(func(w):return w in flat_pool).size(),16,color)
-		for k in group.size():
-			var who=group[k]
-			var x=278+k*203
-			var open=who in flat_pool
-			var lit=open and (target("applicant"+str(who),x,y,191,171) or who==renter)
-			rect(x,y,191,171,20,tint if lit else PAPER,color if lit else Color("ead6b5"),3 if lit else 1.6)
-			var pose=Crew.resting(who,tick)
-			paint_actor(pose,Vector2(x+95,y+61),139 if zone==1 else 120)
-			word(x,y+126,191,FRIENDS.NAMES[who],20,INK)
-			word(x,y+151,191,FRIENDS.SPECIES[who] if open else "已入住",16,color if open else BROWN)
-			if not open: rect(x+1,y+1,189,169,20,Color("fff4e883"))
+	draw_rect(Rect2(0,0,1440,810),Color("2d193ca6"))
+	rect(119,76,1202,661,36,FACE,GOLD,3,17)
+	word(172,136,268,"看房申请",33,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(445,136,722,"%s   ·   日租 %d 金币   ·   %d 天   ·   还有 %d 小时截止"%[audience_name(),ad.rent,ad.term,ceili((ad.posted+g.board.LIFE-g.board.now(g))/60.)],20,BROWN,HORIZONTAL_ALIGNMENT_RIGHT)
+	button("cancelApplicant",1230,111,48,46,"×",HONEY,INK,22)
+	for k in g.board.LIMIT:
+		var x=154+286*k
+		if k>=ad.ids.size():
+			rect(x,190,268,420,22,Color("f6e7ce"))
+			rect(x+100,301,68,46,8,HONEY,BROWN,2)
+			for side in [-1,1]: line(x+134+side*33,304,x+134,332,BROWN,2)
+			word(x,396,268,"等一封来信",20,BROWN)
+			continue
+		var who=ad.ids[k]
+		var t=Trait.KIND[who]
+		var tint=SHADES[FRIENDS.HOME[who]]
+		rect(x,190,268,420,22,PAPER,tint.lightened(.41),2)
+		dot(x+134,293,81,tint.lightened(.78))
+		paint_actor(Crew.resting(who,tick),Vector2(x+134,285),188)
+		word(x,398,268,FRIENDS.NAMES[who]+"   ·   "+Trait.NAME[t],22,tint)
+		word(x,438,268,"偏爱"+STYLES[Trait.DECOR[t]]+"  ·  想住 %d 天"%Trait.TERM[t],16)
+		word(x,470,268,"这份租期可付 %d 金币 / 天"%g.board.budget(g,who,level_index,ad.term),17,BROWN)
+		button("applicant"+str(who),x+23,497,222,52,"请来看房",tint,WHITE,19)
+		button("decline"+str(who),x+47,556,174,39,"婉拒",HONEY,INK,16)
+	word(164,662,843,"婉拒后继续收信。撤回再发布可调整价格、租期和招租范围。",18,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+	button("withdrawAd",1051,636,224,53,"撤回公告",HONEY,INK,19)
+
+const Habitat=preload("res://game/habitat.gd")
+func draw_child(p,k,scale_factor):
+	var age=g.nature.age(k)
+	var size=(1.76+.33*age)*scale_factor
+	var t=tick+.72*k
+	var sleeping=g.hour<6. or g.hour>=21.
+	var center_x=-2.45 if sleeping or p.away else clampf(p.x+(-1.96 if p.x>0 else 1.96),-5.,5.)
+	if not p.has("cub_x"): p.cub_x=center_x
+	var dt=clampf(p.clock-p.get("cub_time",p.clock),0.,.1)
+	p.cub_time=p.clock
+	p.cub_x=move_toward(p.cub_x,center_x,dt*(1.9+.3*age))
+	var dx=center_x-p.cub_x
+	var moving=absf(dx)>.08
+	var point=suite_to_screen(Vector3(p.cub_x,(p.level-suite_base)*Suite.HEIGHT+.06,2.35))
+	shadow_at(point,size*.2)
+	var clip="move" if moving else ("nap" if sleeping else "idle")
+	if not moving and not sleeping and (p.happy>0. or fposmod(t,17.)<1.): clip="cheer"
+	var lift=.29 if k==2 else .36
+	if k in [0,2] and not sleeping: lift+=.14+.035*sin(t*3.)
+	var pivot=[.2,0.,.314,.54][k]/[3.88,3.96,3.99,4.05][k] if moving else 0.
+	var loc=point-Vector2(pivot*signf(dx),lift)*size
+	var phase=t if not moving else t*1.84
+	if g.nature.eating[k]>0. and not moving and not sleeping:
+		clip="taste"
+		phase=1.-g.nature.eating[k]/3.8
+	paint_actor(Habitat.sample(k,age,phase,clip),loc,size,dx<0)
+	if sleeping and not moving: word(loc.x+size*.28,loc.y-size*.34,30,"z",17,FACE)

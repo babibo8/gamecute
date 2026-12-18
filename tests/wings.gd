@@ -36,10 +36,12 @@ func run(home):
 	check(ui.panel=="信箱","mailbox still usable")
 	await button("close")
 	await button("招租")
+	await button("listing_0_0")
 	check(ui.in_apartment() and ui.indoor==0,"rent button opens annex")
 	var units=m.plots[0][3]
 	for k in 3:
 		await button("unit"+str(k))
+		await request_visit()
 		await button("flatSign")
 		check(units[k][1]>=0,"east lease "+str(k))
 	var east=units.duplicate(true)
@@ -50,6 +52,7 @@ func run(home):
 	await button("wingPage1")
 	for k in range(3,6):
 		await button("unit"+str(k))
+		await request_visit()
 		await button("flatSign")
 		check(units[k][1]>=0,"west lease "+str(k))
 	await button("flatFurnish")
@@ -102,6 +105,7 @@ func run(home):
 		await button("renovate")
 	await button("wingPage2")
 	await button("unit8")
+	await request_visit()
 	await button("flatSign")
 	check(m.plots[j][3].size()==9 and m.plots[j][3][8][1]>=0,"ninth branch room")
 	await button("showBlock")

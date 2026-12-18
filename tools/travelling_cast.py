@@ -122,6 +122,7 @@ def bake(scene,cam,args,obj,light,Studio,emit):
     r.grooms=defaultdict(list)
     r.rng=np.random.default_rng(912+actor-age if wild else 912+actor)
     body(r,i,actor)
+    if wild: r.season=species
     paw=meadow.INK if actor==9 else '754029' if actor==10 else r.coat
     # The forepaw tucks inside the sleeve in the relaxed pose.
     if i in (0,1,2,8):

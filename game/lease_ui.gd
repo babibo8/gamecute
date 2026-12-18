@@ -39,11 +39,16 @@ func act(id):
 		panel="租约"
 		toast_time=0.
 		return
+	if id=="publishMain" and panel=="招租" and g.tenants<g.floors:
+		g.board.story=g.tenants
+		g.chimes.ding([659,988])
+		g.save()
+		return
 	if id=="invite":
-		if panel=="招租": begin_terms(g.tenants)
+		if panel=="招租" and g.board.story==g.tenants: begin_terms(g.tenants)
 		return
 	if id.begins_with("contract"):
-		begin_terms(int(id.right(1)))
+		if int(id.right(1))<g.tenants: begin_terms(int(id.right(1)))
 		return
 	if panel!="商量租约":
 		super.act(id)

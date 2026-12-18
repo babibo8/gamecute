@@ -207,7 +207,7 @@ func bar():
 		rect(x,y,103,81,22,FACE,GOLD,3,5)
 		icon(s,x+51,y+28)
 		word(x,y+61,103,s,20)
-		if (i==0 and g.guest) or (i==3 and g.leases.pending(g.tenants)):
+		if (i==0 and (g.guest or g.board.notices.any(func(a):return not a.ids.is_empty()))) or (i==3 and g.leases.pending(g.tenants)):
 			dot(x+92,y+8,10,WHITE)
 			dot(x+92,y+8,8,CORAL)
 	button("view",25,742,126,43,"全景" if g.zoom>1.01 else "近看",FACE,INK,18)
@@ -248,14 +248,17 @@ func character_card():
 	button("close",1049,196,45,40,"×",Color("f4daba"),INK,25)
 	word(691,230,290,g.Spirit.NAMES[i],37,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	if not visitor: word(862,230,171,"亲密度  %d"%g.town.bond[i],18,CORAL)
-	var info="入住申请" if visitor else "%d 楼    ·    %s"%[i+1,g.pets[i].activity_label()]
+	var info=("入住申请" if g.board.story==i else "主楼招租") if visitor else "%d 楼    ·    %s"%[i+1,g.pets[i].activity_label()]
 	word(692,278,370,info+("    ·    期望日租 %d"%g.Leases.BASE[i] if visitor else ("    ·    待续约" if g.leases.remaining[i]==0 else "    ·    日租 %d 金币"%g.leases.rate[i])),20,TEAL,HORIZONTAL_ALIGNMENT_LEFT)
 	line(692,310,1073,310,GOLD,1.5)
 	if visitor:
 		word(681,373,391,["","“ 房东，我想住在有花的房间里。”","“ 房东，我想每天都能看见星星。”"][i],20)
 		var avail=g.floors>i
 		word(683,462,391,"还有 %d 间空房"%(g.floors-i) if avail else "房间住满了，扩建后可以入住。",20,BROWN)
-		button("invite" if avail else "build",686,529,390,63,"商量房租和租期" if avail else "去加盖一层",TEAL,WHITE)
+		if avail and g.board.story!=i:
+			button("publishMain",686,529,390,63,"发布主楼招租公告",TEAL,WHITE)
+		else:
+			button("invite" if avail else "build",686,529,390,63,"已收到申请  ·  商量租约" if avail else "去加盖一层",TEAL,WHITE)
 	else:
 		button("contract"+str(i),383,538,224,42,"查看租约" if g.leases.remaining[i]>0 else ("商量续租" if g.leases.remaining[i]==0 else "商量租约"),TEAL,WHITE,19)
 		for k in 3:

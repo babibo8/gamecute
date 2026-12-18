@@ -326,3 +326,25 @@ test('expanded passports, residents and pair matrix use a single roster size',()
   state.travellers.affection.length=9
   assert.throws(()=>inspect(state))
 })
+
+test('neighborhood and applications remain private and reference unique, valid IDs',()=>{
+  const state=structuredClone(save)
+  state.world.plots.push([26,0,[741,584],[[0,-1,0,0,0,0]]])
+  state.lettings={story:-1,notices:[[4,0,80,7,-1,1080,1120,[0,2],[1]]]}
+  state.ecology={found:[1,0,0,0],guardian:[0,-1,-1,-1],care:[1,0,0,0],last:[1,0,0,0],
+    gifts:[0,0,0,0,2],expedition:[1,1],caller:1,called:1,received:1,party_day:1,group:[0,1],history:['雪地茶会']}
+  const {view}=inspect(state)
+  assert.ok(!view.ecology && !view.lettings)
+  for (const change of [
+    d=>{d.lettings.notices[0][1]=1},
+    d=>{d.lettings.notices[0][7]=[1]},
+    d=>{d.ecology.care[0]=5},
+    d=>{d.ecology.found[1]=1},
+    d=>{d.ecology.group=[1,1]},
+    d=>{d.ecology.gifts[4]=4}
+  ]) {
+    const copy=structuredClone(state)
+    change(copy)
+    assert.throws(()=>inspect(copy))
+  }
+})

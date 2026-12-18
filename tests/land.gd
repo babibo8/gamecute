@@ -114,3 +114,20 @@ func run(home):
 	await button("outRoom")
 	print("LAND TEST failures=",issues)
 	g.get_tree().quit(int(issues>0))
+
+# Publish through the same controls used by the landlord. Never inject an
+# applicant, even when a regression needs a particular resident.
+func request_visit(who=-1):
+	if who>=0:
+		for k in g.friends.HOME[who]+1: await button("audience")
+	await button("publish")
+	check(not ui.buttons.has("flatSign") and ui.renter==-1,"no direct sign")
+	g.advance_clock(.18 if who<0 else 1.7)
+	await RenderingServer.frame_post_draw
+	await button("pickApplicant")
+	if who>=0 and who not in ui.flat_pool and ui.flat_pool:
+		await button("decline"+str(ui.flat_pool[0]))
+		g.advance_clock(.18)
+		await RenderingServer.frame_post_draw
+	check(ui.flat_pool.size()>0,"received an application")
+	if ui.flat_pool: await button("applicant"+str(who if who>=0 else ui.flat_pool[0]))

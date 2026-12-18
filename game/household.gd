@@ -10,8 +10,8 @@ const WAKE=[6.5,7.,6.,7.5,8.,6.5,5.5,9.,7.,7.5,6.,7.,8.5,5.,9.5]
 const BEDTIME=[21.,21.5,22.,22.5,23.,21.,20.5,23.75,22.,21.5,20.5,22.,23.,20.,23.8]
 const PROFILE=["慢性子，最爱蜂蜜热奶","爱安静，随身带一本花草图鉴","喜欢热闹，总惦记请人喝茶","好奇心强，爱听邻居讲故事","慢悠悠地读海底游记","喜欢午睡，醒来先喝热奶","天刚亮就起来看日出","夜猫子，爱读星座故事","喜欢交朋友，最爱分享点心",
 	"午后爱打盹，醒来找点心","早起看花，爱读花草图鉴","好奇又爱热闹，喜欢窗边看雨","爱听潮汐，睡前翻一会儿书","天没亮就想去窗边唱歌","喜欢灯火，傍晚爱在壁炉边看书"]
-const LABELS=["休息","喝热奶","读书","睡觉","看风景","去串门","下午茶","烤火"]
-enum { IDLE, SIP, BOOK, NAP, WINDOW, DOOR, TEA, WARM, HOBBY }
+const LABELS=["休息","喝热奶","读书","睡觉","看风景","去串门","下午茶","烤火","","整理书架","尝点心"]
+enum { IDLE, SIP, BOOK, NAP, WINDOW, DOOR, TEA, WARM, HOBBY, SORT, SNACK }
 # A free window, not an appointment. Work, travel, sleep and meals take priority.
 enum { TABLE_SEAT, SILL, ENTRY }
 const HOBBIES=[
@@ -31,6 +31,7 @@ const HOBBIES=[
 	{ "start":5, "end":9, "name":"唱晨曲", "log":"在窗台唱了一首晨曲", "place":SILL, "clip":"song", "seconds":6.6 },
 	{ "start":18, "end":22, "name":"点灯", "log":"提灯迎接晚归的邻居", "place":ENTRY, "clip":"lantern", "seconds":7.8 }
 ]
+const Trait=preload("res://game/temperament.gd")
 const WALK_TURN=.22
 var tenants={}
 var progress={}
@@ -111,7 +112,8 @@ func sync(g):
 func destination(p,goal):
 	var spots=p.spots
 	match goal:
-		SIP: return spots[Plan.TABLE].x+.22
+		SORT: return spots[Plan.BOOKS].x
+		SIP,SNACK: return spots[Plan.TABLE].x+.22
 		BOOK: return spots[Plan.CHAIR].x if spots[Plan.CHAIR]!=null else spots[Plan.BOOKS].x
 		NAP: return spots[Plan.BED].x
 		HOBBY:
@@ -138,6 +140,7 @@ func choose(p,g):
 	var h=g.hour
 	var data=p.data
 	var hobby=HOBBIES[p.id]
+	var temperament=Trait.KIND[p.id]
 	var meal=g.day*3+(0 if h<11.75 else (1 if h<17.5 else 2))
 	p.cycle+=1
 	if night(p,h) or data.energy<18.:
@@ -148,6 +151,12 @@ func choose(p,g):
 		direct(p,IDLE,2.3+(p.id%4)*.46,p.x)
 	elif data.hobby!=g.day and h>=hobby.start and h<hobby.end:
 		direct(p,HOBBY,hobby.seconds)
+	elif temperament==Trait.TIDY and p.cycle%5==0:
+		direct(p,SORT,5.7)
+	elif temperament==Trait.FOODIE and data.full<83. and p.cycle%3!=0:
+		direct(p,SNACK,5.6)
+	elif temperament==Trait.DREAMER and h>=18. and p.cycle%3==0:
+		direct(p,WINDOW,7.6)
 	elif p.id==11 and g.town.money.village.weather(g.day) in [4,7] and p.cycle%3==0:
 		direct(p,WINDOW,6.2)
 	elif h>18. and p.spots[Plan.FIRE]!=null and (p.cycle%3==0 or p.id==14 and p.cycle%4==1):
@@ -188,7 +197,7 @@ func motion(p,dt,g):
 		p.facing=direction
 		p.turn=minf(WALK_TURN,p.turn+dt)
 		if p.turn<WALK_TURN: return
-		var wanted=minf(1.89*Cast.TEMPO[p.id],sqrt(2.*7.5*absf(dx)))
+		var wanted=minf(1.89*Cast.TEMPO[p.id]*Trait.PACE[Trait.KIND[p.id]],sqrt(2.*7.5*absf(dx)))
 		p.speed=move_toward(p.speed,wanted,dt*7.5)
 		var distance=minf(absf(dx),dt*p.speed)
 		p.x+=direction*distance
@@ -207,6 +216,12 @@ func motion(p,dt,g):
 				p.data.meal=g.day*3+(0 if g.hour<11.75 else (1 if g.hour<17.5 else 2))
 				p.data.full=minf(100.,p.data.full+35.)
 				note(p,g,"喝了一杯热奶")
+			SORT:
+				p.data.mood=minf(100.,p.data.mood+2.)
+				note(p,g,"把绘本按颜色排好了")
+			SNACK:
+				p.data.full=minf(100.,p.data.full+12.)
+				note(p,g,"尝了一颗甜团子")
 			NAP: note(p,g,"回床上休息")
 			BOOK: note(p,g,"翻开了"+["花草图鉴","海底游记","星座故事"][Family.HOME[p.id]])
 			WARM: note(p,g,"在炉火边暖爪爪")
@@ -232,6 +247,7 @@ func invite(id,g,automatic=false):
 	var guest_id=partner(host,g)
 	if guest_id<0: return false
 	var guest=tenants[guest_id]
+	if automatic and Trait.KIND[id]==Trait.SHY and g.ties.level(id,guest_id)==0: return false
 	if night(guest,g.hour) or (automatic and guest.data.visited==g.day): return false
 	var table=clampf(host.spots[Plan.TABLE].x,-3.7,3.7)
 	meetings.append({"a":host,"b":guest,"stage":0,"time":0.,"seat":table+1.55})
@@ -326,7 +342,7 @@ func advance(g,hours):
 		d.energy=clampf(d.energy+hours*(11. if sleeping else (-6. if p.away else -3.9)),0.,100.)
 		d.mood=clampf(d.mood+hours*(5. if p.goal in [BOOK,WARM] and settled(p) else -1.7),0.,100.)
 		if p.away: continue
-		if not p.busy and p.data.visited!=g.day and (g.hour>=14.+p.id*.08 and g.hour<15.5 or g.hour>=19. and g.hour<20.):
+		if not p.busy and p.data.visited!=g.day and (g.hour>=(13.5 if Trait.KIND[p.id]==Trait.LIVELY else 14.+p.id*.08) and g.hour<15.5 or g.hour>=19. and g.hour<20.):
 			invite(p.id,g,true)
 	var steps=maxi(1,ceili(seconds*30.))
 	for k in steps:
@@ -377,6 +393,8 @@ func pose(p):
 				if beat<.62: return [Cast.cycle(who,"cheer",beat/.62),false,0.]
 				return [Cast.breathe(who,(beat-.62)/.38*2.16),false,0.]
 			"lantern": return [Cast.cycle(who,"lantern",u*3.),false,0.]
+	if p.goal==SORT: return [Cast.frame(who,"shelve",roundi(17.*clampf(p.elapsed/p.remaining,0.,1.))),false,0.]
+	if p.goal==SNACK: return [Cast.cycle(who,"taste",p.elapsed/2.8),false,0.]
 	if p.goal==SIP: return [Cast.cycle(who,"sip",p.elapsed/3.),false,0.]
 	if p.goal==BOOK: return [Cast.cycle(who,"book",p.elapsed/3.15),false,0.]
 	if p.goal==WINDOW and p.elapsed>.4 and p.elapsed<p.remaining-.4:

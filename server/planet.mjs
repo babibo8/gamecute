@@ -223,6 +223,45 @@ function village(save,count) {
   }
 }
 
+// Notices and family records are private. Resolve room indices against the
+// submitted world, never against the reduced public postcard.
+function validateNeighborhood(save,count) {
+  const {home:h,lettings:r,ecology:e}=save
+  if (r!==undefined) {
+    requireThat(record(r) && Array.isArray(r.notices) && r.notices.length<=save.world.plots.length*9)
+    requireThat(r.story===-1 || (r.story===h.tenants && h.tenants<h.floors))
+    const seen=new Set()
+    const now=Math.floor(((h.day-1)*24+h.hour)*60+1e-5)
+    for (const row of r.notices) {
+      requireThat(Array.isArray(row) && row.length===9)
+      const [plot,floor,price,term,region,posted,next,ids,declined]=row
+      requireThat(integer(plot,0,save.world.plots.length-1) && integer(floor,0,8))
+      const building=save.world.plots[plot]
+      requireThat([0,26].includes(building[0]) && building[3]?.[floor]?.[1]===-1)
+      const id=9*plot+floor
+      requireThat(!seen.has(id))
+      seen.add(id)
+      const base=[80,110,150][floor%3]
+      requireThat(integer(price,base-30,base+60) && price%5===0 && [3,7,14].includes(term) && integer(region,-1,2))
+      requireThat(integer(posted,0,now) && integer(next,posted,now+30))
+      requireThat(Array.isArray(ids) && ids.length<=4 && Array.isArray(declined) && declined.length<=count)
+      const all=ids.concat(declined)
+      requireThat(all.every(i=>integer(i,0,count-1)) && new Set(all).size===all.length)
+    }
+  }
+  if (e===undefined) return
+  requireThat(record(e) && ints(e.found,4,0,h.day) && ints(e.guardian,4,-1,count-1))
+  const hosts=e.guardian.filter(i=>i>=0)
+  requireThat(new Set(hosts).size===hosts.length && ints(e.care,4,0,5) && ints(e.last,4,0,h.day))
+  requireThat(e.found.every((d,i)=>d ? Math.floor((d-1)/7)%4===i && e.care[i]<=h.day-d+1 :
+    e.guardian[i]===-1 && !e.care[i] && !e.last[i]))
+  requireThat(ints(e.expedition,2,0,h.day) && ints(e.gifts,5,0,h.day*3) && sum(e.gifts)<=h.day*3)
+  requireThat(integer(e.called,0,h.day) && integer(e.received,0,e.called) && integer(e.caller,-1,count-1))
+  requireThat(integer(e.party_day,0,h.day) && Array.isArray(e.group) && e.group.length<=4 &&
+    e.group.every(n=>integer(n,0,count-1)) && new Set(e.group).size===e.group.length)
+  requireThat(Array.isArray(e.history) && e.history.length<=6 && e.history.every(s=>typeof s==='string' && s.length<80))
+}
+
 export function inspect(save) {
   requireThat(record(save) && save.format === 1)
   const {home:h, planet:p, town:t, world:w, travellers:f, friendship:b} = save
@@ -368,6 +407,7 @@ export function inspect(save) {
   // Recompute scores from durable counters, never an XP or rank argument.
   const [levels,units]=commerce(save,sites,count)
   village(save,count)
+  validateNeighborhood(save,count)
   const grades=w.grades ?? []
   requireThat(Array.isArray(grades) && grades.length<=plots.length)
   const upgraded=new Set()

@@ -17,6 +17,8 @@ var last_xp=0
 var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
+var nature=preload("res://game/ecology.gd").new()
+var board=preload("res://game/lettings.gd").new()
 var estate=preload("res://game/estate.gd").new()
 var layout=preload("res://game/layout.gd").new()
 var commute=preload("res://game/commute.gd").new()
@@ -120,7 +122,7 @@ func arrive():
 const TESTS={
 	"--park-test":"park",
 	"--wings-test":"wings",
-	"--newcomers-test":"newcomers",
+	"--newcomers-test":"newcomers","--ecology-test":"ecology",
 	"--district-test":"district",
 	"--hotel-test":"hotel",
 	"--getaway-test":"getaway",
@@ -218,6 +220,8 @@ func _ready():
 	household.restore(cfg)
 	household.sync(self)
 	commute.restore(self,cfg)
+	board.restore(self,cfg)
+	nature.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
 	last_xp=planet.xp()
@@ -310,7 +314,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/resort_fun.gd")
+const HUD=preload("res://game/ecology_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -424,6 +428,12 @@ func _input(e):
 			elif e.button_index==MOUSE_BUTTON_LEFT:
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
+		return
+	if ui.panel==ui.ROUTE_VIEW:
+		if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE: ui.act("leaveRoute")
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index==MOUSE_BUTTON_RIGHT or ui.at(e.position)=="leaveRoute": ui.act("leaveRoute")
+			elif e.button_index==MOUSE_BUTTON_LEFT: ui.aim_route(e.position)
 		return
 	if ui.panel==ui.PROMENADE:
 		ui.promenade_input(e)
@@ -649,6 +659,7 @@ func agree(i,price,length):
 	pet.goal=4
 	pet.affection=1.
 	tenants+=1
+	board.story=-1
 	chimes.ding([659,784,1047])
 	arrive()
 	ui.notify("欢迎"+Spirit.NAMES[tenants-1]+"住进 "+str(tenants)+" 楼！")
@@ -699,6 +710,13 @@ func advance_clock(hours):
 			settled=true
 			hour=0.
 			ui.notify("新的一天，信箱里有精灵的来信")
+	var social_news=nature.step(self)
+	if social_news!="":
+		ui.notify(social_news)
+		settled=true
+	if board.step(self)>0:
+		ui.notify("收到新的看房申请，点招租查看")
+		settled=true
 	if settled or town.receipts_changed:
 		town.receipts_changed=false
 		save()
@@ -741,6 +759,8 @@ func save():
 		cfg.set_value("routine",str(pet.idx),Vector3(pet.position.x,pet.goal,pet.timer))
 	town.write(cfg)
 	leases.write(cfg)
+	board.write(self,cfg)
+	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)
 	friends.write(cfg)
