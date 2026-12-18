@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p .tools/templates out
 touch .tools/.gdignore out/.gdignore
 godot="${GODOT:-.tools/Godot.app/Contents/MacOS/Godot}"
-name=GameCute-0.20.0-Windows-x64
+name=GameCute-0.21.0-Windows-x64
 dest="out/$name"
 mkdir -p "$dest/runtime" "$dest/server"
 fetch() {
