@@ -114,7 +114,7 @@ func book():
 		else:
 			var last=l.first_day[i]+l.term[i]-1
 			word(603,y+37,294,"租期 %d 天   ·   剩 %d 次收租"%[l.term[i],left] if left else "已到期   ·   暂停收租",20,TEAL if left else CORAL)
-			word(600,y+78,300,"冬 %d 日至 %d 日   ·   共 %d 金币"%[l.first_day[i],last,l.rate[i]*l.term[i]],16,BROWN)
+			word(600,y+78,300,"第 %d 日至 %d 日   ·   共 %d 金币"%[l.first_day[i],last,l.rate[i]*l.term[i]],16,BROWN)
 			if left==0: button("contract"+str(i),934,y+32,157,51,"商量续租",ACCENT[i],WHITE,19)
 			else:
 				rect(934,y+32,157,51,17,WASH[i])
@@ -191,7 +191,7 @@ func terms():
 		var on=length_days==n
 		button("term"+str(j),819+133*j,358,121,52,"%d 天"%n,accent if on else Color("f3dfbd"),WHITE if on else INK,20)
 	rect(642,449,564,109,18,PAPER,Color("eed6b1"),2)
-	word(665,481,520,"冬 %d 日至 %d 日    ·    每天 06:00 收租"%[first,end_day],19,BROWN)
+	word(665,481,520,"第 %d 日至 %d 日    ·    每天 06:00 收租"%[first,end_day],19,BROWN)
 	var label="你的报价" if phase==Phase.COUNTER else "租金合计"
 	word(666,526,518,label+"    %d 金币"%(asking*length_days),24,accent)
 	var hint="选好条件后先商量，双方同意后再签约"

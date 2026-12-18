@@ -346,7 +346,7 @@ func draw_social_tab():
 	else: draw_invites()
 
 func draw_daily(p):
-	word(647,199,380,"冬 %d 日    ·    已完成 %d / 3"%[g.day,p.finished.size()],22,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(647,199,380,Climate.Village.date(g.day)+"    ·    已完成 %d / 3"%p.finished.size(),22,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	icon("coin",1185,198)
 	word(1206,198,92,str(g.coins),21)
 	for i in 3:

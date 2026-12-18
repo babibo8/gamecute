@@ -29,7 +29,7 @@ func find_outlet(kind,id):
 	return -1
 
 func off_duty(z):
-	return g.friends.locals(z).filter(func(i):return not g.town.money.busy(i) and not g.commute.trips.has(i))
+	return g.friends.locals(z).filter(func(i):return not g.town.money.busy(i) and not g.commute.trips.has(i) and not g.town.money.village.trip_member(i))
 
 func paint_actor(tex,center,size,flip=false):
 	draw_texture_rect(tex,Rect2(center-Vector2.ONE*size*.5,Vector2(-size if flip else size,size)),false)
@@ -122,6 +122,9 @@ func act(id):
 		"staffBack","staffDone": panel=staff_from
 		"hire":
 			if panel!="店员" or g.town.money.busy(candidate): return
+			if g.town.money.village.unavailable(candidate,g.day):
+				notify("今天正在休假或赴约")
+				return
 			var wage=store().hire(i,candidate,duration_choice,g.coins,g.day,delegate_sales)
 			if wage<=0:
 				notify("还差 %d 金币才能预付工资"%(duration_choice*store().rate(i,candidate)-g.coins))
@@ -136,7 +139,7 @@ func act(id):
 			var t=store()
 			t.daily[i]=not t.daily[i]
 			g.save()
-			notify("每天 8 点自动招一位早班店员" if t.daily[i] else "已停止自动招聘，当前班次不受影响")
+			notify("每天 %d 点按排班开工"%g.town.money.village.SHIFT[g.town.money.village.site(t,i).shift] if t.daily[i] else "已停止自动招聘，当前班次不受影响")
 		"shortShift": duration_choice=4
 		"longShift": duration_choice=8
 		"autoMode","manualMode":
@@ -184,14 +187,15 @@ func recruitment():
 		var x=185+j%3*191
 		var y=170+floori(j/3.)*177
 		var job=Payroll.TRADE[j]
-		var busy=g.town.money.busy(j)
+		var busy=g.town.money.busy(j) or g.town.money.village.unavailable(j,g.day)
 		var lit=j==a
 		if not hired: lit=target("pickWorker"+str(j),x,y,178,164) or lit
 		rect(x,y,178,164,19,PALE[job] if lit else PAPER,TINT[job] if lit else Color("f0d4ab"),2)
 		if not busy and job==i: word(x+130,y+24,38,"✦",23,Color("db8b2f"))
 		paint_actor(Crew.resting(j,tick),Vector2(x+88,y+54),109. if j in [3,4,5] else 101.)
 		word(x,y+113,178,FRIENDS.NAMES[j],20)
-		word(x,y+142,178,"值班中" if busy else "%s   ·   %d 金币 / 时"%[JOB_LABELS[job],store().rate(i,j)],16,TINT[job])
+		var reason="赴约中" if g.town.money.village.trip_member(j) else ("值班中" if g.town.money.busy(j) else "休假中")
+		word(x,y+142,178,reason if busy else "%s   ·   %d 金币 / 时"%[JOB_LABELS[job],store().rate(i,j)],16,TINT[job])
 	word(183,710,561,"✦  擅长本店的精灵备货更快，职业升级还会进一步提速",16,BROWN)
 	rect(773,165,482,544,24,PAPER,Color("efd9b0"),2)
 	var phase=tick-choice_time
@@ -213,8 +217,9 @@ func recruitment():
 		var on=auto==(k==0)
 		button(["autoMode","manualMode"][k],799+k*222,475,208,44,["委托经营","手动上架"][k],accent if on else Color("f6e3c6"),WHITE if on else INK,18)
 	var daily=store().daily[i]
-	button("dailyShift",799,535,180,43,"每日早班  "+("开" if daily else "关"),TEAL if daily else Color("f6e3c6"),WHITE if daily else INK,17)
-	word(982,557,264,"8 点自动招人  ·  56~96 金币",16,BROWN)
+	var shift_id=g.town.money.village.site(store(),i).shift
+	button("dailyShift",799,535,180,43,["每日早班  ","每日晚班  "][shift_id]+("开" if daily else "关"),TEAL if daily else Color("f6e3c6"),WHITE if daily else INK,17)
+	word(982,557,264,"%d 点开工  ·  56~96 金币"%g.town.money.village.SHIFT[shift_id],16,BROWN)
 	word(785,600,458,"钱包 %d 金币   ·   "%g.town.money.balance(a)+("店员自动上架和收款" if auto else "由房东上架和收款"),16,BROWN)
 	if hired:
 		button("staffDone",799,628,430,55,"已预付本班工资   ·   返回",accent,WHITE,19)
@@ -240,7 +245,7 @@ func results():
 	button("today",320,240,118,42,"今天",TEAL if offset_days==0 else Color("f4dfbe"),WHITE if offset_days==0 else INK,18)
 	if not total:
 		if offset_days<mini(g.day-1,6): button("earlier",469,240,48,42,"‹",HONEY)
-		word(520,261,158,"冬 %d 日"%(g.day-offset_days),19)
+		word(520,261,158,Climate.Village.date(g.day-offset_days),19)
 		if offset_days>0: button("later",680,240,48,42,"›",HONEY)
 	else: word(455,261,360,store().title(district) if local_book else "所有门店合并统计",18,BROWN)
 	word(883,261,358,"收款商品    %d 份"%row[Payroll.UNITS],20,TEAL)
@@ -329,7 +334,7 @@ func wallets():
 		var salary=event[3]>0
 		var rent=event[2].begins_with("房租")
 		line(820,y,1238,y,GOLD,1.)
-		word(821,y+18,296,"冬 %d 日   ·   %s%s"%[event[0],FRIENDS.NAMES[event[1]],"交房租" if rent else ("领工资" if salary else "购物")],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+		word(821,y+18,296,Climate.Village.date(event[0])+"   ·   %s%s"%[FRIENDS.NAMES[event[1]],"交房租" if rent else ("领工资" if salary else "购物")],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 		word(821,y+45,308,event[2],18,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(1110,y+32,122,"%+d"%event[3],22,TEAL if salary else CORAL,HORIZONTAL_ALIGNMENT_RIGHT)
 	if bank.recent.is_empty(): word(805,417,448,"给第一位店员发工资后，明细会出现在这里",16,BROWN)

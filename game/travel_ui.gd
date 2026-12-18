@@ -208,7 +208,16 @@ func social_step(dt):
 	if panel!="世界地图" or overlay!="" or editing or tool>=0: return
 	if tracker>=0:
 		if not g.commute.trips.has(tracker):
-			notify(FRIENDS.NAMES[tracker]+"到了")
+			if neighborhood().trip_member(tracker) and neighborhood().meet.sat:
+				var table=neighborhood().meet
+				var place=find_outlet(table.slot,table.id)
+				if place>=0: pick_shop(place)
+				village_page=3
+				village_from="世界地图"
+				lounge_start=tick
+				panel="同桌"
+				toast_time=0.
+			else: notify(FRIENDS.NAMES[tracker]+"到了")
 			tracker=-1
 			return
 		var frame=g.commute.sample(tracker)
@@ -284,7 +293,7 @@ var anchors={}
 
 func plan_trails(z):
 	var layout=g.layout
-	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.money.workers(),g.commute.trips.keys()])
+	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.money.workers(),g.commute.trips.keys(),g.town.money.village.meet])
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
@@ -427,7 +436,7 @@ func album():
 		rect(x,y,156,152,20,Color(["e4f0d7","d7f2f5","f1e3fc"][row]) if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
 		paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+78,y+53),94.)
 		word(x,y+111,156,FRIENDS.NAMES[j],19)
-		word(x,y+135,156,"在路上" if g.commute.trips.has(j) else ("值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]]),14,SHADES[f.location[j]])
+		word(x,y+135,156,"在聚餐" if g.town.money.village.trip_member(j) else "在路上" if g.commute.trips.has(j) else ("值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]]),14,SHADES[f.location[j]])
 	button("readCareer",775,123,122,42,"职业手帐",TEAL,WHITE,17)
 	word(893,151,283,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],22)
 	word(755,196,472,["森林","海洋","云端"][floori(i/3.)]+"精灵     ♥  亲密度 "+str(f.affection[i]),18,accent)
@@ -570,6 +579,15 @@ func draw_commuters():
 		if frame.zone!=g.layout.zone: continue
 		var size=frame.size*magnify
 		var point=screen_point(frame.pos)
+		var v=neighborhood()
+		if v.trip_member(who):
+			var side=v.meet.ids.find(who)
+			var other=v.meet.ids[1-side]
+			if g.commute.trips.has(other):
+				var peer=g.commute.sample(other)
+				if peer.zone==frame.zone:
+					var near=1.-smoothstep(0.,68.,peer.pos.distance_to(frame.pos))
+					point.x+=(side*2-1)*size*.34*near
 		var center=point-Vector2(0,size*(Crew.FEET[who]-.5))
 		if who>=3: center.y-=size*(.28+.047*sin(4.*tick+who))
 		var shadow=point+Vector2(0,1.)

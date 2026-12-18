@@ -88,7 +88,7 @@ func letter():
 	rect(551,251,582,392,21,Color("fffaf0"),Color("efd6b2"),2)
 	draw_texture_rect(PORTRAITS[i],Rect2(955,264,154,154),false)
 	word(585,300,330,"来自"+g.Spirit.NAMES[i]+"的信",27,INK,HORIZONTAL_ALIGNMENT_LEFT)
-	word(585,345,336,"冬 %d 日    ·    亲密度 %d"%[g.day,t.bond[i]],19,TINT[i],HORIZONTAL_ALIGNMENT_LEFT)
+	word(585,345,336,Climate.Village.date(g.day)+"    ·    亲密度 %d"%t.bond[i],19,TINT[i],HORIZONTAL_ALIGNMENT_LEFT)
 	var claimed=t.claimed_day[i]==g.day
 	var msg="房东，"+Town.LETTERS[t.wish(i)]
 	if claimed: msg=Town.NOTES[i] if t.bond[i]==1 else "今天也好开心呀，房东。明天见！"
@@ -150,9 +150,7 @@ const SCENES=[
 ]
 
 func snowfall(x,y,w,h,count):
-	for k in count:
-		var pos=Vector2(fposmod(k*93.63+7*sin(tick+k),w-8),fposmod(k*71.74+tick*(18+k%23),h-8))
-		dot(x+4+pos.x,y+4+pos.y,1.+.47*(k%4),Color(1.,.99,.95,.71))
+	Climate.particles(self,x,y,w,h,count)
 
 func shop_art(i,x,y):
 	rect(x-4,y-4,390,327,7,Color("b6794c"),GOLD,2,4)

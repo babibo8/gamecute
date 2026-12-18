@@ -43,7 +43,7 @@ func restore(cfg):
 func note(p,g,text):
 	var logbook=p.data.log
 	if logbook and logbook[0].ends_with(text): return
-	logbook.push_front("冬 %d 日   %02d:%02d    %s"%[g.day,int(g.hour),int(g.hour*60)%60,text])
+	logbook.push_front(g.town.money.village.date(g.day)+"   %02d:%02d    %s"%[int(g.hour),int(g.hour*60)%60,text])
 	if logbook.size()>6: logbook.pop_back()
 
 func sync(g):
@@ -66,14 +66,14 @@ func sync(g):
 			if fresh and not g.visiting and g.town.money.chairs[who]: Flats.install_chair(row)
 			p.spots=Flats.furniture(row)
 			p.level=level
-			var on_shift=(g.town.money.busy(who) or g.commute.trips.has(who)) and not g.visiting
+			var on_shift=(g.town.money.village.trip_member(who) or g.town.money.busy(who) or g.commute.trips.has(who)) and not g.visiting
 			if p.away and not on_shift:
 				p.x=5.46
 				p.seat=0.
 				direct(p,IDLE,.6,5.46)
 				note(p,g,"回到家啦")
 			p.away=on_shift
-			p.travelling=g.commute.trips.has(who)
+			p.travelling=g.commute.trips.has(who) or g.town.money.village.trip_member(who)
 			if not p.busy:
 				p.floor=level
 				if fresh:
@@ -279,7 +279,7 @@ func advance(g,hours):
 		g.town.money.activity[who]=activity
 	if tenants.is_empty(): return
 	for p in tenants.values():
-		if p.travelling!=g.commute.trips.has(p.id) or p.away!=(g.town.money.busy(p.id) or p.travelling):
+		if p.travelling!=(g.commute.trips.has(p.id) or g.town.money.village.trip_member(p.id)) or p.away!=(g.town.money.busy(p.id) or p.travelling):
 			sync(g)
 			break
 	for p in tenants.values():

@@ -20,6 +20,25 @@ var lit=true
 var index
 var curtain
 var flakes=[]
+var winter_cover=[]
+var last_climate=-1
+
+func climate(day):
+	var sky=preload("res://game/seasons.gd")
+	var weather=sky.Village.weather(day)
+	if last_climate==weather: return
+	last_climate=weather
+	for cover in winter_cover: cover.visible=weather<2
+	for flake in flakes:
+		flake.visible=weather in [0,2,4,6,7]
+		flake.material_override=mat("lffc2d7" if weather==2 else ("le38732" if weather==6 else "lfff5e8"))
+		flake.scale.y=flake.scale.x*(4. if weather in [4,7] else 1.)
+	if windowsill:
+		windowsill.texture=sky.picture(day,false,preload("res://assets/dusk.png"))
+		var h=890. if weather<2 else windowsill.texture.get_height()*.92
+		windowsill.region_rect=Rect2(81 if weather<2 else 160,42 if weather<2 else 16,h*791./890.,h)
+		windowsill.pixel_size=.00347*890./h
+
 var ornament
 var clock=0.
 
@@ -263,14 +282,14 @@ func roof(zone=0):
 		for i in 10:
 			box(wing,(i-4.5)*.781,.245,0,.85,.377,6.706,tile,.186)
 		# Rounded banks and exposed tile courses break up the flat gable.
-		box(wing,0,.456,-.51,7.91,.195,5.56,icing,.092)
+		winter_cover.append(box(wing,0,.456,-.51,7.91,.195,5.56,icing,.092))
 		for n in 12:
 			var x=(n-5.5)*.66
 			box(wing,x,.396,2.46,.691,.209,1.192,tile if n%2 else lip,.09)
-			ball(wing,x,.52,2.226+.133*sin(n*1.82),1.134,.28+.089*cos(n*2.8),1.45,icing)
-			ball(wing,x,.54,-2.832,1.163,.269+.152*cos(n*2.11),.973,icing)
+			winter_cover.append(ball(wing,x,.52,2.226+.133*sin(n*1.82),1.134,.28+.089*cos(n*2.8),1.45,icing))
+			winter_cover.append(ball(wing,x,.54,-2.832,1.163,.269+.152*cos(n*2.11),.973,icing))
 		for j in 17:
-			ball(wing,(j-8.)*.469,.46,2.951,.9,.36+sin(j*3.7)*.196,.357,icing)
+			winter_cover.append(ball(wing,(j-8.)*.469,.46,2.951,.9,.36+sin(j*3.7)*.196,.357,icing))
 			var x=(j-8.)*.463
 			ball(wing,x,.106,3.313,.558,.349,.19,lip if j%2 else tile)
 			ball(wing,x,.113,3.402,.107,.107,.086,GOLD)
@@ -281,14 +300,14 @@ func roof(zone=0):
 		box(wing,0,-.036,3.423,7.929,.074,.099,GOLD)
 		lantern(wing,s*3.675,-.969,3.33,tile)
 		box(wing,0,-.13,3.192,7.87,.28,.232,WOOD)
-	ball(top,0,1.362,-.259,1.74,.496,6.29,icing)
+	winter_cover.append(ball(top,0,1.362,-.259,1.74,.496,6.29,icing))
 	box(top,0,.468,2.54,6.671,1.25,.159,OAK)
 	for i in 3:
 		box(top,0,.919-i*.39,2.61,3.37+4.28*i,.401,.149,WOOD)
 	for i in 6:
 		box(top,4.96,1.015+i*.247,-1.03,1.11,.235,.926,"ac5544")
 	box(top,4.96,2.37,-1.03,1.32,.244,1.14,OAK)
-	box(top,4.96,2.52,-1.03,1.34,.135,1.165,icing)
+	winter_cover.append(box(top,4.96,2.52,-1.03,1.34,.135,1.165,icing))
 	for side in [-1,1]:
 		for j in 3:
 			var x=side*(.91+.364*j)
@@ -351,19 +370,19 @@ func garden():
 	exterior=group(self)
 	for i in 15:
 		box(exterior,i-7,-.644,2.571,.987,.54,.6,["81758c","93879b","756c87"][i%3],.115)
-	box(exterior,0,-.875,2.67,15.54,.24,1.9,SNOW,.115)
+	winter_cover.append(box(exterior,0,-.875,2.67,15.54,.24,1.9,SNOW,.115))
 	for side in [-1,1]:
 		var yard=group(exterior,side*7.38,-.931,3.176)
 		for i in 6:
 			var x=(i-2.5)*.52
 			box(yard,x,.41,.3,.275,.883,.146,WOOD)
-			ball(yard,x,.837,.3,.319,.177,.237,SNOW)
+			winter_cover.append(ball(yard,x,.837,.3,.319,.177,.237,SNOW))
 		box(yard,0,.441,.205,3.215,.184,.105,OAK)
 		for i in 9:
 			var x=(i-4)*.363
 			var y=.074+.137*sin(i*4.21)
 			ball(yard,x,y,.409,.817,.798,.59,"36655f")
-			ball(yard,x,y+.184,.445,.803,.549,.572,SNOW)
+			winter_cover.append(ball(yard,x,y+.184,.445,.803,.549,.572,SNOW))
 			ball(yard,x+.048,y+.144,.743,.122,.112,.119,RED)
 		for j in 3:
 			var fir=group(yard,side*(.65+j*.81),0,-2.81-j*.2)
@@ -375,12 +394,12 @@ func garden():
 				tier.scale=Vector3(w,1.,w)
 				tier.rotation.y=i*.875+j*1.23+side
 				part(tier,fir_mesh(false),0,0,0,["29445a","285763","346867","467772"][i])
-				part(tier,fir_mesh(true),0,0,0,["a9bde5","b6c9ee","c5d3f4","d9e5fe"][i])
+				winter_cover.append(part(tier,fir_mesh(true),0,0,0,["a9bde5","b6c9ee","c5d3f4","d9e5fe"][i]))
 	box(exterior,5.38,-.182,3.08,3.26,.362,1.09,WOOD,.088)
 	for i in 3:
 		box(exterior,4.918,-.668-i*.125,3.235+i*.396,2.12+i*.235,.218,.53,WOOD)
 	for i in 19:
-		ball(exterior,(i-9.)*.455,-.756,3.504,.941,.388+cos(i*1.79)*.151,.972,SNOW)
+		winter_cover.append(ball(exterior,(i-9.)*.455,-.756,3.504,.941,.388+cos(i*1.79)*.151,.972,SNOW))
 
 # Three anchors keep gifts clear of the bed and the visitor's suitcase.
 func decorate(kind,slot):

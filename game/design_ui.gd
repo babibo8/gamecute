@@ -320,7 +320,7 @@ func dialog():
 	var bed=book.BEDTIME[selected]
 	word(287,506,283,"%02d:%02d 起床  ·  %02d:%02d 入睡"%[int(wake),int(wake*60)%60,int(bed),int(bed*60)%60],17,BROWN)
 	button("follow",310,559,237,53,"去看看",accent,WHITE)
-	word(612,201,383,"冬 %d 日    ·    %02d:%02d"%[g.day,int(g.hour),int(g.hour*60)%60],25,accent,HORIZONTAL_ALIGNMENT_LEFT)
+	word(612,201,383,Climate.Village.date(g.day)+"    ·    %02d:%02d"%[int(g.hour),int(g.hour*60)%60],25,accent,HORIZONTAL_ALIGNMENT_LEFT)
 	button("close",1102,175,45,42,"×",Color("f5dcbd"),INK,22)
 	word(612,248,539,book.PROFILE[selected],18,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 	line(610,277,1132,277,GOLD,1.5)
@@ -330,7 +330,7 @@ func dialog():
 		var entry=book.entries[page*6+j]
 		var y=310+j*45
 		dot(620,y,4.,accent)
-		word(635,y,132,"冬 %d  ·  %s"%[entry[0],entry[1]],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+		word(635,y,132,Climate.Village.date(entry[0])+"  ·  "+entry[1],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 		word(773,y,362,entry[2],18,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	button("renters",610,563,173,46,"返回租客",Color("f4daba"),INK,18)
 	if book.entries.size()>6:

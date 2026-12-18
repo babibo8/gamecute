@@ -62,7 +62,7 @@ function commerce(save,sites) {
     sites.delete(s.id)
     requireThat(integer(s.level,1,3) && integer(s.stock,0,12) && integer(s.prepaid,0,s.stock))
     requireThat(integer(s.sold,0,1e9) && integer(s.batch,0,s.level+1) && integer(s.served,0,s.batch))
-    requireThat(integer(s.tips,0,96) && integer(s.quoted,0,652) && integer(s.supplies,0,152) &&
+    requireThat(integer(s.tips,0,96) && integer(s.quoted,0,784) && integer(s.supplies,0,152) &&
       range(s.remaining,0,1.75) && integer(s.since,0,save.home.day))
     requireThat(typeof s.daily==='boolean' && integer(s.local_units,0,s.sold) && integer(s.local_sales,0,1e12))
     purchases+=s.local_sales
@@ -77,6 +77,46 @@ function commerce(save,sites) {
   }
   requireThat(purchases===sum(c.spent))
   return [levels,units]
+}
+
+// Only the private save contains contracts, farm contents, visits and meals.
+function village(save) {
+  const v=save.village
+  if (v===undefined) return
+  const day=save.home.day
+  const short=(s,n)=>typeof s==='string' && [...s].length<=n && !/[\p{C}]/u.test(s)
+  requireThat(record(v) && record(v.sites) && record(v.meet) && record(v.guest))
+  requireThat(ints(v.pantry,3,0,99) && ints(v.morale,9,0,100))
+  requireThat(list(v.fields,3,row=>Array.isArray(row) && row.length===2 &&
+    integer(row[0],-1,2) && range(row[1],0,day*24+10)))
+  requireThat(integer(v.last_date,0,day) && integer(v.last_guest,0,day) && short(v.contact,10))
+  requireThat(Array.isArray(v.journal) && v.journal.length<=8 && v.journal.every(row=>short(row,100)))
+  const outlets=new Map(save.town.sold.map((n,i)=>['0-'+i,n]))
+  for (const shop of save.commerce?.branches||[]) outlets.set(shop.id+'-'+shop.trade%3,shop.sold)
+  const employees=new Set()
+  for (const [k,s] of Object.entries(v.sites)) {
+    requireThat(outlets.has(k) && record(s) && integer(s.price,0,2) && integer(s.rep,20,100))
+    requireThat(range(s.traffic,0,1) && integer(s.visits,0,1e9) && integer(s.missed,0,s.visits))
+    requireThat(integer(s.extra,0,outlets.get(k)) && integer(s.tourist,0,day) && s.extra===s.visits-s.missed+s.tourist)
+    requireThat(integer(s.contract,-1,8) && integer(s.shift,0,1) && integer(s.rest,0,day+1))
+    if (s.contract>=0) {
+      requireThat(!employees.has(s.contract))
+      employees.add(s.contract)
+    }
+    requireThat(integer(s.delivered,0,1e9) && Array.isArray(s.decor) && s.decor.length<=12)
+    for (const a of s.decor) requireThat(ints(a,3,0,975) && a[0]<=5 && a[2]<=766)
+  }
+  const m=v.meet
+  if (Object.keys(m).length) {
+    requireThat(v.last_date===day && integer(m.id) && integer(m.slot,0,2) && outlets.has(m.id+'-'+m.slot))
+    requireThat(ints(m.ids,2,0,8) && m.ids[0]!==m.ids[1] && range(m.start,(day-1)*24,day*24))
+    requireThat(integer(m.price,0,196) && typeof m.treat==='boolean' && typeof m.gift==='boolean' && typeof m.sat==='boolean')
+  }
+  const g=v.guest
+  if (Object.keys(g).length) {
+    requireThat(v.last_guest===day && short(g.origin,10) && integer(g.who,0,8) && integer(g.zone,0,2))
+    requireThat(typeof g.paid==='boolean' && short(g.shop,40) && integer(g.fare,0,196) && g.paid===(g.fare>0))
+  }
 }
 
 export function inspect(save) {
@@ -159,6 +199,7 @@ export function inspect(save) {
   }
   // Recompute scores from durable counters, never an XP or rank argument.
   const [levels,units]=commerce(save,sites)
+  village(save)
   const counts = {floor:h.floors-1,lease:h.tenants-1,wish:sum(t.bond),shop:sum(t.level)+levels,
     sold:sum(t.sold)+units,friend:sum(pairs.map(row=>row[0])),travel:sum(f.affection)}
   let xp = p.bonus

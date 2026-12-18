@@ -243,9 +243,11 @@ func scene(i,who,happy,serving):
 		var loc=Vector2(([893,820,437] if crafting else [886,803,574])[j],top+21)
 		shadow_at(loc,49.)
 		product(i,(j+1)%3,loc-Vector2(0,35),86.)
+	shop_extras(t,i)
 	# Customers already waiting when entering a shop stay at the counter.
 	# A new local customer approaches on foot, by flight or by swimming.
 	var guest=who if serving or happy else -1
+	walk_in(t,i,guest)
 	if last_store!=active_shop(i) or tick-last_counter_frame>.2: arrival_time=-5.
 	elif guest!=last_shopper: arrival_time=tick
 	last_store=active_shop(i)
@@ -399,3 +401,9 @@ func dialog():
 			elif t.cooldown[i]>0.: label="备货还需 %d 分钟"%ceili(60*t.cooldown[i])
 			word(x,507,width,"库存 %d / 12   ·   已付材料费 %d 份"%[t.stock[i],t.prepaid[i]],18,BROWN)
 			button("sell",x+12,548,336,62,label,TINT[i],WHITE,20)
+
+func walk_in(_store,_slot,_front):
+	pass
+
+func shop_extras(_store,_slot):
+	pass

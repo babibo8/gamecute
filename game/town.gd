@@ -173,6 +173,7 @@ func consume(i,count):
 
 func write(cfg):
 	money.write(cfg)
+	money.village.write(cfg)
 	for key in ["prepaid","daily","local_units","local_sales"]:
 		cfg.set_value("commerce",key,get(key).duplicate())
 	cfg.set_value("commerce","branches",branches.values().map(func(t): return t.pack_branch()))
@@ -186,6 +187,7 @@ func restore(cfg):
 		if saved is Array and saved.size()==3: set(key,saved.duplicate())
 	team.restore(cfg,level)
 	money.restore(cfg)
+	money.village.restore(cfg)
 	for key in ["prepaid","daily","local_units","local_sales"]:
 		var values=cfg.get_value("commerce",key,[])
 		if not values is Array or values.size()!=3: continue
@@ -197,7 +199,7 @@ func restore(cfg):
 	ledger=cfg.get_value("town","ledger",[]).duplicate()
 
 func log_entry(day,text):
-	ledger.push_front("冬 %d 日    %s"%[day,text])
+	ledger.push_front(money.village.date(day)+"    "+text)
 	if ledger.size()>6: ledger.pop_back()
 
 func wish(i):
@@ -228,6 +230,7 @@ func upgrade(i,coins,tenants,day=1):
 
 func hire(i,who,duration,coins,day,automatic=true):
 	if who<0 or who>=9 or i<0 or i>=3 or level[i]==0 or money.busy(who): return 0
+	if money.village.unavailable(who,day): return 0
 	var wage=team.hire(i,who,duration,coins,day,automatic,rate(i,who))
 	if wage>0:
 		money.earned[who]+=wage
@@ -239,7 +242,8 @@ func quantity(i):
 	return mini(stock[i],level[i]+1)
 
 func sales(i,n):
-	return n*(PRICES[menu(i)]+(level[i]-1)*18+mini(bond[i],5)*3)
+	var base=PRICES[menu(i)]+(level[i]-1)*18+mini(bond[i],5)*3
+	return n*roundi(base*money.village.PRICING[money.village.site(self,i).price]/100.)
 
 func start(i):
 	if not level[i] or team.worker[i]<0 or batch[i]>0 or stock[i]<=0: return false
@@ -253,7 +257,7 @@ func start(i):
 
 # Direct wallet purchases must not advance a guest already at the counter.
 func counter_units(i):
-	return sold[i]-local_units[i]
+	return sold[i]-local_units[i]-money.village.site(self,i).extra
 
 func customer(i):
 	return (i+1+(counter_units(i)+served[i])%2)%3
@@ -264,6 +268,8 @@ func preference(i):
 func serve(i,pick):
 	if not batch[i] or remaining[i]<=0 or served[i]>=batch[i]: return -1
 	var bonus=12+level[i]*4 if preference(i)==pick else 0
+	var s=money.village.site(self,i)
+	s.rep=clampi(s.rep+(2 if bonus else -1),20,100)
 	tips[i]+=bonus
 	served[i]+=1
 	if served[i]==batch[i]: remaining[i]=0.
@@ -329,6 +335,7 @@ func advance(hours,day=1):
 			if team.hours[i]<.000001:
 				var name=Payroll.PEOPLE.NAMES[team.worker[i]]
 				money.returns[team.worker[i]]=[branch_id,i,-1]
+				money.village.finish_shift(self,i,team.worker[i],day)
 				team.release(i)
 				log_entry(day,name+"结束了"+title(i)+"的班次")
 				receipts_changed=true

@@ -165,6 +165,7 @@ func contact(action,who):
 		if not cfg:
 			notify("这颗星球的快照暂时无法打开")
 			return
+		g.town.money.village.contact=res.view.name
 		if g.save()!=OK: return
 		cfg.set_value("postcard","friend",true)
 		g.get_tree().set_meta("postcard",cfg)

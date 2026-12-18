@@ -1,4 +1,4 @@
-extends "res://game/shop_ui.gd"
+extends "res://game/village_ui.gd"
 
 const Layout=preload("res://game/layout.gd")
 const LAND=[preload("res://assets/world/forest.png"),preload("res://assets/world/sea.png"),preload("res://assets/world/sky.png")]
@@ -549,10 +549,13 @@ func enter_room(j):
 	panel="屋内"
 
 # Use a dedicated UV range for expanded backgrounds in illustration.gdshader.
+func terrain_for(z):
+	return Climate.picture(g.day,true,LAND[0]) if z==0 else LAND[z]
+
 func landscape(z):
 	var n=g.layout.sides[z]
 	if n==1:
-		draw_texture_rect(LAND[z],Rect2(Vector2.ZERO,Layout.BASE),false)
+		draw_texture_rect(terrain_for(z),Rect2(Vector2.ZERO,Layout.BASE),false)
 		return
 	var size=g.layout.extent()
 	var uv=Vector2(n*4,4)
@@ -562,7 +565,7 @@ func landscape(z):
 	for corner in corners:
 		points.append(corner*size)
 		coords.append(corner+uv)
-	draw_colored_polygon(points,Color.WHITE,coords,LAND[z])
+	draw_colored_polygon(points,Color.WHITE,coords,terrain_for(z))
 
 func draw_navigator(y):
 	var n=g.layout.sides[g.layout.zone]
@@ -571,7 +574,7 @@ func draw_navigator(y):
 	navigator=Rect2(x,y-25,160,90)
 	target("quarter",x,y-25,160,90)
 	rect(x-5,y-30,170,100,13,FACE,GOLD,2,5)
-	draw_texture_rect(LAND[g.layout.zone],navigator,false)
+	draw_texture_rect(terrain_for(g.layout.zone),navigator,false)
 	var unit=navigator.size/g.layout.extent()
 	for j in range(1,n):
 		line(x+160.*j/n,y-25,x+160.*j/n,y+65,Color("8a645984"),1.5)

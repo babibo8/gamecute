@@ -3,6 +3,7 @@ extends RefCounted
 # One labour market across all three regions. It owns payroll references only,
 # so outlets can share it without retaining their parent Town.
 const Pay=preload("res://game/payroll.gd")
+var village=preload("res://game/neighborhood.gd").new()
 var desks={}
 var earned=[0,0,0,0,0,0,0,0,0]
 var spent=[0,0,0,0,0,0,0,0,0]
@@ -54,7 +55,7 @@ func home_region(g,who):
 # A candidate applies to one vacancy. Rank matching trades and short trips
 # above unfamiliar work, with a rotating tie-breaker between similar outlets.
 func application(g,who):
-	if busy(who): return -1
+	if busy(who) or village.unavailable(who,g.day): return -1
 	var zone=home_region(g,who)
 	var best=-1
 	var score=-INF
@@ -142,7 +143,7 @@ func shop(g,hour):
 	if choices.is_empty(): return 0
 	for k in 9:
 		var who=(hour+g.day+k)%9
-		if last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
+		if village.unavailable(who,g.day) or last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
 		var resident=g.household.tenants.get(who)
 		if resident and (resident.busy or resident.goal==g.household.NAP): continue
 		var region=home_region(g,who)
@@ -207,7 +208,7 @@ func shop(g,hour):
 
 # Optional morning shift. Never replace an active worker or settle an
 # outstanding manual order on behalf of the player.
-func morning(g,preview=false,arrivals_only=false):
+func morning(g,preview=false,arrivals_only=false,shift=0):
 	if preview: departures.clear()
 	var planned=departures.duplicate()
 	var funds=g.coins
@@ -219,9 +220,14 @@ func morning(g,preview=false,arrivals_only=false):
 		var i=Map.STORES.find(plot[0])%3
 		if not store or not store.daily[i] or not store.level[i]: continue
 		if store.team.worker[i]>=0 or store.batch[i]: continue
+		var plan=village.site(store,i)
+		if plan.shift!=shift: continue
 		var best=-1
 		var best_score=-1e20
 		for who in 9:
+			if village.unavailable(who,g.day): continue
+			if plan.contract>=0 and plan.contract!=who: continue
+			if plan.contract<0 and village.contract_for(who)!="": continue
 			if busy(who) or store.rate(i,who)*8>funds: continue
 			if preview and (departures.has(who) or returns.has(who)): continue
 			if arrivals_only and not planned.has(who): continue

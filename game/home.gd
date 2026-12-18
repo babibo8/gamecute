@@ -53,7 +53,7 @@ var chimes=preload("res://game/chimes.gd").new()
 var run_args=OS.get_cmdline_user_args()
 
 func world():
-	bg.texture=preload("res://assets/dusk.png")
+	bg.texture=preload("res://game/seasons.gd").picture(day,false,preload("res://assets/dusk.png"))
 	bg.shaded=false
 	bg.position.z=-44
 	camera.add_child(bg)
@@ -118,6 +118,7 @@ func arrive():
 
 const TESTS={
 	"--careers-test":"careers",
+	"--village-life-test":"village_life",
 	"--markets-test":"markets",
 	"--land-test":"land","--apartments-test":"apartments","--cutaway-test":"cutaway","--household-test":"household","--household-tour":"household_tour",
 	"--planet-test":"stars","--cloud-test":"cloud",
@@ -270,6 +271,8 @@ func frame(dt):
 	var blend=1.-exp(-dt*9.)
 	camera.size=lerpf(camera.size,h/zoom,blend)
 	camera.position=camera.position.lerp(target+camera.basis.z*29.,blend)
+	bg.texture=preload("res://game/seasons.gd").picture(day,false,preload("res://assets/dusk.png"))
+	for room in rooms: room.climate(day)
 	bg.pixel_size=camera.size*1.15/bg.texture.get_height()
 	bg.offset=Vector2(-camera.position.x*9,-camera.position.y*2.)
 
@@ -278,7 +281,7 @@ func _process(dt):
 	if visiting:
 		for pet in pets: pet.step(dt,hour,0.)
 		if guest: guest.animate(dt)
-	elif (ui.panel in ["","街区","店内","世界地图"] or ui.in_apartment()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif (ui.panel in ["","街区","店内","世界地图","同桌"] or ui.in_apartment()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -397,6 +400,9 @@ func _input(e):
 		return
 	if ui.panel in ["屋内","店内"] and ((e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE) or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT)):
 		ui.act("mapBack" if ui.panel=="屋内" or ui.map_shop else "close")
+		return
+	if ui.panel=="店铺布置":
+		ui.decor_input(e)
 		return
 	if ui.panel==ui.EDIT:
 		ui.design_input(e)
@@ -631,8 +637,11 @@ func advance_clock(hours):
 		coins+=town.advance(elapsed,day)
 		hour+=elapsed
 		left-=elapsed
+		var village=town.money.village
+		village.reunion(self)
 		if floor(hour)>floor(before):
-			if hour==8. and town.money.morning(self,false,true): settled=true
+			if hour in [8.,14.] and town.money.morning(self,false,true,int(hour==14.)): settled=true
+			village.hourly(self,int(hour))
 			var paid=town.money.shop(self,int(hour))
 			if paid>0:
 				coins+=paid
@@ -644,6 +653,7 @@ func advance_clock(hours):
 		if hour>=24.:
 			planet.sync(self)
 			day+=1
+			village.new_day(self)
 			planet.next_day(day,town.has_store())
 			settled=true
 			hour=0.

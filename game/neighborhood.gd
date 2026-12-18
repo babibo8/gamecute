@@ -1,0 +1,325 @@
+extends RefCounted
+
+# Shop keys use persistent branch IDs and registers, never editable map indices.
+const Map=preload("res://game/layout.gd")
+const Names=preload("res://game/travellers.gd")
+const SEASONS=["冬","春","夏","秋"]
+const WEATHER=["落雪","晴朗","樱吹雪","暖阳","阵雨","晴热","落叶","秋雨"]
+const CROPS=["草莓","小麦","蜂蜜"]
+const HARVEST=[4,6,5]
+const INPUT=[0,-1,-1,2,1,-1]
+const HOURS=[6,8,10]
+const DECOR=["茶几","扶手椅","书架","落地灯","矮柜","挂画"]
+const SHIFT=[8,14]
+const PRICING=[85,100,120]
+const GUEST_STARS=["松饼星","月桂星","海盐星"]
+var sites={}
+var fields=[[-1,0],[-1,0],[-1,0]]
+var pantry=[0,0,0]
+var morale=[85,85,85,85,85,85,85,85,85]
+var meet={}
+var last_date=0
+var guest={}
+var last_guest=0
+var contact=""
+var journal=[]
+# The animation is transient. Save the receipt, never replay it on load.
+var arrivals={}
+
+static func season(day):
+	return floori((day-1)/7.)%4
+
+static func date(day):
+	return SEASONS[season(day)]+" %d 日"%day
+
+static func weather(day):
+	return season(day)*2+((day-1)%7)%2
+
+static func now(g):
+	return (g.day-1)*24.+g.hour
+
+static func key(t,i):
+	return str(t.branch_id)+"-"+str(i)
+
+func site(t,i):
+	var k=key(t,i)
+	if not sites.has(k):
+		sites[k]={"price":1,"rep":60,"traffic":0.,"visits":0,"missed":0,"extra":0,
+			"contract":-1,"shift":0,"rest":0,"decor":[],"delivered":0,"tourist":0}
+	return sites[k]
+
+func log_event(g,msg):
+	journal.push_front("%s  %02d时   %s"%[date(g.day),int(g.hour),msg])
+	if journal.size()>8: journal.pop_back()
+
+func write(cfg):
+	for field in ["sites","fields","pantry","morale","meet","last_date","guest","last_guest","contact","journal"]:
+		var v=get(field)
+		cfg.set_value("village",field,v.duplicate(true) if v is Array or v is Dictionary else v)
+
+func restore(cfg):
+	if not cfg.has_section("village"): return
+	for field in ["sites","fields","pantry","morale","meet","last_date","guest","last_guest","contact","journal"]:
+		var v=cfg.get_value("village",field,null)
+		if typeof(v)!=typeof(get(field)): return
+		if field in ["morale","fields","pantry"] and v.size()!=get(field).size(): return
+		set(field,v.duplicate(true) if v is Array or v is Dictionary else v)
+
+func plant(g,n,crop):
+	if fields[n][0]!=-1: return false
+	var duration=HOURS[crop]
+	if weather(g.day) in [4,7] and crop!=2: duration-=2
+	fields[n]=[crop,now(g)+duration]
+	return true
+
+func harvest(g,n):
+	var crop=fields[n][0]
+	if crop<0 or now(g)<fields[n][1]: return 0
+	var qty=HARVEST[crop]+(2 if season(g.day)==[1,3,2][crop] else 0)
+	qty=mini(99-pantry[crop],qty)
+	if qty<=0: return 0
+	pantry[crop]+=qty
+	fields[n]=[-1,0]
+	log_event(g,"收获%s × %d"%[CROPS[crop],qty])
+	return qty
+
+func deliver(g,t,i):
+	var item=INPUT[t.menu(i)]
+	if item<0 or not t.level[i]: return 0
+	var n=mini(pantry[item],t.CAP-t.stock[i])
+	if n<=0: return 0
+	pantry[item]-=n
+	t.stock[i]+=n
+	# Harvested stock has no later cash cost, just like pre-paid deliveries.
+	t.prepaid[i]+=n
+	site(t,i).delivered+=n
+	log_event(g,t.title(i)+" 收到%s × %d"%[CROPS[item],n])
+	return n
+
+func contract_for(who):
+	for k in sites:
+		if sites[k].contract==who: return k
+	return ""
+
+func sign(t,i,who):
+	if not t.level[i] or contract_for(who)!="" or morale[who]<30: return false
+	var s=site(t,i)
+	if s.contract>=0: return false
+	s.contract=who
+	t.daily[i]=true
+	return true
+
+func end_contract(t,i):
+	var s=site(t,i)
+	s.contract=-1
+	s.rest=0
+	s.shift=0
+	t.daily[i]=false
+
+func finish_shift(t,i,who,day):
+	var s=site(t,i)
+	if s.contract!=who: return
+	morale[who]=maxi(0,morale[who]-12)
+	if morale[who]<25:
+		t.log_entry(day,Names.NAMES[who]+"辞去"+t.title(i)+"的工作")
+		end_contract(t,i)
+
+func new_day(g):
+	for who in 9:
+		var k=contract_for(who)
+		if k=="" or sites[k].rest==g.day-1:
+			morale[who]=mini(100,morale[who]+(32 if k!="" else 8))
+	guest.clear()
+
+func trip_member(who):
+	return not meet.is_empty() and who in meet.ids
+
+func unavailable(who,day):
+	if trip_member(who): return true
+	var k=contract_for(who)
+	return k!="" and sites[k].rest==day
+
+func traffic(g,t,i,p):
+	var s=site(t,i)
+	var roads=0
+	var homes=0
+	var rivals=0
+	for q in g.layout.plots:
+		if p[1]!=q[1] or p[2].distance_squared_to(q[2])>360.*360.: continue
+		if Map.road(q[0]) and p[2].distance_to(q[2])<165.: roads+=1
+		if q[0] in [0,Map.APARTMENT,Map.LIFT]: homes+=1
+		if q[0]==p[0] and q!=p and g.town.outlet(q): rivals+=1
+	var access=mini(20,roads*4)+mini(20,homes*10)-mini(25,rivals*10)
+	var food=t.menu(i) in [0,3,4]
+	var climate=0
+	match weather(g.day):
+		0,4,7: climate=18 if t.menu(i) in [3,4] else -8
+		2,3: climate=18 if t.menu(i)==1 else 6
+		5: climate=18 if t.menu(i)==3 else -4
+		6: climate=15 if t.menu(i)==2 else 5
+	var peak=24 if food and int(g.hour) in [8,12,13,15,18,19] else 0
+	var price=[18,0,-24][s.price]
+	var charm=mini(12,s.decor.size()*2)
+	return [clampi(40+access+climate+peak+price+s.rep-60+charm,5,150),access,climate,peak,price,charm]
+
+# Extra walk-ins are separate from the reserved counter queue. Every sale
+# consumes real spare stock and is entered once into the register.
+func sale(t,i,n,day,local):
+	var price=t.sales(i,n)
+	var cost=t.consume(i,n)
+	t.sold[i]+=n
+	if local:
+		t.local_units[i]+=n
+		t.local_sales[i]+=price
+	else: site(t,i).extra+=n
+	t.team.record(i,day,t.Payroll.SALES,price)
+	t.team.record(i,day,t.Payroll.COST,cost)
+	t.team.record(i,day,t.Payroll.UNITS,n)
+	t.receipts_changed=true
+	return price-cost
+
+func arrive(g,t,i,p):
+	if t.team.worker[i]<0 or not t.team.auto_sell[i]: return 0
+	var s=site(t,i)
+	s.traffic+=traffic(g,t,i,p)[0]/100.
+	var count=floori(s.traffic)
+	s.traffic-=count
+	s.visits+=count
+	var units=mini(count,t.stock[i])
+	s.missed+=count-units
+	if count: s.rep=clampi(s.rep+(1 if units==count else -2),20,100)
+	if count and arrivals.get(key(t,i),{}).get("time",-1)!=now(g):
+		arrivals[key(t,i)]={"time":now(g),"who":(s.visits+g.day+t.menu(i))%9,"sold":units>0,"origin":""}
+	if not units: return 0
+	return sale(t,i,units,g.day,false)
+
+func diners(g,t,i,z,paid):
+	var bank=t.money
+	var pool=[]
+	var neighbors=[]
+	for who in 9:
+		var p=g.household.tenants.get(who)
+		if bank.busy(who) or unavailable(who,g.day) or g.commute.trips.has(who) or bank.returns.has(who) or bank.departures.has(who): continue
+		if p and (p.busy or p.goal==g.household.NAP): continue
+		if bank.home_region(g,who)!=z and g.layout.station(z)<0: continue
+		neighbors.append(who)
+		if paid and bank.balance(who)<t.sales(i,1): continue
+		pool.append(who)
+	if paid and pool.size()==1:
+		var giver=pool[0]
+		var pal=g.ties.closest(giver)
+		if pal in neighbors and bank.balance(giver)>=t.sales(i,2)+20: return [giver,pal]
+	if pool.size()<2: return []
+	var host=pool[(g.day+i)%pool.size()]
+	var friend=g.ties.closest(host)
+	if friend not in pool: friend=g.ties.partner(host,pool,g.day)
+	return [host,friend]
+
+func invite(g,t,i,z,paid):
+	if not meet.is_empty() or last_date==g.day: return "今天已经约过啦"
+	if g.hour<8 or g.hour>=20: return "每天 8 到 20 点可以约饭"
+	if t.menu(i) not in [0,3,4] or t.team.worker[i]<0: return "需要餐饮店员在岗"
+	if t.stock[i]<2: return "至少要有两份未上架的现货"
+	var ids=diners(g,t,i,z,paid)
+	if not ids: return "还没有两位有空的伙伴"
+	var cost=t.materials(i,2)
+	if not paid and cost>g.coins: return "材料费不足"
+	g.commute.refresh(g)
+	for who in ids:
+		if not g.commute.route(g,who,[t.branch_id,i],false):
+			for a in ids: g.commute.trips.erase(a)
+			return "暂时找不到到店的路"
+	for who in ids: g.commute.trips[who].outing=true
+	var price=t.sales(i,1) if paid else 0
+	var treat=paid and t.money.balance(ids[1])<price
+	if paid:
+		g.coins+=sale(t,i,2,g.day,true)
+		for who in ids:
+			t.money.last_day[who]=g.day
+			if treat and who==ids[1]: continue
+			var charge=price*2 if treat else price
+			t.money.spent[who]+=charge
+			t.money.record(g.day,who,t.title(i)+("请客" if treat else "聚餐"),-charge)
+	else:
+		g.coins-=t.consume(i,2)
+		t.team.record(i,g.day,t.Payroll.COST,cost)
+	last_date=g.day
+	meet={"id":t.branch_id,"slot":i,"ids":ids,"start":now(g),"price":price,"treat":treat,"gift":false,"sat":false}
+	log_event(g,Names.NAMES[ids[0]]+"约"+Names.NAMES[ids[1]]+"去"+t.title(i))
+	return ""
+
+func reunion(g):
+	if meet.is_empty(): return
+	var ids=meet.ids
+	if now(g)+.000001>=meet.start+1. and not meet.sat:
+		meet.sat=true
+		if g.ties.remember(ids[0],ids[1],g.day,3): g.planet.mark("friend")
+		for who in ids:
+			var d=g.household.state(who)
+			d.full=minf(100.,d.full+32.)
+			d.mood=minf(100.,d.mood+12.)
+			g.household.note({"data":d},g,"和"+Names.NAMES[ids[1-ids.find(who)]]+"一起吃饭")
+	if now(g)+.000001>=meet.start+2.:
+		for who in ids: g.town.money.returns[who]=[meet.id,meet.slot,-1]
+		meet={}
+
+func gift(g):
+	if meet.is_empty() or not meet.sat or meet.gift or pantry[0]<1: return false
+	pantry[0]-=1
+	meet.gift=true
+	for who in meet.ids:
+		var d=g.household.state(who)
+		d.mood=minf(100.,d.mood+8.)
+		g.household.note({"data":d},g,"和朋友分享农场的草莓")
+	log_event(g,"给同桌的两位朋友送了一碟草莓")
+	return true
+
+func guest_room(g):
+	if not guest: return -1
+	for j in range(4,g.layout.plots.size()):
+		var p=g.layout.plots[j]
+		if p[0]==0 and p.size()==3 and p[1]==guest.zone: return j
+	return -1
+
+func lodge(g,origin):
+	if last_guest==g.day: return "今天已经接待过一位旅客"
+	if g.hour>=22: return "明早再来接站吧"
+	for j in range(4,g.layout.plots.size()):
+		var p=g.layout.plots[j]
+		if p[0]!=0 or (p.size()==4 and p[3]>=0): continue
+		last_guest=g.day
+		guest={"origin":origin,"who":(g.day+origin.length())%9,"zone":p[1],"paid":false,"shop":"","fare":0}
+		g.coins+=36
+		g.town.log_entry(g.day,origin+"游客 · 别馆住宿 +36")
+		log_event(g,origin+"的旅客住进"+Map.REGIONS[p[1]]+"别馆")
+		return ""
+	return "请在地图新建一间空闲的别馆"
+
+func hourly(g,hour):
+	if hour<8 or hour>22: return
+	var stores=[]
+	for p in g.layout.plots:
+		if p[0] not in Map.STORES: continue
+		var t=g.town.outlet(p)
+		var i=Map.STORES.find(p[0])%3
+		if t and t.team.worker[i]>=0: stores.append([t,i,p])
+	if hour in [11,15,18] and last_date!=g.day:
+		for entry in stores:
+			var t=entry[0]
+			var i=entry[1]
+			if t.team.auto_sell[i] and invite(g,t,i,entry[2][1],true)=="":
+				g.ui.notify("朋友约好去"+t.title(i)+" • 小镇里可以跟随")
+				break
+	for entry in stores:
+		var t=entry[0]
+		var i=entry[1]
+		var p=entry[2]
+		if not guest.is_empty() and not guest.paid and guest.zone==p[1] and t.stock[i] and t.team.auto_sell[i]:
+			guest.paid=true
+			arrivals[key(t,i)]={"time":now(g),"who":guest.who,"sold":true,"origin":guest.origin}
+			guest.shop=t.title(i)
+			guest.fare=t.sales(i,1)
+			g.coins+=sale(t,i,1,g.day,false)
+			site(t,i).tourist+=1
+			log_event(g,guest.origin+"的旅客在"+guest.shop+"消费 %d"%guest.fare)
+		g.coins+=arrive(g,t,i,p)

@@ -88,6 +88,11 @@ func run(home):
 		var cafe_plot=g.layout.plots.pop_back()
 		g.layout.plots.insert(g.layout.plots.size()-3,cafe_plot)
 		g.town.money.training[3][3]=12.25
+		var village=g.town.money.village
+		village.plant(g,1,2)
+		village.sign(cafe,0,5)
+		village.site(cafe,0).decor=[[1,166,635]]
+		village.site(cafe,0).price=2
 		check(g.commute.route(g,2,[cafe.branch_id,0],false,.3),"travelling tenant")
 		branch.restock(0,4,1000,1)
 		branch.hire(0,1,8,1000,1,false)
@@ -152,6 +157,9 @@ func run(home):
 	check(g.household.state(2).log.has("今天认识了新邻居"),"daily life round trip")
 	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134,"login from server")
 	check(g.town.outlet(g.layout.plots[-4]).category==3 and g.town.money.training[3][3]==12.25 and g.commute.trips.has(2),"occupation, cafe and route")
+	var loaded=g.town.money.village
+	var local=loaded.site(g.town.outlet(g.layout.plots[-4]),0)
+	check(loaded.contact=="牛奶星" and loaded.fields[1][0]==2 and local.decor==[[1,166,635]] and local.contract==5 and local.price==2,"friend travel, farm and shop cloud round trip")
 	var restored=g.town.outlet(g.layout.plots[-3])
 	check(restored and restored.daily[0] and restored.team.worker[0]==1 and restored.team.hours[0]==8. and restored.sold[0]==2 and restored.prepaid[0]==2 and restored.team.report(0,1)[3]==56 and g.town.money.balance(1)==56,"cloud branch, wallet and books")
 	check(g.town.team.worker[0]==0 and g.town.team.hours[0]==4. and g.ties.level(1,2)==1,"payroll and friends")

@@ -16,6 +16,7 @@ var toast=""
 var toast_time=0.
 var tick=0.
 var hover=""
+const Climate=preload("res://game/seasons.gd")
 var snow=true
 var immersive=false
 var selected=0
@@ -133,10 +134,7 @@ func _process(dt):
 
 func _draw():
 	buttons.clear()
-	if snow:
-		for i in 118:
-			var p=Vector2(fposmod(sin(i*31.309)*13609.54+30*sin(tick*.63+i),1440),fposmod(cos(i*56.34)*8034.8+tick*(24+i%43),810))
-			if g.outside(p) or i%9==0: dot(p.x,p.y,1.25+(i%4)*.57,Color(1,1,1,.68))
+	if snow and panel=="": Climate.particles(self,0,0,1440,810,118,true)
 	if immersive: return
 	if panel=="":
 		bar()
@@ -185,8 +183,14 @@ func _draw():
 
 func bar():
 	rect(23,22,301,58,29,FACE,GOLD,2,6)
-	icon("snow",55,51)
-	word(76,50,91,"冬  %d 日"%g.day,21)
+	var season=Climate.Village.season(g.day)
+	if season==0: icon("snow",55,51)
+	else:
+		for j in 6:
+			var p=Vector2(55,51)+Vector2.from_angle(j*PI/3.)*10.
+			dot(p.x,p.y,7,[CORAL,Color("e4919a"),TEAL,Color("d8812c")][season])
+		dot(55,51,7,GOLD)
+	word(76,50,91,Climate.Village.date(g.day),21)
 	line(172,38,172,64,GOLD,2)
 	word(181,49,82,"%02d:%02d"%[floori(g.hour),floori(g.hour*60)%60],22)
 	button("speed",266,31,47,37,["Ⅱ","1×","3×","8×"][g.speed],TEAL,WHITE,17)

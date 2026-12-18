@@ -163,3 +163,18 @@ test('new stores and private career records survive a visit without leaking fina
     assert.throws(()=>inspect(state),/invalid_save/)
   }
 })
+
+test('private village records enforce unique contracts and bounded farm and guest state',()=>{
+  const state=structuredClone(save)
+  const desk={price:1,rep:60,traffic:.4,visits:2,missed:2,extra:0,contract:1,
+    shift:1,rest:2,decor:[[0,177,625]],delivered:0,tourist:0}
+  const stats=state.village={sites:{'0-0':desk},fields:[[-1,0],[1,26.5],[2,28.5]],
+    pantry:[3,0,0],morale:Array(9).fill(75),last_date:0,last_guest:1,meet:{},
+    guest:{origin:'星星',who:5,zone:1,shop:'',paid:false,fare:0},contact:'牛奶星',journal:['约饭啦']}
+  assert.doesNotMatch(JSON.stringify(inspect(state).view),/village|guest|morale|pantry|contract|牛奶星/)
+  for (const patch of [{sites:{'0-0':desk,'0-1':desk}},{fields:[]},{pantry:[-1,0,0]},
+    {guest:{...stats.guest,fare:25}},{sites:{'0-0':{...desk,decor:[[6,40,100]]}}}]) {
+    state.village={...stats,...patch}
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+})

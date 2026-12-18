@@ -107,7 +107,9 @@ func refresh(g):
 	trips={}
 	for who in old:
 		var trip=old[who]
-		if not route(g,who,trip.job,trip.back,trip.time) and not trip.back:
+		if route(g,who,trip.job,trip.back,trip.time):
+			trips[who].outing=trip.get("outing",false)
+		elif not trip.back:
 			g.town.money.departures.erase(who)
 
 func advance(g,dt):
@@ -118,15 +120,15 @@ func advance(g,dt):
 
 func dispatch(g,clock):
 	var bank=g.town.money
-	if clock==7:
-		bank.morning(g,true)
+	if clock in [7,13]:
+		bank.morning(g,true,false,int(clock==13))
 		refresh(g)
 		for who in bank.departures.keys():
 			if trips.has(who) or not route(g,who,bank.departures[who],false):
 				bank.departures.erase(who)
 				continue
 			var p=g.household.tenants.get(who)
-			if p: g.household.note(p,g,"出发去"+trips[who].title+"上早班")
+			if p: g.household.note(p,g,"出发去"+trips[who].title+("上早班" if clock==7 else "上晚班"))
 	if not bank.returns.is_empty():
 		refresh(g)
 		for who in bank.returns:
@@ -157,7 +159,7 @@ func sample(who):
 	var size=75. if who<3 else 85.
 	var left=(tangent.x<0)!=outward
 	var step=Crew.step_index(who,v,length,size,22.*(t.split if not second else .81-t.split))
-	var action="回家" if t.back else "上班"
+	var action="回家" if t.back else ("去聚餐" if t.get("outing",false) else "上班")
 	if shopping: action="去取货" if outward else ("取货中" if collecting else "购物归来")
 	if ride: action="乘梯去"+Map.REGIONS[t.start if outward else t.end]
 	return {"zone":z,"pos":point,"left":left,"frame":step,"size":size,"action":action,"ride":ride,
@@ -181,4 +183,5 @@ func restore(g,cfg):
 		if not job is Array or job.size() not in [2,3] or not job.all(func(n):return n is int) or job[1] not in [0,1,2]: continue
 		if not entry[2] is bool or typeof(entry[3]) not in [TYPE_FLOAT,TYPE_INT] or entry[3]<0 or entry[3]>=1: continue
 		if route(g,entry[0],job,entry[2],entry[3]) and not entry[2]:
-			g.town.money.departures[entry[0]]=job
+			if g.town.money.village.trip_member(entry[0]): trips[entry[0]].outing=true
+			else: g.town.money.departures[entry[0]]=job

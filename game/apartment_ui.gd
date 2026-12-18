@@ -104,7 +104,7 @@ func select_suite(i):
 		lens.projection=Camera3D.PROJECTION_ORTHOGONAL
 		suite_view.add_child(lens)
 		backdrop=Sprite3D.new()
-		backdrop.texture=LAND[g.layout.zone]
+		backdrop.texture=terrain_for(g.layout.zone)
 		backdrop.shaded=false
 		backdrop.position.z=-44.
 		lens.add_child(backdrop)
@@ -188,6 +188,7 @@ func _process(dt):
 		return
 	for i in stories.size():
 		var room=stories[i]
+		if g.layout.zone==0: room.climate(g.day)
 		room.daylight=g.rooms[0].daylight
 		var who=g.layout.plots[indoor][3][i][Flats.TENANT]
 		var resident=g.household.tenants.get(who)
