@@ -44,8 +44,12 @@ static func key(t,i):
 func site(t,i):
 	var k=key(t,i)
 	if not sites.has(k):
-		sites[k]={"price":1,"rep":60,"traffic":0.,"visits":0,"missed":0,"extra":0,
+		var settings={"price":1,"rep":60,"traffic":0.,"visits":0,"missed":0,"extra":0,
 			"contract":-1,"shift":0,"rest":0,"decor":[],"delivered":0,"tourist":0}
+		# An unopened plot can be previewed and removed. Never persist a
+		# register before the shop has a durable commerce record.
+		if not t.level[i]: return settings
+		sites[k]=settings
 	return sites[k]
 
 func log_event(g,msg):

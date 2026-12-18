@@ -16,6 +16,7 @@ func run(home):
 	m.expand()
 	check(m.put(27,Vector2(1810,1200)),"new cafe")
 	var cafe=t.prepare_branch(m.plots[-1])
+	check(cafe.counter_units(0)==0 and cafe.sales(0,1)>=0 and v.sites.is_empty(),"preview never creates phantom outlet")
 	t.register(cafe)
 	g.coins-=cafe.upgrade(0,g.coins,1)
 	var s=v.site(cafe,0)
