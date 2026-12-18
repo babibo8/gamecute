@@ -443,7 +443,7 @@ func album():
 		rect(x,y,156,152,20,Color(["e4f0d7","d7f2f5","f1e3fc"][row]) if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
 		paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+78,y+53),94.)
 		word(x,y+111,156,FRIENDS.NAMES[j],19)
-		word(x,y+135,156,"在聚餐" if g.town.money.village.trip_member(j) else "在路上" if g.commute.trips.has(j) else ("值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]]),14,SHADES[f.location[j]])
+		word(x,y+135,156,"结伴旅行" if j in g.town.money.village.touring else "在聚餐" if g.town.money.village.trip_member(j) else "在路上" if g.commute.trips.has(j) else ("值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]]),14,SHADES[f.location[j]])
 	button("readCareer",775,123,122,42,"职业手帐",TEAL,WHITE,17)
 	word(893,151,283,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],22)
 	word(755,196,472,["森林","海洋","云端"][floori(i/3.)]+"精灵     ♥  亲密度 "+str(f.affection[i]),18,accent)

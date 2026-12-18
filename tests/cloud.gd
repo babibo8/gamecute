@@ -67,6 +67,10 @@ func run(home):
 		check(g.layout.put(0,Vector2(2340,630)),"resort plot")
 		g.hour=17.
 		check(g.layout.Hotel.upgrade(g,inn_id)=="" and g.layout.Hotel.book(g,inn_id,1,"莓果星")=="","cloud group")
+		var hotel=g.layout.plots[inn_id][3]
+		hotel.menu=5
+		hotel.prices=[9,16,13,0,12,18]
+		hotel.interiors={"201":[1,0,0,95,[[2,172,560,202,0]]]}
 		check(g.layout.put(1,Vector2(2050,1170)) and g.layout.put(0,Vector2(2550,1170)),"expanded build")
 		g.layout.plots[-1].append(1)
 		check(g.layout.put(26,Vector2(1700,1170)),"build rental")
@@ -168,6 +172,8 @@ func run(home):
 	check(g.town.outlet(g.layout.plots[-4]).category==3 and g.town.money.training[3][3]==12.25 and g.commute.trips.has(2),"occupation, cafe and route")
 	var loaded=g.town.money.village
 	check(loaded.guest_room(g)==g.layout.plots.size()-5 and g.layout.plots[-5][3].guests.size()==2 and loaded.guest.origin=="莓果星" and loaded.guest.room==201 and loaded.guest.day==g.day,"cloud hotel recovery")
+	var resort=g.layout.plots[-5][3]
+	check(resort.menu==5 and resort.prices[0]==9 and resort.interiors["201"][4]==[[2,172,560,202,0]],"cloud hotel decor and menu")
 	var local=loaded.site(g.town.outlet(g.layout.plots[-4]),0)
 	check(loaded.contact=="牛奶星" and loaded.fields[1][0]==2 and local.decor==[[1,166,635]] and local.contract==5 and local.price==2,"friend travel, farm and shop cloud round trip")
 	var restored=g.town.outlet(g.layout.plots[-3])

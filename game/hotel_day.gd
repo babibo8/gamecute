@@ -6,7 +6,8 @@ const LOBBY=0
 const DINING=1
 const SPRING=2
 const ROOM=3
-const STOPS=["酒店大堂","花园餐厅","温泉庭院","独立客房"]
+const TRAIL=4
+const STOPS=["酒店大堂","花园餐厅","温泉庭院","独立客房","旅伴小径"]
 const PARTY=[1,2,3,2]
 
 static func rooms(h):
@@ -91,6 +92,8 @@ static func sample(a,day,hour,level):
 		if progress(a,day,bedtime)>1.4 and back<1.: return [LOBBY,"乘梯回房",back]
 		if hour<bedtime+.76: return [ROOM,"准备睡觉",t]
 		return [ROOM,"熟睡",t]
+	if a.kind!=0 and hour>=10.5 and hour<11.5: return [TRAIL,"结伴漫游",hour-10.5]
+	if a.kind!=0 and hour>=17. and hour<18.: return [TRAIL,"傍晚散步",hour-17.]
 	if hour<10.5: return [DINING,"吃早餐",t]
 	if hour>=12. and hour<14.: return [DINING,"吃午餐",t]
 	if hour>=18. and hour<19.5: return [DINING,"吃晚餐",t]

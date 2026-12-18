@@ -1,5 +1,6 @@
 extends "res://game/resort_ui.gd"
 
+const SPECIALS=preload("res://assets/hotel/specials.png")
 const Stay=Inn.Stay
 const FOYER=preload("res://assets/hotel/lobby.png")
 const CAFE=preload("res://assets/hotel/dining.png")
@@ -47,8 +48,9 @@ func draw_room():
 	var people=h.guests.duplicate()
 	var free=off_duty(z)
 	for who in h.pals:
-		if who in free: people.append({"who":who,"local":true,"room":0})
-	if not h.level and not people and h.staff.max()<0:
+		if who in h.get("trip",[]): people.append({"who":who,"local":true,"room":-1})
+		elif who in free: people.append({"who":who,"local":true,"room":0})
+	if not h.level and not people and h.staff.max()<0 and not h.get("interiors",{}):
 		if tourist_origin!="": enter_room(indoor)
 		super.draw_room()
 		if not g.visiting: button("innDesk",1098,24,311,51,"酒店经营   ·   扩建到 3 位",TEAL,WHITE,19)
@@ -61,12 +63,15 @@ func draw_room():
 	for i in people.size():
 		var a=people[i]
 		if not routes.has(a.room):
-			routes[a.room]=[local_stop,"伙伴做客",0.] if a.room==0 else Stay.sample(a,g.day,g.hour,h.level)
+			if a.room==-1: routes[a.room]=Club.trip_route(h,g.hour)
+			elif a.room==0: routes[a.room]=[local_stop,"伙伴做客",0.]
+			else: routes[a.room]=Stay.sample(a,g.day,g.hour,h.level)
 			parties[a.room]=[]
 		parties[a.room].append(i)
 	if not parties.has(room_key) or room_key==0:
 		directory=false
 		room_key=parties.keys()[0] if parties else 0
+	if watch_id in h.get("trip",[]): room_key=-1
 	var route=routes.get(room_key,[Stay.LOBBY,"等待旅客",0.])
 	var venue=route[0] if inn_mode==0 else inn_mode%4
 	if watch_id>=0 and watch_id in h.staff:
@@ -79,9 +84,10 @@ func draw_room():
 	var suite=room_key>0 and people[assigned[0]].kind==3
 	match venue:
 		Stay.LOBBY: draw_foyer(people,visible_ids,routes,h.staff[0])
-		Stay.ROOM: draw_bedroom(people,visible_ids,clampi(assigned.size(),1,3),suite,route,h.staff[1])
+		Stay.ROOM: draw_bedroom(people,visible_ids,clampi(assigned.size(),1,3),suite,route,h.staff[1],Club.room_data(h,room_key if room_key>0 else 201))
+		Stay.TRAIL: draw_companions(people,assigned,route,z)
 		Stay.DINING: draw_dining(people,visible_ids,h.staff[2])
-		Stay.SPRING: draw_garden(people,visible_ids,z)
+		Stay.SPRING: draw_garden(people,visible_ids,z,h)
 	if g.visiting or watch_id>=0: return
 	if directory: buttons.clear()
 	if last_stop!="" and last_stop!=route[1] and inn_mode==0 and route[1] in ["乘电梯","放行李","乘梯回房"]:
@@ -95,6 +101,10 @@ func draw_hotel_nav(people,h,parties,routes,route,venue):
 	var title=Stay.STOPS[venue]
 	if venue==Stay.LOBBY and room_key and route[1] in ["乘电梯","乘梯回房"]:
 		title="酒店电梯   ↑   %d 楼"%floori(room_key/100.)
+	if h.has("trip"):
+		button("followTrail",201,24,181,49,"跟随旅伴",TEAL if room_key==-1 else FACE,WHITE if room_key==-1 else INK,19)
+	if venue==Stay.ROOM: button("editSuite",1212,99,200,50,"自由装修",TEAL,WHITE,20)
+	if venue==Stay.DINING or venue==Stay.SPRING: button("quickBath" if venue==Stay.SPRING else "quickMeal",25,99,194,50,"特色菜单" if venue==Stay.DINING else "温泉服务",FACE,INK,20)
 	if room_key>0 and venue==Stay.ROOM: title=Inn.ROOMS[people[parties[room_key][0]].kind]
 	var subtitle=route[1] if venue==route[0] else "旅客在"+Stay.STOPS[route[0]]
 	if not room_key: subtitle=route[1]
@@ -103,8 +113,11 @@ func draw_hotel_nav(people,h,parties,routes,route,venue):
 	if inn_greeting in range(people.size()) and tick-inn_tea<3.6:
 		var a=people[inn_greeting]
 		rect(424,99,592,56,22,FACE,GOLD,2,5)
-		if a.room==0: word(431,127,578,FRIENDS.NAMES[a.who]+"   ·   "+FRIENDS.GREET[a.who],18)
-		else: word(431,127,578,"%s  ·  %s  ·  %d 室  ·  房费 %d"%[a.origin,FRIENDS.SPECIES[a.who],a.room,a.cost],19)
+		if a.room<=0: word(431,127,578,FRIENDS.NAMES[a.who]+"   ·   "+FRIENDS.GREET[a.who],18)
+		else:
+			var spend=0
+			for order in a.get("orders",{}).values(): spend+=order[1]
+			word(431,127,578,"%s · %s · %d 室 · 房费 %d · 服务 %d"%[a.origin,FRIENDS.SPECIES[a.who],a.room,a.cost,spend],18)
 	elif not people:
 		rect(473,111,494,50,22,FACE,GOLD,2,5)
 		word(478,136,484,"打开酒店经营，接待今天的第一组旅客",20)
@@ -112,14 +125,14 @@ func draw_hotel_nav(people,h,parties,routes,route,venue):
 		var mode=[0,4,3,1,2][j]
 		if mode==2 and h.level<2: continue
 		button("innMode"+str(mode),26+j*151,727,140,54,["随行","大堂","客房","餐厅","温泉庭院"][j],TEAL if inn_mode==mode else FACE,WHITE if inn_mode==mode else INK,20)
-	if room_key:
-		if venue==Stay.DINING and route[0]==venue:
+	if h.guests:
+		if room_key>0 and venue==Stay.DINING and route[0]==venue:
 			button("serveTea"+str(parties[room_key][0]),1213,98,196,45,"请喝热茶",FACE,INK,18)
-		button("innList",814,727,244,54,"%d 室   ·   换一组  ⌃"%room_key,FACE,INK,20)
+		button("innList",814,727,244,54,"%d 室   ·   换一组  ⌃"%room_key if room_key>0 else "查看住客房号",FACE,INK,20)
 	elif people and venue==Stay.DINING and route[0]==venue:
 		button("innTea",814,727,244,54,"请喝热茶",FACE,INK,20)
 	button("innDesk",1084,724,329,58,"酒店经营   ·   "+("接待与扩建" if h.level<3 else "查看收支"),TEAL,WHITE,21)
-	if directory and room_key:
+	if directory and h.guests:
 		var keys=parties.keys().filter(func(k):return k>0)
 		var rows=ceili(keys.size()/2.)
 		var top=697-rows*66-77
@@ -260,17 +273,20 @@ func draw_foyer(people,ids,routes,reception):
 			restore_crop(FOYER,Rect2(720,208,w,302),Vector2(98-w,0))
 	draw_set_transform(Vector2.ZERO)
 
-func draw_bedroom(people,ids,count,suite,route,cleaner):
+func draw_bedroom(people,ids,count,suite,route,cleaner,decor):
+	if decor[0]: suite=decor[0]==2
 	var sleeping=route[1]=="熟睡"
 	draw_texture_rect(BEDS[int(suite)],Rect2(Vector2.ZERO,Layout.BASE),false,Color("c5bad8") if sleeping else WHITE)
-	var size=[0.,696.,555.,426.][count]
+	var size=[0.,696.,555.,426.][count]*decor[3]/100.
 	var dx=size*1.03
-	var base=684.
-	if count<3:
+	var base=684.+decor[2]
+	if count<3 and decor==Club.INTERIOR:
 		shadow_at(Vector2(149,650),106)
 		furnishing(3,149,527,299.)
+	placed_objects(decor,0)
+	var margin=715.-(size+(count-1)*dx)*.5
 	for j in count:
-		var x=720.+(j-(count-1)*.5)*dx
+		var x=720.+clampf(decor[1],-margin,margin)+(j-(count-1)*.5)*dx
 		var y=base-size*.34
 		shadow_at(Vector2(x,base-8),size*.48)
 		furnishing(int(suite),x,y,size)
@@ -294,6 +310,7 @@ func draw_bedroom(people,ids,count,suite,route,cleaner):
 			var clip="book" if route[1]=="读绘本" else ("nap" if route[1]=="准备睡觉" else "sit")
 			hotel_pose(who,clip,x,pillow+12,minf(364.,size*.63),j==1)
 		target("innPet"+str(id),x-size*.43,base-size*.68,size*.86,size*.71)
+	placed_objects(decor,1)
 	if cleaner>=0 and (not ids or watch_id==cleaner):
 		hotel_pose(cleaner,"polish",1250,698,263,true)
 
@@ -302,17 +319,29 @@ func draw_dining(people,ids,chef):
 	if chef>=0:
 		paint_actor(Crew.cycle(chef,"knead",tick*.32),Vector2(280,345),224)
 		restore_crop(CAFE,Rect2(158,385,245,129))
-	var n=ids.size()
-	var tables=maxi(1,ceili(n/3.))
+	# Seat a booking together. Unrelated singles can share spare seats.
+	var parties={}
+	for id in ids:
+		var key=people[id].room
+		if not parties.has(key): parties[key]=[]
+		parties[key].append(id)
+	var seating=[[]]
+	for party in parties.values():
+		for start in range(0,party.size(),3):
+			var batch=party.slice(start,start+3)
+			var table=seating.filter(func(row): return row.size()+batch.size()<=3)
+			if table: table[0].append_array(batch)
+			else: seating.append(batch)
+	var tables=seating.size()
 	var width=minf(590.,1360./tables)
 	for group in tables:
 		var x=720+(group-(tables-1)*.5)*width
-		var seats=mini(3,n-group*3)
+		var seats=seating[group].size()
 		var size=width*.77
 		var y=699-size*.43
 		shadow_at(Vector2(x,700),size*.45)
 		for j in seats:
-			var id=ids[group*3+j]
+			var id=seating[group][j]
 			var a=people[id]
 			var center=x+(j-(seats-1)*.5)*width*(.32 if seats>2 else .49)
 			var middle=j==1 and seats==3
@@ -332,7 +361,16 @@ func draw_dining(people,ids,chef):
 			target("innPet"+str(id),center-width*.16,feet-size*.52,width*.32,size*.52)
 		furnishing(2,x,y+size*.09,size)
 
-func draw_garden(people,ids,z):
+		# Present the locked order, even after the menu has changed.
+		for j in seats:
+			var a=people[seating[group][j]]
+			if a.room<=0: continue
+			var slot=Club.slot_for(a,g.day,g.hour,Stay.DINING)
+			var plate=a.get("orders",{}).get(slot,[-1,0])[0]
+			if plate>=0:
+				special(plate,Vector2(x+(j-(seats-1)*.5)*size*.233,y+size*.19),size*.232)
+
+func draw_garden(people,ids,z,h):
 	draw_texture_rect(BATHS[z],Rect2(Vector2.ZERO,Layout.BASE),false)
 	var bathers=mini(6,ids.size())
 	for j in bathers:
@@ -342,7 +380,7 @@ func draw_garden(people,ids,z):
 		var size=minf(298.,1250./bathers)
 		var x=720+(j-(bathers-1)*.5)*minf(251.,864./bathers)
 		var y=[439.,426.,447.][z]+6.*sin(t*4.)
-		var tex=Crew.resting(who,tick+j)
+		var tex=Crew.cycle(who,"soak",tick*.217*Crew.TEMPO[who]+j*.324)
 		var cut=.68+.016*sin(t*6.)
 		draw_texture_rect_region(tex,Rect2(x-size*.5,y-size*cut,size,size*cut),Rect2(Vector2.ZERO,tex.get_size()*Vector2(1.,cut)))
 		for k in 3:
@@ -354,9 +392,80 @@ func draw_garden(people,ids,z):
 	for j in 32:
 		var t=fposmod(j*.42+tick*.18,1.)
 		dot(240+j*32+21.*sin(t*4.+j),446.-142.*t,15.+t*32.,Color(1.,.94,.83,.07*sin(PI*t)))
+	var service=h.get("bath",0)
+	for id in ids:
+		var order=people[id].get("orders",{}).get("3",[])
+		if order:
+			service=maxi(0,order[0]-3)
+			if service: break
+	if bathers and ids.size()<=6:
+		shadow_at(Vector2(207,678),119)
+		special(3+service,Vector2(207,574),210)
+		shadow_at(Vector2(1239,677),111)
+		special(3,Vector2(1239,579),196)
 	var n=ids.size()-bathers
 	for j in n:
 		var id=ids[bathers+j]
 		var x=720+(j-(n-1)*.5)*209.
 		hotel_pose(people[id].who,"sip",x,682,243,j%2)
 		target("innPet"+str(id),x-88,498,176,180)
+
+# Variable crops follow the clear gutters on the hand-painted atlas.
+const CROPS=[
+	Rect2(0,0,414,392),Rect2(418,0,413,392),Rect2(834,0,420,392),
+	Rect2(8,398,371,378),Rect2(410,400,414,376),Rect2(827,396,427,380),
+	Rect2(0,780,361,454),Rect2(430,780,391,450),Rect2(834,790,420,440)]
+
+func special(kind,center,size):
+	var area=CROPS[kind]
+	var dims=area.size*(size/area.size[area.size.max_axis_index()])
+	draw_texture_rect_region(SPECIALS,Rect2(center-dims*.5,dims),area)
+
+func decoration(kind,point,size):
+	if kind<3:
+		if kind!=1:
+			for j in 6: dot(point.x,point.y,size*(.71-j*.07),Color(1.,.69,.24,.036+.01*sin(2.*tick)))
+		special(kind+6,point,size)
+	else: prop(kind-3,point,Vector2.ONE*size)
+
+func placed_objects(decor,layer):
+	for o in decor[4]:
+		if o[4]!=layer: continue
+		var point=Vector2(o[1],o[2])
+		if o[0]!=8: shadow_at(point+Vector2(0,o[3]*.42),o[3]*.33)
+		decoration(o[0],point,o[3])
+
+func draw_companions(people,ids,route,z):
+	var bg=BATHS[z] if z else (preload("res://assets/world/snowpark.png") if neighborhood().season(g.day)==0 else OUTSIDE)
+	draw_texture_rect(bg,Rect2(Vector2.ZERO,Layout.BASE),false)
+	var t=route[2]
+	var meeting=smoothstep(.43,.56,t)*(1.-smoothstep(.65,.78,t))
+	var approach=smoothstep(0.,.31,t)
+	var leave=smoothstep(.83,1.,t)
+	var spread=137.-39.*smoothstep(.31,.41,t)*(1.-smoothstep(.78,.83,t))-14.*meeting
+	var center=720.-320.*(1.-approach)+265.*leave
+	for j in ids.size():
+		var id=ids[j]
+		var who=people[id].who
+		var size=330. if who<3 else 362.
+		var foot=Vector2(center+(1 if j else -1)*spread+(254 if j==2 else 0.)-(97 if ids.size()==3 else 0),646.)
+		if t<.31 or t>.83:
+			walk_to(who,foot,size,approach*320.+leave*265.+9*j,false,false)
+		elif t<.34 or t>.80:
+			var turn=roundi(4.*(1.-smoothstep(.31,.34,t)+smoothstep(.80,.83,t)))
+			var pos=foot-Vector2(Crew.turn_shift(who,turn),Crew.FEET[who]-.5+(.076 if who>=3 else 0.))*size
+			shadow_at(foot,size*.27)
+			paint_actor(Crew.frame(who,"turn",turn),pos,size)
+		else:
+			var tex=Crew.cycle(who,"link",tick*.31+j*.19)
+			if j==2: tex=Crew.cycle(who,"cheer",tick*.26)
+			elif meeting>0.: tex=Crew.frame(who,"cuddle",roundi(meeting*(5.5+.55*sin(tick*2.))))
+			shadow_at(foot,size*.27)
+			var pos=foot-Vector2(0,size*(Crew.FEET[who]-.5)+meeting*2.3*sin(tick*2.4))
+			if who>=3: pos.y-=26.+4.*sin(3.*tick+j)
+			paint_actor(tex,pos,size,j>0)
+		target("innPet"+str(id),foot.x-89,foot.y-size*.75,178,size*.75)
+	if meeting>.65:
+		var y=286+sin(tick*3.)*6
+		word(center-93,y,186,"♥",41,CORAL)
+	if z==0 and neighborhood().season(g.day)==0: Climate.particles(self,0,0,1440,810,63,true)

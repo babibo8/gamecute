@@ -234,3 +234,20 @@ test('hotel room and arrival survive overnight in private saves only',()=>{
   state.home.hour=9
   assert.throws(()=>inspect(state),/invalid_save/)
 })
+
+test('hotel layouts, companion trips, prices and paid upgrades are private and bounded',()=>{
+  const state=structuredClone(save)
+  const guest={origin:'薄荷星',who:4,zone:0,kind:0,cost:36,paid:false,fare:0,shop:'',room:201,arrival:660,span:42,day:1,
+    orders:{'0':[2,13],'3':[4,12]}}
+  const hotel={level:2,price:36,rep:74,staff:[2,-1,-1],pals:[0,1],book:[[1,36,24,0,1]],favorite:-1,
+    review:'',guests:[guest],trip_day:1,trip:[0,1,1010],prices:[10,16,13,0,12,18],menu:7,bath:1,
+    extras:[[1,13,12,9,12,1,1]],served:2,stays:1,interiors:{201:[1,0,0,100,[[0,100,400,180,0]]]}}
+  state.world.plots.push([0,0,[440,420],hotel])
+  assert.deepEqual(inspect(state).view.plots[4],[0,0,440,420,{level:2}])
+  for (const invalid of [{menu:-1},{served:1.5},{bath:3},{trip:[0,0,600]},{trip:[0,2,600]},
+    {prices:[10,6,13,0,12,18]},{extras:[[1,0,1,-1,0,1,0]]},{interiors:{501:[0,0,0,100,[]]}},
+    {interiors:{201:[0,0,0,100,[[10,100,400,200,0]]]}},{guests:[{...guest,orders:{'0':[4,12]}}]}]) {
+    state.world.plots[4][3]={...hotel,...invalid}
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+})

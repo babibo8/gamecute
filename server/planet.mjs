@@ -83,6 +83,45 @@ function commerce(save,sites) {
 }
 
 // Only the private save contains contracts, farm contents, visits and meals.
+function hotelServices(inn,day,occupied) {
+  for (const key of ['served','stays','trip_day']) requireThat(inn[key]===undefined || integer(inn[key],0,key==='trip_day'?day:100000000))
+  const menu=inn.menu===undefined?0:inn.menu
+  const bath=inn.bath===undefined?0:inn.bath
+  requireThat(integer(menu,0,7) && integer(bath,0,inn.level>=2?2:0))
+  const costs=[3,6,5,0,4,7]
+  if (inn.prices!==undefined)
+    requireThat(Array.isArray(inn.prices) && inn.prices.length===6 && inn.prices.every((x,i)=>i===3?x===0:integer(x,costs[i]+1,30)))
+  if (inn.extras!==undefined) requireThat(Array.isArray(inn.extras) && inn.extras.length<=7 &&
+    inn.extras.every(r=>ints(r,7,0,100000000) && integer(r[0],1,day)))
+  if (inn.interiors!==undefined) {
+    requireThat(record(inn.interiors))
+    const keys=Array.from({length:[1,3,6,12][inn.level]},(_,i)=>String(201+100*Math.floor(i/3)+i%3))
+    for (const [room,d] of Object.entries(inn.interiors)) {
+      requireThat(keys.includes(room) && Array.isArray(d) && d.length===5 &&
+        integer(d[0],0,2) && integer(d[1],-250,250) && integer(d[2],-115,20) && integer(d[3],65,100))
+      requireThat(Array.isArray(d[4]) && d[4].length<=10 && d[4].every(o=>
+        Array.isArray(o) && o.length===5 && integer(o[0],0,8) && integer(o[1],0,1440) &&
+        integer(o[2],90,712) && integer(o[3],80,340) && integer(o[4],0,1)))
+    }
+  }
+  if (inn.trip!==undefined) {
+    requireThat(inn.trip_day===day && ints(inn.trip,3,0,1200) && inn.trip[2]>=480)
+    for (const who of inn.trip.slice(0,2)) {
+      requireThat(inn.pals.includes(who) && !occupied.has(who))
+      occupied.add(who)
+    }
+  }
+  for (const a of inn.guests) {
+    if (!record(a) || a.orders===undefined) continue
+    requireThat(record(a.orders))
+    for (const [slot,o] of Object.entries(a.orders)) {
+      requireThat(['0','1','2','3'].includes(slot) && ints(o,2,-1,30))
+      if (o[0]===-1 && o[1]===0) continue
+      requireThat((slot==='3'?[4,5]:[0,1,2]).includes(o[0]) && o[1]>costs[o[0]])
+    }
+  }
+}
+
 function village(save) {
   const v=save.village
   if (v===undefined) return
@@ -193,6 +232,7 @@ export function inspect(save) {
         new Set(inn.pals).size===inn.pals.length)
       requireThat(Array.isArray(inn.guests) && inn.guests.length+inn.pals.length<=[1,3,6,12][inn.level])
       requireThat(integer(inn.service??0,0,3))
+      hotelServices(inn,h.day,hospitality)
       for (const a of inn.guests) {
         if (record(a) && a.room!==undefined) {
           requireThat(integer(a.room,201,503) && [1,2,3].includes(a.room%100) &&

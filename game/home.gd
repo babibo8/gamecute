@@ -119,6 +119,7 @@ func arrive():
 
 const TESTS={
 	"--hotel-test":"hotel",
+	"--getaway-test":"getaway",
 	"--resort-test":"resort",
 	"--estate-test":"estate",
 	"--careers-test":"careers",
@@ -304,7 +305,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/hotel_ui.gd")
+const HUD=preload("res://game/getaway_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -418,6 +419,9 @@ func _input(e):
 			elif e.button_index==MOUSE_BUTTON_LEFT:
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
+		return
+	if ui.panel==ui.STUDIO:
+		ui.studio_input(e)
 		return
 	if ui.panel==ui.STAR:
 		ui.star_input(e)
@@ -667,6 +671,7 @@ func advance_clock(hours):
 		left-=elapsed
 		var village=town.money.village
 		village.reunion(self)
+		if floori(before*60.)!=floori(hour*60.): layout.Hotel.services(self,before)
 		if floor(hour)>floor(before):
 			if hour in [8.,14.] and town.money.morning(self,false,true,int(hour==14.)): settled=true
 			village.hourly(self,int(hour))

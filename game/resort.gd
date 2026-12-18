@@ -2,6 +2,7 @@ extends RefCounted
 
 # One register per lodge, attached to its plot like farm beds. Prices change
 # future bookings only. The guest list holds one receipt per occupied bed.
+const Extras=preload("res://game/hotel_services.gd")
 const Stay=preload("res://game/hotel_day.gd")
 const CAP=[1,3,6,12]
 const COST=[0,360,840,1680]
@@ -61,7 +62,7 @@ static func valid(h,seen):
 		if not integer(a.get("cost"),0,99) or not integer(a.get("zone"),0,2) or not integer(a.get("fare"),0,196): return false
 		if not a.get("origin") is String or a.origin.length()>10 or not a.get("shop") is String or a.shop.length()>40: return false
 		if not a.get("paid") is bool or a.paid!=(a.fare>0): return false
-	return Stay.valid_parties(h.guests)
+	return Stay.valid_parties(h.guests) and Extras.valid(h,CAP[h.level],seen)
 
 static func ledger(h,day):
 	if not h.book or h.book[0][0]!=day:
@@ -74,6 +75,7 @@ static func peak(day,z):
 
 static func demand(h,day,z):
 	var factor=.84+(.24 if peak(day,z) else 0.)+(h.rep-75)*.011+(36-h.price)*.019
+	factor+=.045*(Extras.stars(h)-1)
 	return clampi(roundi(CAP[h.level]*factor),0,CAP[h.level])
 
 static func quote(h,kind):
@@ -103,6 +105,7 @@ static func invited(g,who):
 
 static func invite(g,index,who):
 	var p=g.layout.plots[index]
+	if who in g.town.money.village.touring: return "伙伴正在旅行，回来后可以送回"
 	if built(p) and who in p[3].pals:
 		p[3].pals.erase(who)
 		return ""
@@ -167,6 +170,10 @@ static func book(g,index,kind,origin):
 	v.log_event(g,origin+"的 %d 位旅客入住"%count+TITLE[p[1]][h.level])
 	return ""
 
+static func services(g,before):
+	for p in g.layout.plots:
+		if built(p) and Extras.step(g,p[3],before): ledger(p[3],g.day)
+
 static func close_shift(g):
 	for p in g.layout.plots:
 		if not built(p): continue
@@ -174,7 +181,9 @@ static func close_shift(g):
 		if h.guests: h.service=int(h.staff[1]>=0)+2*int(h.staff[2]>=0)
 		h.staff.fill(-1)
 		h.pals.clear()
+		h.erase("trip")
 	g.town.money.village.hotel_jobs.clear()
+	g.town.money.village.touring.clear()
 
 static func checkout(g):
 	for p in g.layout.plots:
@@ -188,9 +197,19 @@ static func checkout(g):
 			var breakfast=(h.get("service",0)&2)!=0
 			var points=76+h.level*3+int(clean)*12+int(breakfast)*10-roundi((avg-36)*.86)
 			if h.guests.size()>3 and not clean: points-=18
+			var decorated=0
+			var orders=0
+			for a in h.guests:
+				if Extras.room_data(h,a.room)[4]: decorated+=1
+				for o in a.get("orders",{}).values():
+					if o[1]>0: orders+=1
+			points+=mini(8,decorated*2+orders)
+			h.stays=h.get("stays",0)+1
 			var comment="窗外的风景很美，下次还来！"
 			if avg>54: comment="房费有点贵，想等淡季再来。"
 			elif not clean and h.guests.size()>3: comment="客人好多，希望有人收拾房间。"
+			elif decorated: comment="房里的小摆设好可爱，想再住一晚！"
+			elif orders: comment="特色服务很贴心，下次还想再来！"
 			elif breakfast: comment="厨师做的莓果早餐真好吃！"
 			elif clean: comment="小窝很干净，睡得真香。"
 			h.rep=clampi(roundi(.55*h.rep+.45*points),0,100)

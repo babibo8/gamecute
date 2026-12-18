@@ -1,6 +1,7 @@
 extends "res://game/estate_ui.gd"
 
 const Inn=preload("res://game/resort.gd")
+const Club=Inn.Extras
 const SPA=[preload("res://assets/resort/forest.png"),preload("res://assets/resort/sea.png"),preload("res://assets/resort/cloud.png")]
 const DESK="酒店经营"
 var inn_tab=0
@@ -123,8 +124,8 @@ func dialog():
 	word(156,108,462,"Lv.%d   "%(h.level+1)+Inn.TITLE[z][h.level],29,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	word(626,108,564,"已留位 %d / %d     ·     口碑 %d     ·     %d 金币"%[n+h.pals.size(),cap,h.rep,g.coins],21,TEAL,HORIZONTAL_ALIGNMENT_RIGHT)
 	button("innClose",1232,82,56,48,"×",HONEY,INK,24)
-	for j in 5:
-		button("innTab"+str(j),154+229*j,160,215,54,["接待旅客","扩建酒店","员工排班","收支与评价","邀请伙伴"][j],TEAL if j==inn_tab else Color("f4dfbf"),WHITE if j==inn_tab else INK,21)
+	for j in 6:
+		button("innTab"+str(j),154+190*j,160,182,54,["接待旅客","扩建酒店","员工排班","收支与评价","结伴旅行","星级与服务"][j],TEAL if j==inn_tab else Color("f4dfbf"),WHITE if j==inn_tab else INK,21)
 	rect(154,243,407,408,25,Color("f6e2c3"))
 	var tier=mini(3,h.level+int(inn_tab==1))
 	if inn_tab==2:
@@ -141,7 +142,7 @@ func dialog():
 		if tier: draw_resort(tier-1,z,Rect2(200,259,316,308))
 		else: draw_icon(0,Rect2(208,254,300,310))
 		word(168,587,379,Inn.TITLE[z][tier],24)
-		word(164,622,386,Layout.REGIONS[z]+"   ·   可住 %d 位"%Inn.CAP[tier],18,BROWN)
+		word(164,622,386,"%d 星   ·   "%Club.stars(h)+Layout.REGIONS[z]+"   ·   可住 %d 位"%Inn.CAP[tier],18,BROWN)
 	match inn_tab:
 		0:
 			word(589,278,274,"每位基础房价",22)
@@ -174,16 +175,20 @@ func dialog():
 				elif Inn.candidates(g,z): button("innHire"+str(j),1046,y-14,192,55,"聘用至午夜",TEAL,WHITE,18)
 				if j<2: line(618,y+87,1245,y+87,GOLD,1)
 		3:
-			for j in 6: word(594+j*112,268,110,["日期","入住","房费","工资","扩建","净收"][j],18,BROWN)
+			for j in 8: word(590+j*85,268,83,["日期","房费","餐饮","温泉","材料","工资","建设","净收"][j],17,BROWN)
 			for i in h.book.size():
 				var r=h.book[i]
-				var data=[str(r[0])+" 日",r[4],r[1],-r[2],-r[3],r[1]-r[2]-r[3]]
-				for j in 6: word(594+j*112,311+i*39,110,data[j],18,TEAL if j==5 else INK)
+				var e=Club.totals(h,r[0])
+				var data=[str(r[0])+" 日",r[1],e[1],e[2],-e[3],-r[2],-r[3]-e[4],r[1]-r[2]-r[3]+e[1]+e[2]-e[3]-e[4]]
+				for j in 8: word(590+j*85,311+i*39,83,data[j],17,TEAL if j==7 else INK)
 			if not h.book: word(600,408,661,"还没有入住记录",21,BROWN)
 			rect(606,573,646,72,15,Color("f6e2c3"))
 			word(615,607,628,h.review if h.review!="" else "客人会在次日退房后留下评价",18)
 		4:
-			word(598,277,660,"在本地选几位伙伴一起玩   ·   已邀请 %d 位"%h.pals.size(),21,TEAL)
+			var pair="请先邀请两位伙伴"
+			if h.pals.size()>=2: pair=FRIENDS.NAMES[h.pals[0]]+"  ×  "+FRIENDS.NAMES[h.pals[1]]
+			word(591,269,336,pair,21,TEAL)
+			button("goTrail",936,241,316,53,"跟随旅伴" if h.has("trip") else "结伴出发   ·   3 小时",TEAL,WHITE,20)
 			var locals=g.friends.locals(z)
 			var slot=0
 			for who in 9:
@@ -192,11 +197,11 @@ func dialog():
 				var y=313+floori(slot/3.)*105
 				slot+=1
 				var chosen=who in h.pals
-				var label="送回" if chosen else ("邀请" if who in off_duty(z) else "忙碌")
+				var label="旅行中" if who in neighborhood().touring else "送回" if chosen else ("邀请" if who in off_duty(z) else "忙碌")
 				button("innPal"+str(who),x,y,205,93,"",TEAL if chosen else Color("f4dfbf"))
 				paint_actor(Crew.resting(who,tick),Vector2(x+47,y+45),89)
 				word(x+91,y+34,104,FRIENDS.NAMES[who],18,WHITE if chosen else INK)
 				word(x+91,y+63,104,label,16,FACE if chosen else BROWN)
 			if slot==0: word(600,421,652,"用星铃电梯带伙伴到这里来吧",20)
-	var guide=["9 至 22 点可入住，次日 9 点退房。降价能吸引更多客人，调价只影响新订单。","酒店会占用更多土地，升级前请留出空地。","工资即时发放，员工当天不会再去其他店铺上班。","最近七个营业日的净收已扣除工资和扩建费用。","免费做客到午夜，每位留一个床位，忙碌时会暂时离开。再点一次可送回。"]
+	var guide=["9 至 22 点可入住，次日 9 点退房。降价能吸引更多客人，调价只影响新订单。","酒店会占用更多土地，升级前请留出空地。","工资即时发放，员工当天不会再去其他店铺上班。","建设包括装修及扩建。净收已扣除材料、工资和建设费用。","每天 8 至 20 点可组织一次旅行。前两位受邀伙伴同行，免费留床至午夜。"]
 	word(155,704,1130,inn_hint if inn_hint!="" else guide[inn_tab],20,TEAL if inn_hint!="" else BROWN)

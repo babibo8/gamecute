@@ -194,7 +194,7 @@ func recruitment():
 		if not busy and job==i: word(x+130,y+24,38,"✦",23,Color("db8b2f"))
 		paint_actor(Crew.resting(j,tick),Vector2(x+88,y+54),109. if j in [3,4,5] else 101.)
 		word(x,y+113,178,FRIENDS.NAMES[j],20)
-		var reason="赴约中" if g.town.money.village.trip_member(j) else ("值班中" if g.town.money.busy(j) else "休假中")
+		var reason="旅行中" if j in g.town.money.village.touring else "赴约中" if g.town.money.village.trip_member(j) else ("值班中" if g.town.money.busy(j) else "休假中")
 		word(x,y+142,178,reason if busy else "%s   ·   %d 金币 / 时"%[JOB_LABELS[job],store().rate(i,j)],16,TINT[job])
 	word(183,710,561,"✦  擅长本店的精灵备货更快，职业升级还会进一步提速",16,BROWN)
 	rect(773,165,482,544,24,PAPER,Color("efd9b0"),2)

@@ -201,7 +201,7 @@ func weekly_report():
 		for k in 7:
 			word(184+k*153,y,149,data[k],19,TEAL if k==6 and net>=0 else (CORAL if k and data[k]<0 else INK))
 	word(194,637,1056,"近七天经营净收  %d     ·     整栋升级支出  %d     ·     扣除升级后  %d"%[total,invested,total-invested],21,TEAL)
-	word(196,690,1050,"累计设施净收 %d   /   累计整栋升级 %d      ·      酒店只计房费减工资，建设与个人消费另计。"%[e.receipts-e.expenses,e.investment],17,BROWN)
+	word(196,690,1050,"累计设施净收 %d   /   累计整栋升级 %d      ·      酒店含房费与服务净收，扣工资及装修，扩建另计。"%[e.receipts-e.expenses,e.investment],17,BROWN)
 
 func album_page():
 	var a=circle_id
@@ -393,6 +393,7 @@ func watch_step():
 	var next="散步"
 	if g.commute.trips.has(watch_id): next="出行"
 	elif bank.village.trip_member(watch_id) and bank.village.meet.sat: next="聚餐"
+	elif watch_id in bank.village.touring: next="结伴旅行"
 	elif bank.village.hotel_jobs.has(watch_id): next="酒店值班"
 	elif job: next="上班"
 	elif p: next="在家"
@@ -408,10 +409,10 @@ func watch_step():
 	release_suite()
 	tracker=-1
 	match next:
-		"酒店值班":
+		"酒店值班","结伴旅行":
 			for j in range(4,g.layout.plots.size()):
 				var hotel=g.layout.plots[j]
-				if Layout.Hotel.built(hotel) and watch_id in hotel[3].staff:
+				if Layout.Hotel.built(hotel) and (watch_id in hotel[3].staff or watch_id in hotel[3].get("trip",[])):
 					open_world()
 					region(hotel[1])
 					enter_room(j)

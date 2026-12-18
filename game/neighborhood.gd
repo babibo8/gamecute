@@ -21,6 +21,7 @@ var meet={}
 var last_date=0
 const Hotel=Map.Hotel
 var hotel_jobs={}
+var touring=[]
 var guest={}
 var last_guest=0
 var contact=""
@@ -110,7 +111,7 @@ func contract_for(who):
 	return ""
 
 func sign(t,i,who):
-	if hotel_jobs.has(who) or not t.level[i] or contract_for(who)!="" or morale[who]<30: return false
+	if who in touring or hotel_jobs.has(who) or not t.level[i] or contract_for(who)!="" or morale[who]<30: return false
 	var s=site(t,i)
 	if s.contract>=0: return false
 	s.contract=who
@@ -143,7 +144,7 @@ func trip_member(who):
 	return not meet.is_empty() and who in meet.ids
 
 func unavailable(who,day):
-	if trip_member(who) or hotel_jobs.has(who): return true
+	if who in touring or trip_member(who) or hotel_jobs.has(who): return true
 	var k=contract_for(who)
 	return k!="" and sites[k].rest==day
 
@@ -285,6 +286,7 @@ func gift(g):
 
 func bind_hotels(g):
 	hotel_jobs.clear()
+	touring.clear()
 	var legacy=-1
 	var latest={}
 	for j in range(4,g.layout.plots.size()):
@@ -296,6 +298,7 @@ func bind_hotels(g):
 			for a in p[3].guests:
 				if not latest or a==guest: latest=a
 			Hotel.Stay.migrate(p[3],g.day)
+			if p[3].has("trip"): touring.append_array(p[3].trip.slice(0,2))
 		elif p[0]==0 and p.size()==3 and guest and p[1]==guest.zone: legacy=j
 	if not latest and guest and legacy>=0:
 		# The old single booking was paid on arrival.
