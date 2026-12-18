@@ -2,15 +2,15 @@ extends RefCounted
 
 # Pre-rendered Cycles poses. Use distance to drive planted feet, and elapsed
 # time for strokes, ear movements and the anticipation of a jump.
-const COUNTS={"sip":18,"book":18,"nap":14,"idle":10,"blink":3,"cheer":17,"work":21,"turn":5,"move":12,"knead":16,"arrange":18,"shelve":18}
+const COUNTS={"sip":18,"book":18,"nap":14,"idle":10,"blink":3,"cheer":17,"work":21,"turn":5,"move":12,"knead":16,"arrange":18,"shelve":18,"brew":16,"stir":16,"polish":16}
 const TEMPO=[.92,1.02,1.19,1.05,.79,.97,1.29,.94,1.12]
 const FEET=[.908,.886,.852,.733,.728,.74,.87,.87,.867]
 # Compensate the camera framing used for wide tails, keeping the root on
 # the path while the animal turns. Mirrors reverse the offset as well.
 const PIVOT_X=[0.,0.,.54/3.66,.314/3.81,.314/4.08,.314/3.95,0.,0.,.20/3.52]
 const STRIDE=[.983/3.19,.983/3.59,.983/3.66]
-const CRAFTS=["knead","arrange","shelve"]
-const TASKS=["揉面团","插花","整理书架"]
+const CRAFTS=["knead","arrange","shelve","brew","stir","polish"]
+const TASKS=["揉面团","插花","整理书架","搅拌奶咖","拌面","给木凳上蜡"]
 static var cache={}
 static var loaded_crafts=[]
 
@@ -21,7 +21,7 @@ static func craft(i,job,remaining):
 	if is_zero_approx(fposmod(remaining,.25)): u=0.
 	var clip=CRAFTS[job]
 	var frame_number=roundi((COUNTS[clip]-1)*clampf((u-.04)/.79,0.,1.))
-	if job==0: frame_number=roundi(u*COUNTS[clip]*2.)%COUNTS[clip]
+	if job==0 or job>=3: frame_number=roundi(u*COUNTS[clip]*2.)%COUNTS[clip]
 	return frame(i,clip,frame_number)
 
 

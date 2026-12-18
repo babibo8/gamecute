@@ -240,7 +240,7 @@ def pose(i,root,head,joints,clip,j,n,bench):
                          look*(idle+1.25*happy)-.098*wave+.084*work-.085*flutter,
                          -.108*idle-.121*work-.069*wave+.09*happy)
     head.location.z=1.715+.044*idle-.059*work+.083*lift-.057*dip
-    hands=bench.pose(clip,j/n if clip=='knead' else t,head)
+    hands=bench.pose(clip,j/n if clip in ('knead','brew','stir','polish') else t,head)
     # Close about the eye line; the lids meet in an embroidered arc.
     resting,opening=bench.evening.pose(i,clip,t,head,root)
     if resting: hands=resting
@@ -255,7 +255,7 @@ def pose(i,root,head,joints,clip,j,n,bench):
         lead=k==(-1 if i in (0,2,4,7) else 1)
         reach=envelope(t,.0 if lead else .037,.21 if lead else .25,.81 if lead else .79,1.) if clip=='work' else 0.
         if hands:
-            reach=1. if resting or clip=='knead' else envelope(t,-.05,.145,.81,1.02)
+            reach=1. if resting or clip in ('knead','brew','stir','polish') else envelope(t,-.05,.145,.81,1.02)
         joy=envelope(t,.10 if lead else .17,.35 if lead else .42,.68 if lead else .58,1.) if clip=='cheer' else 0.
         if clip=='nap': idle=.73*u
         if s+'Ear' in joints:

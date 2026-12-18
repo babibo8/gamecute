@@ -8,7 +8,7 @@ from mathutils import Vector
 import numpy as np
 from sculpt import vec, rings, ramp
 
-LENGTH={'knead':16,'arrange':18,'shelve':18}
+LENGTH={'knead':16,'arrange':18,'shelve':18,'brew':16,'stir':16,'polish':16}
 GOLD='ffbe53'
 
 
@@ -69,7 +69,42 @@ class Bench:
             for node in (fixed,active):
                 node.scale=(self.size,)*3
                 node.location=(0,-.96,self.floor)
-            if job=='knead':
+            if job in ('brew','stir'):
+                cafe=job=='brew'
+                w=.302 if cafe else .43
+                o(base,(-.12,.035,0),(w+.083,.038,w+.083),'fff1ce')
+                o(base,(-.12,.19,0),(w,.178,w),'308c7b' if cafe else 'b32921',taper=-.32)
+                o(base,(-.12,.304,0),(w,.039,w),'ffcf7e')
+                o(base,(-.12,.327,0),(w*.91,.021,w*.91),'82451d' if cafe else 'df7425')
+                if cafe:
+                    o(base,(-.12,.195,.29),(.075,.075,.018),'ffcc79')
+                    a=np.linspace(0,tau,32)
+                    r.tube(base,vec(-.40+.145*np.cos(a),.183+.116*np.sin(a),0*a),.036,'2c7967')
+                    for k in range(3):
+                        o(base,(-.2+k*.065,.348,.092),(.063,.012,.040),'fff2cc',k*.3)
+                else:
+                    for j in range(5):
+                        a=np.linspace(-1.9,1.9,26)
+                        r.tube(base,vec(-.16+.23*np.sin(a),.343+.014*np.sin(4*a+j),.06+.045*np.cos(a*2)+.046*(j-2)),.014,'ffe287')
+                    o(base,(-.31,.357,.082),(.122,.038,.135),'ffedd2')
+                    o(base,(-.31,.389,.082),(.074,.031,.078),'ffb215')
+                    for k in range(4):
+                        o(base,(-.33+k*.15,.361,-.145),(.045,.018,.048),'73ac38')
+                t=np.linspace(0,1,14)
+                for dx in ([0] if cafe else [-.039,.039]):
+                    r.tube(prop,vec(dx+.375*t,.46*t,t*0),.023,GOLD if cafe else '732a19')
+                    o(prop,(dx+.375,.46,0),(.034,.036,.032),'ffe885')
+            elif job=='polish':
+                for x in (-.36,.36):
+                    for z in (-.16,.16):
+                        o(base,(x,.104,z),(.064,.144,.064),'ae5124')
+                box(r,base,(0,.234,0),(.47,.092,.265),'b55920')
+                box(r,base,(0,.296,0),(.5,.05,.28),'ffb64c')
+                for x in (-.3,0,.3):
+                    o(base,(x,.218,.257),(.026,.026,.012),'ffe6ac')
+                box(r,prop,(0,0,0),(.188,.062,.164),'34a598')
+                box(r,prop,(0,.057,0),(.148,.033,.128),'a1f7d5')
+            elif job=='knead':
                 box(r,base,(0,-.033,0),(.91,.046,.354),'b9622e')
                 box(r,base,(0,.002,0),(.895,.019,.35),'efb364')
                 rng=np.random.default_rng(317)
@@ -122,6 +157,23 @@ class Bench:
             pitch+=.087*pulse
             hands=[wrist(k*(.245+.084*pulse)+.088*lean,.348*h+.125-.046*k*lean,.88+.064*pulse)
                    for k in (-1,1)]
+        elif clip in ('brew','stir','polish'):
+            phase=tau*t
+            if clip=='polish':
+                x=.055+.263*cos(phase)
+                y=.402
+                z=.988+.077*sin(phase)
+                right=wrist(x,y+.128,z-.122)
+            else:
+                x=.02+.103*sin(phase)
+                y=.297+.025*sin(phase*2)
+                z=.974+.109*cos(phase)
+                right=wrist(x+.347,y+.353,z-.098)
+            prop.location=(x*size,-z,self.floor+y*size)
+            head.rotation_euler.y+=.088*sin(phase-.47)
+            head.rotation_euler.z+=.106*cos(phase)
+            head.location.z-=.021*cos(phase*2)
+            hands=[wrist(-.491,.276,.824),right]
         elif clip=='arrange':
             carry=float(ramp((t-.11)/.55))
             place=float(ramp((t-.58)/.25))
