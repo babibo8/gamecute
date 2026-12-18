@@ -67,10 +67,10 @@ func _init():
 	for k in 5: plots.append([22,0,Vector2(676+42*k,622+12*k)])
 
 func has_apartments():
-	return plots.any(func(p): return p[0]==APARTMENT)
+	return plots.any(func(p): return Flats.residential(p))
 
 func pending_rent():
-	return plots.any(func(p): return p[0]==APARTMENT and Flats.due(p[3]))
+	return plots.any(func(p): return Flats.residential(p) and Flats.due(p[3]))
 
 func extent(z=zone):
 	return BASE*sides[z]
@@ -94,6 +94,12 @@ func restore(cfg):
 	if not sizes is Array or sizes.size()!=3: return
 	for n in sizes:
 		if not n is int or n<1 or n>MAX_SIDE: return
+	var tiers={}
+	var records=cfg.get_value("world","grades",[])
+	if records is Array:
+		for a in records:
+			if a is Array and a.size()==2 and a[0] is int and a[1] is int and a[1] in [1,2]:
+				tiers[a[0]]=a[1]
 	var hotel_workers={}
 	var residents={}
 	var ids={}
@@ -104,8 +110,13 @@ func restore(cfg):
 		if not item[0] is int or item[0]<0 or item[0]>=LABELS.size(): return
 		if not item[1] is int or item[1]<0 or item[1]>2: return
 		if i<4 and item[0]!=i: return
-		if item[0]==APARTMENT:
-			if item.size()!=4 or not Flats.valid(item[3],residents,cfg.has_section("postcard")): return
+		if item[0]==APARTMENT or i==0:
+			var minimum=tiers.get(i,0)*Flats.PAGE
+			var count=item[3].size() if item.size()==4 and item[3] is Array else 0
+			if i==0:
+				if item.size()==4 and (count==0 or count!=minimum): return
+			elif count<1 or (count>3 and (count<=minimum or count>minimum+3)): return
+			if count and not Flats.valid(item[3],residents,cfg.has_section("postcard")): return
 		elif i>=4 and Hotel.built(item):
 			if not Hotel.valid(item[3],hotel_workers): return
 		elif item[0]==FARM:
@@ -129,13 +140,14 @@ func restore(cfg):
 	plots=loaded.duplicate(true)
 	home_level=0
 	additions.clear()
-	var records=cfg.get_value("world","grades",[])
-	if records is Array:
-		for a in records:
-			if not a is Array or a.size()!=2 or not a[0] is int or not a[1] is int or a[1] not in [1,2]: continue
-			if a[0]==0: home_level=a[1]
-			elif a[0]>=4 and a[0]<plots.size() and plots[a[0]][0]==APARTMENT:
-				additions.append([plots[a[0]][3],a[1]])
+	for j in tiers:
+		if j==0: home_level=tiers[j]
+		elif j>=4 and j<plots.size() and plots[j][0]==APARTMENT:
+			additions.append([plots[j][3],tiers[j]])
+		else: continue
+		# v0.25 kept only the visual grade. Supply its missing rooms once.
+		if plots[j].size()==3 or (j!=0 and plots[j][3].size()<=3):
+			for n in tiers[j]: Flats.add_wing(plots[j],cfg.has_section("postcard"))
 	next_branch=1
 	for id in ids: next_branch=maxi(next_branch,id+1)
 	for j in range(4,plots.size()):
@@ -319,6 +331,7 @@ func expansion_space(index,box):
 
 func improve(index):
 	if permit(index)!="": return false
+	Flats.add_wing(plots[index])
 	if index==0: home_level+=1
 	else:
 		var units=plots[index][3]

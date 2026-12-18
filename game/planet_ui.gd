@@ -461,6 +461,7 @@ func draw_tour():
 		var active=panel=="" if j==0 else panel!="" and g.layout.zone==j-1
 		button("viewZone"+str(j),430+155*j,22,146,48,["公寓","雪松森林","珊瑚海","云上花园"][j],TEAL if active else FACE,WHITE if active else INK,19)
 	button("returnHome",1238,22,176,48,"返回我的星球",FACE,INK,18)
+	if panel=="" and g.layout.home_level: button("tourAnnex",1060,22,155,48,"公寓侧翼",TEAL,WHITE,18)
 	if panel!="屋内":
 		rect(465,745,510,45,23,SKY)
 		word(465,767,510,"只读参观   ·   点建筑进入，滚轮缩放，拖动查看",17,WHITE)
@@ -493,7 +494,11 @@ func tour_input(e):
 		else:
 			focus-=e.relative/magnify
 			limit_view()
-	if (id=="showBlock" or id.begins_with("unit")) and in_apartment(): act(id)
+	if id=="tourAnnex":
+		open_world()
+		region(g.layout.plots[0][1])
+		enter_room(0)
+	if (id=="showBlock" or id.begins_with("unit") or id.begins_with("wingPage")) and in_apartment(): act(id)
 	if id.begins_with("viewZone"): release_suite()
 	if id=="outRoom":
 		resume_view()

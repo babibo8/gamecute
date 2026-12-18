@@ -49,7 +49,7 @@ func note(p,g,text):
 func sync(g):
 	var present={}
 	for plot in g.layout.plots:
-		if plot[0]!=Flats.KIND: continue
+		if not Flats.residential(plot): continue
 		for level in plot[3].size():
 			var row=plot[3][level]
 			var who=row[Flats.TENANT]

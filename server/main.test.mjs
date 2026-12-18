@@ -282,3 +282,25 @@ test('resort visits show only the chosen exterior and grade, while the household
     assert.throws(()=>inspect(state),/invalid_save/)
   }
 })
+
+test('annex rooms follow the upgrade, share the tenant pool and expose no lease terms',()=>{
+  const s=structuredClone(save)
+  const vacant=()=>[0,-1,0,0,0,0]
+  const west=Array.from({length:6},vacant)
+  west[5]=[2,7,150,3,3,2]
+  s.world.plots[0].push(west)
+  const units=Array.from({length:9},vacant)
+  units[8]=[1,8,150,7,7,2]
+  s.world.plots.push([26,2,[500,490],units])
+  s.world.grades=[[0,2],[4,2]]
+  const {view}=inspect(s)
+  assert.deepEqual(view.plots[0][4][5],[2,7])
+  assert.deepEqual(view.plots[4][4][8],[1,8])
+  for (const row of s.world.grades) {
+    row[1]=1
+    assert.throws(()=>inspect(s),/invalid_save/)
+    row[1]=2
+  }
+  units[8][1]=7
+  assert.throws(()=>inspect(s),/invalid_save/)
+})

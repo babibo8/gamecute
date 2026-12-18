@@ -22,7 +22,7 @@ static func encode(g):
 		if Map.Hotel.built(item):
 			extra=[{"level":item[3].level}]
 			if item[3].get("skin",0): extra[0].skin=item[3].skin
-		if item[0]==Map.APARTMENT: extra=[item[3].map(func(r): return Map.Flats.display(r))]
+		if Map.Flats.residential(item): extra=[item[3].map(func(r): return Map.Flats.display(r))]
 		plots.append([item[0],item[1],item[2].x,item[2].y]+extra)
 	return pack({"name":g.planet.name,"rank":g.planet.level(),"hour":g.hour,"tenants":g.tenants,
 		"themes":g.themes,"level":g.town.level,"position":g.town.position,"decor":g.town.decor,
@@ -108,8 +108,8 @@ static func validate(d,private_save=false):
 		var edge=Map.BASE*sides[int(item[1])]
 		if not number(item[2],0,edge.x) or not number(item[3],0,edge.y): return null
 		var plot=[int(item[0]),int(item[1]),Vector2(item[2],item[3])]
-		if plot[0]==Map.APARTMENT:
-			if item.size()!=5 or not item[4] is Array or item[4].size() not in [1,2,3]: return null
+		if plot[0]==Map.APARTMENT or (placed.is_empty() and item.size()==5):
+			if item.size()!=5 or not item[4] is Array or item[4].is_empty() or item[4].size()>9: return null
 			var units=[]
 			for row in item[4]:
 				var width=6 if private_save else 2

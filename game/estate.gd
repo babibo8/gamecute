@@ -50,7 +50,7 @@ func occupancy(g,j,due=false):
 	if j==0:
 		for i in g.tenants:
 			if g.leases.remaining[i]!=0 and (not due or g.day>=g.leases.first_day[i]): n+=1
-	else:
+	if Map.Flats.residential(g.layout.plots[j]):
 		for r in g.layout.plots[j][3]:
 			if r[4]>0 and (not due or g.day>=r[5]): n+=1
 	return n

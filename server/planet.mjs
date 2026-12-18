@@ -257,8 +257,8 @@ export function inspect(save) {
     requireThat(integer(kind,0,36) && integer(zone,0,2) && (i===kind || i>=4))
     requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
     if (kind===25) stops[zone]++
-    if (kind===26) {
-      requireThat(Array.isArray(row[3]) && range(row[3].length,1,3))
+    if (kind===26 || (i===0 && row.length===4)) {
+      requireThat(Array.isArray(row[3]) && range(row[3].length,1,9))
       const units=row[3].map((unit,floor)=>{
         requireThat(Array.isArray(unit) && [6,7].includes(unit.length) && ints(unit.slice(0,6),6,-1,1000001))
         if (unit.length===7) {
@@ -269,9 +269,9 @@ export function inspect(save) {
         requireThat(integer(style,0,2) && integer(who,-1,8))
         if (who===-1) requireThat(unit.slice(2,6).every(n=>n===0))
         else {
-          const base=[80,110,150][floor], slot=[3,7,14].indexOf(term)
+          const base=[80,110,150][floor%3], slot=[3,7,14].indexOf(term)
           requireThat(slot>=0 && rate%5===0 && rate>=base-30 &&
-            rate<=base+[[0,5,15],[5,15,0],[20,10,0]][floor][slot]+15)
+            rate<=base+[[0,5,15],[5,15,0],[20,10,0]][floor%3][slot]+15)
           requireThat(range(left,0,term) && range(next,1,h.day+1) && !residents.has(who))
           residents.add(who)
         }
@@ -366,6 +366,15 @@ export function inspect(save) {
     requireThat(Array.isArray(row) && row.length===2 && integer(row[0],0,plots.length-1) &&
       (row[0]===0 || plots[row[0]][0]===26) && integer(row[1],1,2) && !upgraded.has(row[0]))
     upgraded.add(row[0])
+  }
+  // Legacy grades have no annex rooms until their first client load.
+  const tiers=new Map(grades)
+  for (const [index,plot] of plots.entries()) {
+    if (index!==0 && plot[0]!==26) continue
+    const extra=(tiers.get(index)??0)*3
+    const count=plot[4]?.length??0
+    if (index===0) requireThat(count===0 || count===extra)
+    else requireThat(count<=3 || (count>extra && count<=extra+3))
   }
   const estate=save.estate
   if (estate!==undefined) {

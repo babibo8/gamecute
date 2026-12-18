@@ -4,6 +4,7 @@ const OUTSIDE=preload("res://assets/world/outdoors.png")
 const PAGES=["整栋升级","经营周报","伙伴相册","农庄","郊游"]
 var block_id=0
 var old_unit=0
+var from_annex=false
 var field_plot=-1
 var circle_id=0
 var activity_id=0
@@ -17,6 +18,11 @@ var cast_at=-1.
 func bar():
 	super.bar()
 	button("album20",174,742,155,43,"伙伴相册",FACE,INK,18)
+	if g.layout.home_level:
+		var vacant=g.layout.plots[0][3].filter(func(r):return r[1]<0).size()
+		button("annex",174,688,155,43,"侧翼 · %d 空房"%vacant if vacant else "查看侧翼",TEAL,WHITE,17)
+	elif g.tenants==3:
+		button("upgradeMain",174,688,155,43,"升级加 3 间",TEAL,WHITE,17)
 	button("weekly",1101,742,156,43,"经营周报",FACE,INK,18)
 
 func panel_bounds():
@@ -24,7 +30,7 @@ func panel_bounds():
 	return super.panel_bounds()
 
 func back_home():
-	if block_id:
+	if block_id or from_annex:
 		release_suite()
 		panel="屋内"
 		enter_room(block_id)
@@ -51,6 +57,7 @@ func act(id):
 		watch_id=-1
 		tracker=-1
 	if id in ["upgradeMain","upgradeFlat"]:
+		from_annex=id=="upgradeFlat" and indoor==0
 		block_id=indoor if id=="upgradeFlat" else 0
 		old_unit=level_index
 		panel="整栋升级"
@@ -66,6 +73,7 @@ func act(id):
 		super.act(id)
 		return
 	match id:
+		"annex": open_annex()
 		"exit20":
 			if panel=="整栋升级": back_home()
 			elif panel in ["农庄","郊游"]: resume_view()
@@ -77,11 +85,11 @@ func act(id):
 				return
 			if not block_id: g.update_home()
 			back_home()
-			var floors=stories if block_id else g.rooms
+			var floors=stories if (block_id or from_annex) else g.rooms
 			for j in floors.size(): floors[j].veranda.unfold(j*.09)
 			floors[0].roof_trim.unfold(floors.size()*.09)
 			g.chimes.ding([523,659,784,1047])
-			notify(Layout.ESTATE_NAMES[g.layout.grade(block_id)]+"建成啦")
+			notify(Layout.ESTATE_NAMES[g.layout.grade(block_id)]+"建成啦，新增 3 间可出租房间")
 			g.save()
 		"oldFriend","newFriend": circle_id=posmod(circle_id+(1 if id=="newFriend" else -1),9)
 		"meetNow": begin_watch(circle_id)
@@ -161,7 +169,9 @@ func estate_card():
 	var w=548
 	word(x,232,w,"Lv.%d   %s"%[next+1,Layout.ESTATE_NAMES[next]],32,TEAL)
 	word(x,289,w,"双侧花廊  ·  玫瑰栏杆  ·  露台灯串" if next==1 else "玻璃暖房  ·  软垫茶座  ·  报时钟楼",21)
-	word(x,334,w,"整栋宽度  +%d%%     ·     在租 %d 间"%[[0,32,55][next],n],18,BROWN)
+	var rooms_now=g.floors+3*level if block_id==0 else g.layout.plots[block_id][3].size()
+	var count="已建 %d 间   ·   在租 %d 间"%[rooms_now,n] if level==2 else "新增 3 间   ·   %d → %d 间   ·   在租 %d 间"%[rooms_now,rooms_now+3,n]
+	word(x,334,w,count,21,Color("a94e46"))
 	rect(x,372,w,157,19,Color("f4e2c5"))
 	var service=Layout.SERVICES[next]
 	var fee=Layout.UPKEEP[next]
@@ -171,7 +181,8 @@ func estate_card():
 	var msg="住满后再升级更划算" if extra<=0 else "每天多收 %d   ·   约 %d 天收回投入"%[extra,ceili(float(Layout.INVEST[next])/extra)]
 	word(x,493,w,msg if level<2 else "设施已全部开放",17,BROWN)
 	word(x,571,w,"原租金、剩余租期和家具位置都保留",18,BROWN)
-	if reason!="": word(x,645,w,reason,21,TEAL)
+	if level==2 and block_id==0: button("annex",x+14,611,w-28,65,"进入侧翼管理房间",TEAL,WHITE,21)
+	elif reason!="": word(x,645,w,reason,21,TEAL)
 	else: button("renovate",x+14,611,w-28,65,"确认升级    −%d 金币"%Layout.INVEST[next],TEAL,WHITE,23)
 
 func weekly_report():
@@ -431,7 +442,7 @@ func watch_step():
 		"在家":
 			for j in range(4,g.layout.plots.size()):
 				var plot=g.layout.plots[j]
-				if plot[0]==Layout.APARTMENT and is_same(plot[3],p.block):
+				if Flats.residential(plot) and is_same(plot[3],p.block):
 					open_world()
 					region(plot[1])
 					enter_room(j)

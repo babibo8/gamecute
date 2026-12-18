@@ -76,7 +76,7 @@ func route(g,who,job,back,elapsed=0.):
 	var origin=m.plots[0][2] if m.plots[0][1]==zone else Vector2(680+who%3*63,604)
 	var shop=null
 	for plot in m.plots:
-		if plot[0]==Map.APARTMENT:
+		if Map.Flats.residential(plot):
 			for row in plot[3]:
 				if row[1]==who:
 					origin=plot[2]
@@ -153,7 +153,7 @@ func advance(g,dt):
 		if trip.has("peer") and trip.time<.40 and trip.time+dt>=.40:
 			var other=trip.peer
 			if who<other and trips.has(other) and trips[other].get("peer",-1)==who:
-				var what=occasion(g,who,other,trip.target[0])
+				var what=occasion(g,who,other,Map.APARTMENT if Map.Flats.residential(trip.target) else trip.target[0])
 				g.estate.remember(g,who,other,what)
 				g.town.money.village.log_event(g,g.friends.NAMES[who]+"和"+g.friends.NAMES[other]+what)
 				g.town.receipts_changed=true
@@ -252,7 +252,7 @@ func restore(g,cfg):
 
 func doorstep(g,who,z):
 	for p in g.layout.plots:
-		if p[0]==Map.APARTMENT and p[1]==z and p[3].any(func(r):return r[1]==who): return p[2]
+		if Map.Flats.residential(p) and p[1]==z and p[3].any(func(r):return r[1]==who): return p[2]
 	if g.layout.plots[0][1]==z: return g.layout.plots[0][2]
 	for p in g.layout.plots:
 		if p[1]==z and p[0] in [16,21,Map.LIFT]: return p[2]
@@ -267,7 +267,7 @@ func start_stroll(g,who,peer,p,elapsed=0.):
 	if trips.has(who) or g.town.money.busy(who) or g.town.money.home_region(g,who)!=p[1]: return false
 	var home=doorstep(g,who,p[1])
 	var curve=path(g.layout,p[1],home,p[2])
-	var host=home==p[2] and p[0]==Map.APARTMENT and peer>=0
+	var host=home==p[2] and Map.Flats.residential(p) and peer>=0
 	if host:
 		var guest_path=path(g.layout,p[1],doorstep(g,peer,p[1]),p[2])
 		if not guest_path: return false
@@ -315,9 +315,9 @@ func strolls(g,clock):
 		for p in g.layout.plots:
 			if p[1]!=z: continue
 			if p[0] in [7,8,14,18,19,20,34,Map.PARK] or (p[0]==0 and Map.Hotel.built(p)): spots.append(p)
-			if clock==16 and p[0]==Map.APARTMENT and pool.size()>1:
-				var hosts=pool.filter(func(w):return doorstep(g,w,z)==p[2])
-				var guests=pool.filter(func(w):return w not in hosts)
+			if clock==16 and Map.Flats.residential(p) and pool.size()>1:
+				var hosts=pool.filter(func(w):return p[3].any(func(row):return row[1]==w))
+				var guests=pool.filter(func(w):return w not in hosts and doorstep(g,w,z)!=p[2])
 				if hosts and guests and start_stroll(g,guests[0],hosts[0],p):
 					if start_stroll(g,hosts[0],guests[0],p):
 						spots.clear()
@@ -355,6 +355,6 @@ func sample_stroll(who,t):
 	if t.host: action="回家" if back else "等朋友"
 	if pause:
 		left=who>t.peer
-		action="小憩" if t.peer<0 else ("串门" if t.target[0]==Map.APARTMENT else ("约会" if t.date else "送礼"))
+		action="小憩" if t.peer<0 else ("串门" if Map.Flats.residential(t.target) else ("约会" if t.date else "送礼"))
 	return {"zone":t.start,"pos":point,"left":left,"frame":Crew.step_index(who,progress,length,size,8.8),
 		"size":size,"action":action,"ride":false,"collecting":pause or t.host,"goods":-1,"peer":t.peer,"pose":(t.time-.4)*5.}

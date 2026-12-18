@@ -96,7 +96,7 @@ func end_room(accept):
 		place_lens(1.)
 		if accept:
 			g.chimes.ding([659,784,988])
-			notify("%d 楼家具已布置好"%(level_index+1))
+			notify(floor_label(level_index)+"家具已布置好")
 			g.save()
 		queue_redraw()
 		return
@@ -156,12 +156,12 @@ func design_action(id):
 			clear_piece()
 
 func project(p,y=0.):
-	if suite_edit: return suite_to_screen(Vector3(p.x,level_index*g.H+y,p.y))
+	if suite_edit: return suite_to_screen(Vector3(p.x,(level_index%3)*g.H+y,p.y))
 	return g.camera.unproject_position(Vector3(p.x,selected*g.H+y,p.y))
 
 func coords(k,mouse):
 	var camera=lens if suite_edit else g.camera
-	var index=level_index if suite_edit else selected
+	var index=level_index%3 if suite_edit else selected
 	var screen=mouse*Vector2(suite_view.size)/Layout.BASE if suite_edit else mouse
 	var ray=camera.project_ray_normal(screen)
 	var a=camera.project_ray_origin(screen)-Vector3.UP*g.H*index
@@ -263,7 +263,7 @@ func _draw():
 	if suite_edit: draw_texture_rect(suite_view.get_texture(),Rect2(Vector2.ZERO,Layout.BASE),false)
 	var dark=Color("492b2ae8")
 	rect(38,17,1364,62,24,FACE,GOLD,2,7)
-	word(52,48,224,"%d 楼  ·  自由布置"%((level_index if suite_edit else selected)+1),24)
+	word(52,48,224,(floor_label(level_index) if suite_edit else "%d 楼"%(selected+1))+"  ·  自由布置",24)
 	button("back",259,27,76,42,"撤销",Color("f6dcb6"),INK if history else BROWN,18)
 	button("forward",344,27,76,42,"重做",Color("f6dcb6"),INK if future else BROWN,18)
 	button("default",428,27,89,42,"初始",Color("f6dcb6"),INK,18)

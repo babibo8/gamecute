@@ -32,8 +32,21 @@ static func display(row):
 static func empty(style):
 	return [style,-1,0,0,0,0]
 
+# The original three residents keep their animated home. The main plot's
+# optional fourth field holds the new wings, never a second copy of them.
+const PAGE=3
+
+static func residential(plot):
+	return plot[0]==KIND or (plot[0]==0 and plot.size()==4 and plot[3] is Array)
+
+static func add_wing(plot,preview=false):
+	if plot.size()==3: plot.append([])
+	for i in PAGE:
+		var room=empty((i+plot[1])%PAGE)
+		plot[3].append(display(room) if preview else room)
+
 static func valid(units,seen,preview=false):
-	if not units is Array or units.size() not in [1,2,3]: return false
+	if not units is Array or units.is_empty() or units.size()>9: return false
 	for i in units.size():
 		var row=units[i]
 		var width=2 if preview else 6
@@ -53,14 +66,14 @@ static func valid(units,seen,preview=false):
 		if row[TENANT]<0 or row[TENANT]>8 or seen.has(row[TENANT]): return false
 		seen[row[TENANT]]=true
 		if preview: continue
-		if not Lease.new().acceptable(i,row[RATE],row[TERM],3): return false
+		if not Lease.new().acceptable(i%PAGE,row[RATE],row[TERM],3): return false
 		if row[LEFT]<0 or row[LEFT]>row[TERM] or row[NEXT]<1 or row[NEXT]>1000001: return false
 	return true
 
 static func available(plots):
 	var pool=range(9)
 	for plot in plots:
-		if plot[0]==KIND:
+		if residential(plot):
 			for room in plot[3]: pool.erase(room[TENANT])
 	return pool
 
@@ -68,7 +81,7 @@ static func sign(plots,room,level,who,price,days,bond,day,hour):
 	if room[LEFT]>0 or who<0 or who>=9: return false
 	if room[TENANT]!=who and (room[TENANT]!=-1 or who not in available(plots)): return false
 	var lease=Lease.new()
-	if not lease.acceptable(level,price,days,bond): return false
+	if not lease.acceptable(level%PAGE,price,days,bond): return false
 	room.assign([room[STYLE],who,price,days,days,lease.next_day(day,hour)]+room.slice(6))
 	return true
 
@@ -77,7 +90,7 @@ static func sign(plots,room,level,who,price,days,bond,day,hour):
 static func rent(plots,day=-1,bank=null):
 	var amount=0
 	for plot in plots:
-		if plot[0]!=KIND: continue
+		if not residential(plot): continue
 		for row in plot[3]:
 			if row[LEFT]<=0: continue
 			if day>=0:

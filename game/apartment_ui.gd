@@ -22,11 +22,35 @@ var counter=-1
 const Life=preload("res://game/household.gd")
 var diary_open=false
 var building_page=0
+var suite_base=0
+
+func wing_title(j,base):
+	if j==0: return "主公寓 · "+("东翼" if base==0 else "西翼")
+	return building_name(j).split(" · ")[0]+" · %d–%d 楼"%[base+1,mini(base+3,g.layout.plots[j][3].size())]
+
+func floor_label(i):
+	return "%d 楼"%((i%3 if indoor==0 else i)+1)
+
+func open_annex():
+	var plot=g.layout.plots[0]
+	if not Flats.residential(plot): return
+	open_world()
+	region(plot[1])
+	enter_room(0)
+	for j in plot[3].size():
+		if Flats.due([plot[3][j]]): return
+	for j in plot[3].size():
+		if plot[3][j][1]<0:
+			select_suite(j)
+			place_lens(1.)
+			return
 
 func buildings():
-	var group=[0]
-	for j in range(4,g.layout.plots.size()):
-		if g.layout.plots[j][0]==Layout.APARTMENT: group.append(j)
+	var group=[[0,-1]]
+	for j in g.layout.plots.size():
+		var p=g.layout.plots[j]
+		if Flats.residential(p):
+			for start_at in range(0,p[3].size(),3): group.append([j,start_at])
 	return group
 
 func book():
@@ -35,14 +59,20 @@ func book():
 	if building_page==0:
 		super.book()
 	else:
-		var plot=g.layout.plots[group[building_page]]
+		var j=group[building_page][0]
+		var start_at=group[building_page][1]
+		var plot=g.layout.plots[j]
 		var units=plot[3]
 		rect(288,114,864,582,32,FACE,GOLD,3,14)
-		word(330,166,386,"%s  ·  %d 号楼"%[Layout.REGIONS[plot[1]],building_page+1],27,INK,HORIZONTAL_ALIGNMENT_LEFT)
+		word(330,166,386,wing_title(j,start_at),23,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		button("close",1076,140,45,41,"×",Color("f4daba"),INK,25)
-		word(647,168,406,"本楼每天 06:00 收租   ·   %d 金币"%Flats.rent([plot]),18,TEAL)
-		for i in 3:
-			var y=217+i*126
+		var subtotal=0
+		for row in units.slice(start_at,start_at+3):
+			if row[Flats.LEFT]>0: subtotal+=row[Flats.RATE]
+		word(647,168,406,"本页日租金   ·   %d 金币"%subtotal,18,TEAL)
+		for k in 3:
+			var i=start_at+k
+			var y=217+k*126
 			rect(318,y,804,114,20,PAPER,Color("efd6ae"),2)
 			var vacant=i>=units.size() or units[i][Flats.TENANT]<0
 			var name="待扩建" if i>=units.size() else "空房"
@@ -52,17 +82,17 @@ func book():
 				name=FRIENDS.NAMES[row[Flats.TENANT]]
 				label="去续租" if not row[Flats.LEFT] else "进屋看看"
 				word(598,y+57,325,"%d 金币 / 天    ·    剩 %d 天"%[row[Flats.RATE],row[Flats.LEFT]],20,TEAL if row[Flats.LEFT] else CORAL)
-			word(359,y+57,223,"%d 楼    ·    %s"%[i+1,name],21,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+			word(359,y+57,223,"%d 楼    ·    %s"%[(k if j==0 else i)+1,name],21,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 			if i<=units.size(): button("findSuite"+str(i),934,y+32,157,51,label,TEAL,WHITE,19)
 	if group.size()>1:
-		button("prevBlock",322,615,145,48,"‹ 上一栋",HONEY,INK,19)
-		word(470,639,290,"第 %d 栋  /  共 %d 栋"%[building_page+1,group.size()],20)
-		button("nextBlock",768,615,145,48,"下一栋 ›",HONEY,INK,19)
+		button("prevBlock",322,615,145,48,"‹ 上一页",HONEY,INK,19)
+		word(470,639,290,"第 %d 页  /  共 %d 页"%[building_page+1,group.size()],20)
+		button("nextBlock",768,615,145,48,"下一页 ›",HONEY,INK,19)
 	button("addApartment",929,615,188,48,"＋ 新建公寓",TEAL,WHITE,19)
 
 
 func in_apartment():
-	return panel=="屋内" and indoor>=4 and g.layout.plots[indoor][0]==Layout.APARTMENT
+	return panel=="屋内" and indoor>=0 and indoor<g.layout.plots.size() and Flats.residential(g.layout.plots[indoor])
 
 func enter_room(j):
 	super.enter_room(j)
@@ -78,6 +108,8 @@ func enter_room(j):
 	select_suite(initial)
 
 func select_suite(i):
+	var old_base=suite_base
+	suite_base=i-i%3
 	level_index=i
 	var row=g.layout.plots[indoor][3][i]
 	diary_open=false
@@ -91,8 +123,8 @@ func select_suite(i):
 				if g.friends.location[who]==g.layout.zone:
 					renter=who
 					break
-		quoted_rent=row[Flats.RATE] if row[Flats.RATE] else Lease.BASE[i]
-		nights=row[Flats.TERM] if row[Flats.TERM] else Lease.PREFERRED[i]
+		quoted_rent=row[Flats.RATE] if row[Flats.RATE] else Lease.BASE[i%3]
+		nights=row[Flats.TERM] if row[Flats.TERM] else Lease.PREFERRED[i%3]
 	if not suite_view:
 		suite_view=SubViewport.new()
 		suite_view.own_world_3d=true
@@ -115,10 +147,10 @@ func select_suite(i):
 		build_cutaway()
 		place_lens(1.)
 	else:
-		if stories.size()!=g.layout.plots[indoor][3].size():
+		if old_base!=suite_base or stories.size()!=mini(3,g.layout.plots[indoor][3].size()-suite_base):
 			overview=true
 			build_cutaway()
-		suite=stories[i]
+		suite=stories[i%3]
 		frame_floor()
 
 func build_cutaway():
@@ -128,8 +160,8 @@ func build_cutaway():
 		room.visible=false
 		room.queue_free()
 	stories.clear()
-	for j in units.size():
-		var row=units[j]
+	for j in mini(3,units.size()-suite_base):
+		var row=units[suite_base+j]
 		var room=Suite.new()
 		stories.append(room)
 		suite_view.add_child(room)
@@ -145,9 +177,9 @@ func build_cutaway():
 		room.plan.spots=Flats.furniture(row)
 		room.arrange(room.plan.spots)
 		if row[1]>=0: room.dress_chair(g.town.money.chairs[row[1]])
-	suite=stories[level_index]
+	suite=stories[level_index%3]
 	crown=stories[0].roof(z)
-	crown.position.y=Suite.HEIGHT*units.size()
+	crown.position.y=Suite.HEIGHT*stories.size()
 	for j in stories.size(): stories[j].grow_home(g.layout.grade(indoor),crown if j==0 else null,z,g)
 	footing=stories[0].foundation(z)
 	frame_floor()
@@ -164,7 +196,7 @@ func place_lens(weight):
 	var span=Suite.HEIGHT*stories.size()
 	var size=(span+4.15)*1.46 if wide else (10.52 if g.visiting else 9.68)
 	if stage and not suite_edit: size=maxf(size+[0.,.5,5.1][stage] if wide else size,[0.,13.6,16.][stage])
-	var y=span*.5+.69+1.79*int(stage==2) if wide else level_index*Suite.HEIGHT+(1.96 if suite_edit else 2.12)
+	var y=span*.5+.69+1.79*int(stage==2) if wide else (level_index%3)*Suite.HEIGHT+(1.96 if suite_edit else 2.12)
 	if wide and not g.visiting: y-=size*.035
 	if g.visiting: y+=size*.045
 	lens.rotation.x=-.505 if suite_edit else (-.098 if wide else -.168)
@@ -193,7 +225,7 @@ func _process(dt):
 		var room=stories[i]
 		if g.layout.zone==0: room.climate(g.day)
 		room.daylight=g.rooms[0].daylight
-		var who=g.layout.plots[indoor][3][i][Flats.TENANT]
+		var who=g.layout.plots[indoor][3][suite_base+i][Flats.TENANT]
 		var resident=g.household.tenants.get(who)
 		if resident and room.upholstery!=g.town.money.chairs[who]:
 			room.plan.spots=resident.spots.duplicate()
@@ -220,18 +252,23 @@ func open_world():
 	super.open_world()
 
 func focus_suite(index):
-	if index<0 or index>=stories.size(): return
-	overview=false
+	if index<0 or index>=g.layout.plots[indoor][3].size(): return
 	select_suite(index)
+	overview=false
+	frame_floor()
 	place_lens(1.)
 
 func act(id):
+	if id=="annex" or (id=="招租" and g.tenants==3 and g.layout.home_level):
+		open_annex()
+		return
 	if id=="contracts" or id=="招租":
 		building_page=0
 		if id=="contracts" and not g.leases.pending(g.tenants):
 			var group=buildings()
 			for idx in range(1,group.size()):
-				if Flats.due(g.layout.plots[group[idx]][3]):
+				var first=group[idx][1]
+				if Flats.due(g.layout.plots[group[idx][0]][3].slice(first,first+3)):
 					building_page=idx
 					break
 	if panel=="租约":
@@ -239,7 +276,7 @@ func act(id):
 			building_page=posmod(building_page+(1 if id=="nextBlock" else -1),buildings().size())
 			return
 		if id.begins_with("findSuite") and building_page>0:
-			var j=buildings()[building_page]
+			var j=buildings()[building_page][0]
 			var plot=g.layout.plots[j]
 			open_world()
 			region(plot[1])
@@ -248,7 +285,20 @@ func act(id):
 			enter_room(j)
 			focus_suite(mini(int(id.right(1)),plot[3].size()-1))
 			return
+	if in_apartment() and id.begins_with("wingPage"):
+		var first=int(id.right(1))*3
+		if first>=g.layout.plots[indoor][3].size(): return
+		select_suite(first)
+		overview=true
+		frame_floor()
+		place_lens(1.)
+		return
 	if in_apartment() and not g.visiting:
+		if id=="mainHouse":
+			release_suite()
+			panel=""
+			g.reset_camera()
+			return
 		match id:
 			"suiteSpeed":
 				g.speed=(g.speed+1)%4
@@ -280,8 +330,8 @@ func act(id):
 	var row=units[level_index]
 	match id:
 		"flatRaise":
-			if units.size()>=3: return
-			var price=Flats.COST[units.size()]
+			if indoor==0 or units.size()%3==0: return
+			var price=Flats.COST[units.size()%3]
 			if g.coins<price:
 				notify("还差 %d 金币才能加盖"%(price-g.coins))
 				return
@@ -316,7 +366,7 @@ func act(id):
 					counter=-1
 					return
 				"flatLess","flatMore":
-					var base=Lease.BASE[level_index]
+					var base=Lease.BASE[level_index%3]
 					quoted_rent=clampi(quoted_rent+(5 if id=="flatMore" else -5),base-30,base+60)
 					counter=-1
 					return
@@ -333,7 +383,7 @@ func act(id):
 					var bond=g.friends.affection[renter]
 					var price=counter if counter>=0 else quoted_rent
 					if not Flats.sign(g.layout.plots,row,level_index,renter,price,nights,bond,g.day,g.hour):
-						counter=g.leases.limit(level_index,nights,bond)
+						counter=g.leases.limit(level_index%3,nights,bond)
 						notify("房东，每天 %d 金币可以吗？"%counter)
 						return
 					counter=-1
@@ -350,7 +400,7 @@ func act(id):
 	g.save()
 
 func resident_spot(p):
-	var spot=Vector3(p.x,p.floor*Suite.HEIGHT+.065,2.12)
+	var spot=Vector3(p.x,(p.floor-suite_base)*Suite.HEIGHT+.065,2.12)
 	if p.seat>0.:
 		var bed=p.bed
 		var pos=p.spots[Suite.Plan.BED if bed else Suite.Plan.CHAIR]
@@ -362,8 +412,8 @@ func resident_spot(p):
 
 func draw_resident(p,scale_factor):
 	if p.away: return
-	var i=p.floor
-	if i>=stories.size() or not stories[i].visible: return
+	var i=p.floor-suite_base
+	if i<0 or i>=stories.size() or not stories[i].visible: return
 	var pose=g.household.pose(p)
 	var h=(3.12 if p.id<3 else 3.52)*scale_factor
 	var foot=suite_to_screen(resident_spot(p))
@@ -393,21 +443,21 @@ func draw_tenants(units):
 	for i in units.size():
 		var who=units[i][Flats.TENANT]
 		var resident=g.household.tenants.get(who)
-		if overview and not g.visiting:
-			var center=suite_to_screen(Vector3(0,i*Suite.HEIGHT+2.45,2.))
+		if overview and not g.visiting and i>=suite_base and i<suite_base+3:
+			var center=suite_to_screen(Vector3(0,(i-suite_base)*Suite.HEIGHT+2.45,2.))
 			var left=center.x-7.35*scale_factor
 			var y=center.y
 			var name="空房" if who<0 else FRIENDS.NAMES[who]
 			var description="待招租" if not resident else g.household.label(resident)
 			var x=left-188.
 			rect(x,y-37,151,74,20,FACE,TEAL if i==level_index else GOLD,3,6)
-			word(x,y-13,151,"%d楼  %s"%[i+1,name],18)
+			word(x,y-13,151,floor_label(i)+"  "+name,18)
 			word(x,y+14,151,description,16,TEAL)
 			target("focusSuite"+str(i),x,y-36,151,72)
 			target("roomZoom"+str(i),left,y-scale_factor*2.52,14.7*scale_factor,scale_factor*5.15)
 		if resident: draw_resident(resident,scale_factor)
 	if renter>=0 and not overview and units[level_index][Flats.TENANT]<0:
-		var foot=suite_to_screen(Vector3(0,level_index*Suite.HEIGHT+.06,2.06))
+		var foot=suite_to_screen(Vector3(0,(level_index%3)*Suite.HEIGHT+.06,2.06))
 		var size=(3.12 if renter<3 else 3.52)*scale_factor
 		var center=foot-Vector2(0.,size*(Crew.FEET[renter]-.5))
 		if renter>=3: center.y+=sin(tick*2.7)*6.-35.
@@ -450,26 +500,35 @@ func draw_room():
 		return
 	var y=99 if g.visiting else 22
 	rect(391,y,658,57,26,FACE,GOLD,2,6)
-	word(397,y+28,338,Layout.REGIONS[g.layout.zone]+"  ·  "+building_name(indoor),20)
-	for i in units.size():
+	var title=wing_title(indoor,suite_base) if indoor==0 or units.size()>3 else Layout.REGIONS[g.layout.zone]+"  ·  "+building_name(indoor)
+	word(397,y+28,338,title,20)
+	for i in range(suite_base,mini(units.size(),suite_base+3)):
 		var chosen=i==level_index
-		button("unit"+str(i),742+99*i,y+7,90,42,"%d 楼"%(i+1),accent if chosen else HONEY,WHITE if chosen else INK,19)
+		button("unit"+str(i),742+99*(i%3),y+7,90,42,floor_label(i),accent if chosen else HONEY,WHITE if chosen else INK,19)
 	var occupied=row[Flats.TENANT]>=0
 	draw_tenants(units)
 	button("showBlock",1061,y+4,109,47,"近看" if overview else "整栋",TEAL,WHITE,18)
+	if units.size()>3 and not diary_open:
+		for k in ceili(units.size()/3.):
+			var label=("东翼" if k==0 else "西翼") if indoor==0 else "%d–%d 楼"%[3*k+1,mini(3*k+3,units.size())]
+			var x=1190 if g.visiting else 1243
+			button("wingPage"+str(k),x,y+78+k*58,157,47,label,TEAL if k*3==suite_base else FACE,WHITE if k*3==suite_base else INK,18)
 	if g.visiting: return
 	button("flatFurnish",196,24,160,49,"自由布置",TEAL,WHITE,19)
 	button("upgradeFlat",26,88,329,46,"整栋升级   ·   "+Layout.ESTATE_NAMES[g.layout.grade(indoor)],FACE,INK,18)
-	button("mapBack",25,24,160,49,"‹  世界地图",FACE,INK,20)
+	button("mainHouse" if indoor==0 else "mapBack",25,24,160,49,"‹  回主楼" if indoor==0 else "‹  世界地图",FACE,INK,20)
 	rect(1176,23,239,51,24,FACE,GOLD,2,6)
 	word(1178,48,127,"%d 金币"%g.coins,18)
 	button("suiteSpeed",1306,29,100,37,"%02d:%02d  %s"%[int(g.hour),int(g.hour*60)%60,["Ⅱ","1×","3×","8×"][g.speed]],TEAL,WHITE,14)
 	if occupied and diary_open and g.household.tenants.has(renter): draw_diary(g.household.tenants[renter])
 	rect(75,664,1290,109,30,FACE,GOLD,2,7)
 	button("flatStyle",93,681,188,74,"风格 · "+STYLES[row[0]],WASH[row[0]],INK,18)
-	if units.size()<3:
-		button("flatRaise",1141,681,205,74,"加盖 %d 楼 · %d 金币"%[units.size()+1,Flats.COST[units.size()]],HONEY,INK,18)
-	else: word(1141,718,205,"已建成三层",20,BROWN)
+	if indoor!=0 and units.size()%3:
+		button("flatRaise",1141,681,205,74,"加盖 %d 楼 · %d 金币"%[units.size()+1,Flats.COST[units.size()%3]],HONEY,INK,18)
+	else:
+		var count=units.filter(func(r):return r[1]>=0).size()
+		if indoor==0: count+=g.tenants
+		word(1141,718,205,"入住 %d / %d 间"%[count,units.size()+(g.floors if indoor==0 else 0)],19,TEAL)
 	if renter<0:
 		word(296,718,827,"旅行伙伴都已入住，暂时没有新申请",22)
 		return

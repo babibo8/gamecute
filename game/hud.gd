@@ -285,10 +285,14 @@ func dialog():
 			word(476,418,488,"每天清晨 06:00 自动收租",21,BROWN)
 			button("renters",515,535,410,58,"看看租客",TEAL,WHITE)
 		"扩建":
-			button("upgradeMain",515,279,410,58,"整栋升级    ·    "+g.layout.ESTATE_NAMES[g.layout.home_level]+"   ›",Color("ffcf83"),INK,22)
+			var grade=g.layout.home_level
+			var rooms_now=g.floors+grade*3
+			var text="整栋升级  ·  新增 3 间房" if grade<2 else "已升满级  ·  共 %d 间房"%rooms_now
+			button("upgradeMain",515,279,410,58,text+"   ›",Color("ffcf83"),INK,21)
 			if g.floors==3:
-				word(480,405,480,"已经盖到顶层啦。",22,BROWN)
-				button("街区",515,465,410,60,"前往街区开店",TEAL,WHITE)
+				word(480,385,480,"已建 %d 间   ·   整栋最高 9 间"%rooms_now,22,BROWN)
+				if grade: button("annex",515,450,410,60,"进入侧翼招租",TEAL,WHITE)
+				else: word(480,465,480,"升级后开放东翼和西翼",19,TEAL)
 			else:
 				word(477,376,486,"新增 1 间套房   ·   %s"%STYLES[g.floors],21)
 				word(480,419,480,"建造费用   %d 金币"%g.cost(),22,BROWN)
@@ -312,7 +316,10 @@ func dialog():
 				button("pet"+str(i),510,294+i*76,329 if pet else 420,58,txt,Color("f8dfbc"),INK,17)
 				if pet: button("diary"+str(i),847,294+i*76,84,58,"手帐",TEAL,WHITE,18)
 			word(480,533,480,"每天清晨 06:00 收租   ·   合计 %d 金币"%g.income(),19,BROWN)
-			button("contracts",514,567,412,47,"租约与续租",TEAL,WHITE,19)
+			if g.layout.home_level:
+				button("annex",514,567,199,47,"侧翼租客",TEAL,WHITE,19)
+				button("contracts",725,567,201,47,"租约与续租",TEAL,WHITE,19)
+			else: button("contracts",514,567,412,47,"租约与续租",TEAL,WHITE,19)
 		"房东手册":
 			for i in 6:
 				word(493,291+i*38,454,["信箱里有心愿，完成后记得领谢礼","在租客档案里请邻居来串门","吃草莓、浇花和看雪能为店铺备货","开店后招店员，账本里看经营报表","滚轮缩放，拖动平移，空格暂停","H 隐藏界面，Esc 返回，F11 全屏"][i],19)

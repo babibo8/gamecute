@@ -49,7 +49,8 @@ func act(id):
 		"upgradeWing":
 			town_message=g.estate.upgrade(g,homes[estate_cursor])
 			if not town_message:
-				town_message="已升级，原租客和租约保留"
+				if homes[estate_cursor]==0: g.update_home()
+				town_message="已新增 3 间房，原租客和租约保留"
 				g.chimes.ding([523,659,784])
 				g.save()
 		"buyPlot":
@@ -108,7 +109,7 @@ func hall():
 		button("nextWing",1219,336,61,51,"›")
 		word(744,477,533,Layout.ESTATE_NAMES[tier]+"    ·    %d / %d"%( [estate_cursor+1,homes.size()]),21)
 		button("viewWing",725,509,124,51,"定位",FACE,INK,18)
-		if tier<2: button("upgradeWing",858,509,252,51,"升级   ·   %d 金币"%Layout.INVEST[tier+1],WINE,WHITE,18)
+		if tier<2: button("upgradeWing",858,509,252,51,"升级加 3 间 · %d 金币"%Layout.INVEST[tier+1],WINE,WHITE,18)
 		else: word(858,534,252,"最高等级",20,TEAL)
 	else: word(728,387,563,"这里还没有公寓，先选一块空地吧",22)
 	button("newWing",1119,509,176,51,"新建公寓",TEAL,WHITE,18)
