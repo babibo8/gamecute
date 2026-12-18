@@ -1,4 +1,4 @@
-"""A reading break, warm milk and drowsy breathing for the nine Cycles rigs."""
+"""A reading break, warm milk and drowsy breathing for the traveller rigs."""
 from math import sin, cos, tau, pi
 from mathutils import Vector
 import bpy
