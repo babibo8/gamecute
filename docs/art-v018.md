@@ -32,3 +32,8 @@ Original premium game asset for a cozy plush woodland village. Match reference s
 
 Original premium game asset for a cozy plush woodland village. Match reference style: exquisite miniature model, warmly glowing lamps, richly tactile wood, soft bounced light, detailed cinematic 3D render, very legible silhouettes. No text, people, animals, letters, signage words, borders, logos or UI. New wide 16:9 horizontal full-bleed interior environment. Honey oak furniture atelier. Teal turned leg workbench with acorn and leaf inlay on its front. Tiny upholstered chairs, tools, shelves of colorful fabric rolls, amber lanterns, wooden toy boxes, alpine winter window on LEFT. Use reference ONLY to match geometry and style. Change theme and decorations completely. Empty room, camera facing straight ahead, perfect straight horizontal continuous service counter extending to both frame edges. Countertop at EXACTLY 46% image height. Center 40% of counter completely bare, uncluttered wall behind, character will be inserted later. Lower 27% is open floor and thematic oval rug. No other furniture on floor. Bright and richly layered, restrained cozy palette, no strawberries or cakes.
 
+## 实机检查
+
+[雪地中的三种建筑](v18-workshop_map.png) · [松果咖啡馆](v18-service0.png) · [暖暖面馆](v18-service1.png) · [橡木家具店](v18-craft2.png)
+
+九位店员的动作由 Blender Cycles 分别渲染，每种新动作 16 帧。对应帧位于 `assets/crew/<编号>/brew`、`stir` 和 `polish`。在游戏中运行 `./run.command -- --careers-test` 可重拍各店实机画面。
