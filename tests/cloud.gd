@@ -61,7 +61,7 @@ func run(home):
 		other.state.world.grades=[[0,2]]
 		var main=other.state.world.plots[0]
 		for n in 2: g.layout.Flats.add_wing(main)
-		main[3][5]=[2,5,150,3,3,1]
+		main[3][5]=[2,12,150,3,3,1]
 		other.stamp=Crypto.new().generate_random_bytes(16).hex_encode()
 		other.dirty=true
 		check(await other.flush(),"other sync "+other.problem)
@@ -121,7 +121,7 @@ func run(home):
 		check(g.layout.improve(0),"upgrade main")
 		g.estate.investment=420
 		var wing=g.layout.plots[0][3]
-		check(g.layout.Flats.sign(g.layout.plots,wing[2],2,8,150,3,0,g.day,17.),"sign in the east wing")
+		check(g.layout.Flats.sign(g.layout.plots,wing[2],2,14,150,3,0,g.day,17.),"sign in the east wing")
 		g.save()
 		check(await net.flush(),"upload "+net.problem)
 		await button("planet")
@@ -161,7 +161,7 @@ func run(home):
 		await button("tourAnnex")
 		await button("wingPage1")
 		await button("unit5")
-		check(ui.in_apartment() and ui.level_index==5 and ui.renter==5,"tour of the west wing")
+		check(ui.in_apartment() and ui.level_index==5 and ui.renter==12,"tour of the west wing")
 		check(not ui.buttons.has("flatFurnish") and not ui.buttons.has("flatSign") and not ui.buttons.has("upgradeFlat"),"no management tools on a tour")
 		await snap("tour_west")
 		await button("viewZone2")
@@ -184,7 +184,7 @@ func run(home):
 		ui.password.text="Test-password-only"
 		next(5,"sign")
 		return
-	check(g.layout.home_level==1 and g.layout.plots[0][3][2].slice(0,5)==[2,8,150,3,3],"main wing restored")
+	check(g.layout.home_level==1 and g.layout.plots[0][3][2].slice(0,5)==[2,14,150,3,3],"main wing restored")
 	check(g.layout.sides==[2,1,1] and g.layout.plots[-2]==[0,0,Vector2(2550,1170),1] and g.layout.plots[-1][3][0].slice(0,6)==[0,2,80,7,7,2] and g.layout.Flats.furniture(g.layout.plots[-1][3][0])[0].is_equal_approx(ui.Plan.NOOK[0]),"cloud land reload")
 	check(g.household.state(2).log.has("今天认识了新邻居"),"daily life round trip")
 	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134, "login from server")

@@ -2,8 +2,8 @@ extends RefCounted
 
 const PEOPLE=preload("res://game/travellers.gd")
 const SHIFT=[4,8]
-const WAGE=[8,7,9,7,9,8,8,9,7]
-const TRADE=[0,1,2,1,2,0,0,2,1]
+const WAGE=[8,7,9,7,9,8,8,9,7,8,7,9,9,8,7]
+const TRADE=[0,1,2,1,2,0,0,2,1,0,1,1,2,0,2]
 const MATERIAL=[14,20,27,8,12,38]
 # A receipt is recognised when cash is collected. Columns are gross sales,
 # tips, supplies, wages, fit-out and units. Setup is separate from operations.

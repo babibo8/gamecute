@@ -128,7 +128,7 @@ func restore(cfg):
 		elif i>=4 and item[0] in STORES and item.size()==4:
 			if not item[3] is int or item[3]<1 or item[3]>100000000 or ids.has(item[3]): return
 			ids[item[3]]=true
-		elif item.size()==4 and (i<4 or item[0]!=0 or not item[3] is int or item[3]<0 or item[3]>=9): return
+		elif item.size()==4 and (i<4 or item[0]!=0 or not item[3] is int or item[3]<0 or item[3]>=Flats.People.COUNT): return
 		if not item[2] is Vector2 or not item[2].is_finite(): return
 		var edge=BASE*sizes[item[1]]
 		if item[2].x<0 or item[2].y<0 or item[2].x>edge.x or item[2].y>edge.y: return

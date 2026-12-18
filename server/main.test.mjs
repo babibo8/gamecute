@@ -304,3 +304,25 @@ test('annex rooms follow the upgrade, share the tenant pool and expose no lease 
   units[8][1]=7
   assert.throws(()=>inspect(s),/invalid_save/)
 })
+
+test('expanded passports, residents and pair matrix use a single roster size',()=>{
+  const state=structuredClone(save)
+  state.home.day=state.planet.date=3
+  state.travellers={location:Array(15).fill(0),affection:Array(15).fill(0)}
+  state.friendship={width:18,pairs:{[13*18+14]:[3,3,3],[15*18+16]:[1,2,3]},
+    bonds:[[13,14,-1,3]],weddings:[[13,14,3]]}
+  state.planet.totals.friend=4
+  state.world.plots.push([26,0,[741,584],[[0,14,80,7,7,2]]])
+  const {view}=inspect(state)
+  assert.deepEqual(view.plots.at(-1)[4],[[0,14]])
+  assert.equal(view.location.length,15)
+  assert.ok(!view.friendship)
+  state.friendship.width=12
+  assert.throws(()=>inspect(state))
+  state.friendship.width=18
+  state.world.plots.at(-1)[3][0][1]=15
+  assert.throws(()=>inspect(state))
+  state.world.plots.at(-1)[3][0][1]=14
+  state.travellers.affection.length=9
+  assert.throws(()=>inspect(state))
+})

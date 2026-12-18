@@ -1,8 +1,10 @@
 extends RefCounted
 
+const People=preload("res://game/travellers.gd")
+
 # A pair has one shared history, independent of the landlord's affection.
-# IDs 0..8 are travellers, 9..11 are the original apartment residents.
-const COUNT=12
+# Apartment residents follow the passport list in the pair matrix.
+const COUNT=People.COUNT+3
 const TALK=[
 	["刚烤好，给你留了一块。","好香！下次我带果酱来。"],
 	["这朵雏菊，跟你很配！","我把它插在窗边吧。"],
@@ -46,6 +48,7 @@ func partner(a,group,day):
 	return best
 
 func write(cfg):
+	cfg.set_value("friendship","width",COUNT)
 	cfg.set_value("friendship","pairs",pairs.duplicate(true))
 	cfg.set_value("friendship","last_visit",last_visit)
 	cfg.set_value("friendship","bonds",bonds.duplicate(true))
@@ -59,15 +62,22 @@ func restore(cfg):
 	last_visit=date if date is int and date>=0 else 0
 	var data=cfg.get_value("friendship","pairs",{})
 	if not data is Dictionary: return
+	var width=cfg.get_value("friendship","width",People.LEGACY+3)
+	if width not in [People.LEGACY+3,COUNT]: return
 	for id in data:
-		if not id is int or id<0 or id>=COUNT*COUNT or floori(id/float(COUNT))>=id%COUNT: continue
+		if not id is int or id<0 or id>=width*width: continue
+		var a=floori(id/float(width))
+		var b=id%width
+		if a>=b: continue
+		if a>=width-3: a+=COUNT-width
+		if b>=width-3: b+=COUNT-width
 		var row=data[id]
 		if row is Array and row.size()==3 and row.all(func(v):return v is int and v>=0):
-			if row[0]>0 and row[1]>=row[0] and row[2]<=3: pairs[id]=row.duplicate()
+			if row[0]>0 and row[1]>=row[0] and row[2]<=3: pairs[key(a,b)]=row.duplicate()
 	load_bonds(cfg.get_value("friendship","bonds",[]))
 	var dates=cfg.get_value("friendship","weddings",[])
 	if dates is Array:
-		for r in dates.slice(0,4):
+		for r in dates.slice(0,People.COUNT >> 1):
 			if not r is Array or r.size()!=3 or not r.all(func(a):return a is int): continue
 			if couple(r[0],r[1]) and r[2]>=circle(r[0])[3] and not wed_day(r[0],r[1]): weddings.append(r.duplicate())
 
@@ -90,7 +100,7 @@ func title(a,b):
 	return ["初识","熟人","朋友","知己"][mini(level(a,b),3)]
 
 func promise(a,b,day):
-	if a==b or mini(a,b)<0 or maxi(a,b)>8: return "请选择两位不同的伙伴"
+	if a==b or mini(a,b)<0 or maxi(a,b)>=People.COUNT: return "请选择两位不同的伙伴"
 	if circle(a) or circle(b): return "已有伴侣或家庭"
 	if level(a,b)<3: return "至少在三个不同的日子相聚，成为知己后再来吧"
 	bonds.append([a,b,-1,day])
@@ -99,7 +109,7 @@ func promise(a,b,day):
 func join_family(a,b,c):
 	if not couple(a,b): return "请先选择一对恋人"
 	var row=circle(a)
-	if row[2]>=0 or c<0 or c>8 or circle(c): return "请选择还没有家庭的伙伴"
+	if row[2]>=0 or c<0 or c>=People.COUNT or circle(c): return "请选择还没有家庭的伙伴"
 	if level(a,c)<1 or level(b,c)<1: return "第三位伙伴要分别与两位恋人有过共同回忆"
 	row[2]=c
 	return ""

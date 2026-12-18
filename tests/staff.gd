@@ -88,7 +88,7 @@ func run(home):
 
 # Compare working poses against the three counter heights at the same
 # point of the serving motion. The player's saved town is never used.
-func check_cast(actors=range(9)):
+func check_cast(actors=range(preload("res://game/travellers.gd").COUNT)):
 	ui.set_process(false)
 	ui.toast_time=0.
 	ui.cheer_until=0.
@@ -161,7 +161,7 @@ func studio():
 	var record=g.run_args.has("--record")
 	var path="res://.tools/crafts"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
-	var cast=[0,4,7] if sample else range(9)
+	var cast=[0,4,7] if sample else range(preload("res://game/travellers.gd").COUNT)
 	for actor in cast:
 		for i in 3:
 			ui.district=i

@@ -1,14 +1,16 @@
 extends RefCounted
 
+const People=preload("res://game/travellers.gd")
+
 # Pre-rendered Cycles poses. Use distance to drive planted feet, and elapsed
 # time for strokes, ear movements and the anticipation of a jump.
 const COUNTS={"lantern":20,"soak":18,"roll":16,"checkin":12,"tuck":12,"sit":12,"taste":16,"link":10,"cuddle":12,"sip":18,"book":18,"nap":14,"idle":10,"blink":3,"cheer":17,"work":21,"turn":5,"move":12,"knead":16,"arrange":18,"shelve":18,"brew":16,"stir":16,"polish":16}
-const TEMPO=[.92,1.02,1.19,1.05,.79,.97,1.29,.94,1.12]
-const FEET=[.908,.886,.852,.733,.728,.74,.87,.87,.867]
+const TEMPO=[.92,1.02,1.19,1.05,.79,.97,1.29,.94,1.12,.845,1.13,1.16,.755,1.31,1.01]
+const FEET=[.908,.886,.852,.733,.728,.74,.87,.87,.867,.908,.886,.733,.728,.87,.867]
 # Compensate the camera framing used for wide tails, keeping the root on
 # the path while the animal turns. Mirrors reverse the offset as well.
-const PIVOT_X=[0.,0.,.54/3.66,.314/3.81,.314/4.08,.314/3.95,0.,0.,.20/3.52]
-const STRIDE=[.983/3.19,.983/3.59,.983/3.66]
+const PIVOT_X=[0.,0.,.54/3.66,.314/3.81,.314/4.08,.314/3.95,0.,0.,.20/3.52,0.,0.,.314/3.81,.314/4.08,0.,0.]
+const STRIDE=[.983/3.19,.983/3.59,.983/3.66,0.,0.,0.,0.,0.,0.,.983/3.19,.983/3.59,0.,0.,0.,0.]
 const CRAFTS=["knead","arrange","shelve","brew","stir","polish"]
 const TASKS=["揉面团","插花","整理书架","搅拌奶咖","拌面","给木凳上蜡"]
 static var cache={}
@@ -29,7 +31,7 @@ static func frame(i,clip,index):
 	var key="%d/%s"%[i,clip]
 	if not cache.has(key):
 		if clip in CRAFTS or clip in ["lantern","soak","roll","checkin","tuck","book","nap","sip","sit","taste","link","cuddle"]:
-			if loaded_crafts.size()>=12: cache.erase(loaded_crafts.pop_front())
+			if loaded_crafts.size()>=People.COUNT+3: cache.erase(loaded_crafts.pop_front())
 			loaded_crafts.append(key)
 		var sequence=[]
 		for k in COUNTS[clip]: sequence.append(load("res://assets/crew/%s/%02d.png"%[key,k]))
@@ -39,6 +41,8 @@ static func frame(i,clip,index):
 # Idle and turn already have eased poses baked by Cycles. Work and cheer
 # include their own recovery, so never reverse the action halfway through.
 static func cycle(i,clip,phase):
+	# The walking rig samples j/n, with no duplicate pose at the loop seam.
+	if clip=="move": return frame(i,clip,posmod(roundi(phase*COUNTS.move),COUNTS.move))
 	var progress=1.-absf(fposmod(phase,1.)*2.-1.) if clip=="idle" else fposmod(phase,1.)
 	return frame(i,clip,roundi((COUNTS[clip]-1)*progress))
 
@@ -47,6 +51,9 @@ static func resting(i,time):
 
 static func breathe(i,t):
 	var blink=fposmod(t,4.32)
+	# A second short blink occasionally follows the first, near neutral poses.
+	if int(floor(t/4.32)+i)%5==2 and blink>=.21 and blink<.36:
+		return frame(i,"blink",int((blink-.21)*20.))
 	if blink<.15: return frame(i,"blink",int(blink*20.))
 	return cycle(i,"idle",t/2.16)
 
@@ -72,16 +79,22 @@ static func turn_shift(i,index):
 
 static func step_index(i,progress,length_px,size,duration):
 	# Complete an integer number of strokes, meeting the same turning pose.
-	var cycles=roundi(length_px/(size*STRIDE[i])) if i<3 else roundi(duration*TEMPO[i]*1.19)
+	var cycles=roundi(length_px/(size*STRIDE[i])) if People.HOME[i]==0 else roundi(duration*TEMPO[i]*1.19)
 	return posmod(roundi(progress*maxi(1,cycles)*COUNTS.move),COUNTS.move)
 
 static func patrol(i,time,unit_size):
-	var period=[11.7,9.8,8.9][floori(i/3.)]/TEMPO[i]
+	var period=[11.7,9.8,8.9][People.HOME[i]]/TEMPO[i]
 	var phase=fposmod(time/period,1.)
 	var left=phase>=.5
 	var t=fposmod(phase,.5)*2.
-	var range_px=39. if i<3 else 63.
+	var range_px=39. if People.HOME[i]==0 else 63.
 	var u=clampf((t-.12)/.52,0.,1.)
+	# Ease only the edges. Grounded animals keep a constant planted stride in
+	# the middle and use the same distance to choose their animation frame.
+	var rise=.11 if People.HOME[i]==0 else .24
+	var edge=minf(u,1.-u)
+	var distance=(edge*edge/(2.*rise) if edge<rise else edge-.5*rise)/(1.-rise)
+	u=distance if u<.5 else 1.-distance
 	var offset=(1.-2.*u if left else 2.*u-1.)*range_px
 	var tex
 	var shift=0.

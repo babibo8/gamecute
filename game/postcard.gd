@@ -1,5 +1,7 @@
 extends RefCounted
 
+const People=preload("res://game/travellers.gd")
+
 # Display data only. Never deserialize engine objects or load a save supplied
 # by a visitor. The resulting ConfigFile lives in memory for one visit.
 const Map=preload("res://game/layout.gd")
@@ -71,9 +73,10 @@ static func validate(d,private_save=false):
 	cfg.set_value("home","floors",floors.size())
 	cfg.set_value("home","hour",float(d.hour))
 	for field in [["themes","home",3,0,2],["level","town",3,0,Town.MAX_LEVEL],
-			["position","town",3,0,2],["decor","town",3,-1,2],["location","travellers",9,0,2]]:
+			["position","town",3,0,2],["decor","town",3,-1,2],["location","travellers",People.COUNT,0,2]]:
 		var items=d.get(field[0])
-		if not items is Array or items.size()!=field[2]: return null
+		if not items is Array: return null
+		if items.size()!=field[2] and not (field[0]=="location" and items.size()==People.LEGACY): return null
 		var values=[]
 		for item in items:
 			if not whole(item,field[3],field[4]): return null
@@ -154,7 +157,7 @@ static func validate(d,private_save=false):
 				continue
 			if plot[0] in Map.STORES:
 				if not whole(item[4],1,100000000): return null
-			elif not whole(item[4],0,8): return null
+			elif not whole(item[4],0,People.COUNT-1): return null
 			plot.append(int(item[4]))
 		placed.append(plot)
 	var grades=d.get("grades",[])

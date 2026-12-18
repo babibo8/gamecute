@@ -41,22 +41,22 @@ static func integer(x,lo,hi):
 
 static func valid(h,seen):
 	if not h is Dictionary or not integer(h.get("level"),0,3) or not integer(h.get("price"),24,84): return false
-	if not integer(h.get("rep"),0,100) or not integer(h.get("favorite"),-1,8): return false
+	if not integer(h.get("rep"),0,100) or not integer(h.get("favorite"),-1,Names.COUNT-1): return false
 	if not h.get("review") is String or h.review.length()>80: return false
 	if not h.get("staff") is Array or h.staff.size()!=3: return false
 	for who in h.staff:
-		if not integer(who,-1,8) or seen.has(who): return false
+		if not integer(who,-1,Names.COUNT-1) or seen.has(who): return false
 		if who>=0: seen[who]=true
 	if not h.get("book") is Array or h.book.size()>7: return false
 	for r in h.book:
 		if not r is Array or r.size()!=5 or not r.all(func(n):return integer(n,0,1000000)): return false
-	if not h.get("pals") is Array or h.pals.size()>9: return false
+	if not h.get("pals") is Array or h.pals.size()>Names.COUNT: return false
 	for who in h.pals:
-		if not integer(who,0,8) or h.pals.count(who)>1: return false
+		if not integer(who,0,Names.COUNT-1) or h.pals.count(who)>1: return false
 	if not h.get("guests") is Array or h.guests.size()+h.pals.size()>CAP[h.level]: return false
 	if not integer(h.get("service",0),0,3): return false
 	for a in h.guests:
-		if not a is Dictionary or not integer(a.get("who"),0,8) or not integer(a.get("kind"),0,3): return false
+		if not a is Dictionary or not integer(a.get("who"),0,Names.COUNT-1) or not integer(a.get("kind"),0,3): return false
 		if a.has("room"):
 			if not integer(a.room,201,503) or a.room%100 not in [1,2,3]: return false
 			if not integer(a.get("day"),1,1000000) or not integer(a.get("arrival"),0,1404) or not integer(a.get("span"),1,42): return false
@@ -159,7 +159,7 @@ static func book(g,index,kind,origin,hosts=[]):
 	var v=g.town.money.village
 	var assignment=Stay.stamp(h,g)
 	for n in count:
-		var who=(g.day+origin.length()+index+h.guests.size())%9
+		var who=(g.day+origin.length()+index+h.guests.size())%Names.COUNT
 		var guest={"origin":origin,"who":who,"zone":p[1],"paid":false,"shop":"","fare":0,
 			"cost":h.price+PREMIUM[kind],"kind":kind}
 		if hosts:

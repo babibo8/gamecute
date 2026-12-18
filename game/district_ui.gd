@@ -69,7 +69,7 @@ func act(id):
 					g.save()
 		_:
 			if id.begins_with("followPath"):
-				tracker=int(id.right(1))
+				tracker=int(id.trim_prefix("followPath"))
 				panel="世界地图"
 	area_data=g.estate.district(g,area)
 

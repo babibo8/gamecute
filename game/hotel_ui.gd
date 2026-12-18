@@ -154,16 +154,16 @@ func furnishing(index,x,y,size):
 func hotel_pose(who,clip,x,y,size,flip=false):
 	var phase=tick*Crew.TEMPO[who]*.27+who*.37
 	var center=Vector2(x,y-(Crew.FEET[who]-.5)*size)
-	if who>=3: center.y-=size*.075+3.*sin(phase*6.)
+	if FRIENDS.HOME[who]!=0: center.y-=size*.075+3.*sin(phase*6.)
 	shadow_at(Vector2(x,y),size*.29)
 	paint_actor(Crew.cycle(who,clip,phase),center,size,flip)
 
 func walk_to(who,point,size,distance,reverse,bag=true,zoom=1.):
-	var stride=.983/4.32 if bag else (Crew.STRIDE[who] if who<3 else .36)
+	var stride=.983/4.32 if bag else (Crew.STRIDE[who] if FRIENDS.HOME[who]==0 else .36)
 	var clip="roll" if bag else "move"
 	var idx=posmod(roundi(distance/(size*stride)*Crew.COUNTS[clip]),Crew.COUNTS[clip])
 	var dx=.093 if bag else Crew.PIVOT_X[who]
-	var dy=.346 if bag else Crew.FEET[who]-.5+(.076 if who>=3 else 0.)
+	var dy=.346 if bag else Crew.FEET[who]-.5+(.076 if FRIENDS.HOME[who]!=0 else 0.)
 	shadow_at(point,size*.29)
 	lift_camera(zoom)
 	paint_actor(Crew.frame(who,clip,idx),point-Vector2(-dx if reverse else dx,dy)*size,size,reverse)
@@ -254,7 +254,7 @@ func draw_foyer(people,ids,routes,reception):
 		elif progress<.48:
 			var phase=(progress-.31)/.17
 			shadow_at(pos,scale_px*.28)
-			paint_actor(Crew.frame(who,"checkin",roundi(phase*11.)),pos-Vector2(0,(Crew.FEET[who]-.5+(.075 if who>=3 else 0.))*scale_px),scale_px)
+			paint_actor(Crew.frame(who,"checkin",roundi(phase*11.)),pos-Vector2(0,(Crew.FEET[who]-.5+(.075 if FRIENDS.HOME[who]!=0 else 0.))*scale_px),scale_px)
 		else:
 			pos=start.lerp(finish,u)
 			var start_size=scale_px
@@ -268,7 +268,7 @@ func draw_foyer(people,ids,routes,reception):
 			else:
 				shadow_at(pos,scale_px*.29)
 				lift_camera(zoom)
-				paint_actor(Crew.resting(who,tick+j),pos-Vector2(0,(Crew.FEET[who]-.5+(.075 if who>=3 else 0.))*scale_px),scale_px)
+				paint_actor(Crew.resting(who,tick+j),pos-Vector2(0,(Crew.FEET[who]-.5+(.075 if FRIENDS.HOME[who]!=0 else 0.))*scale_px),scale_px)
 		if zoom==1.: target("innPet"+str(id),pos.x-scale_px*.38,pos.y-scale_px*.7,scale_px*.76,scale_px*.72)
 	if opening>0.:
 		var w=98.*(1.-opening)
@@ -354,12 +354,12 @@ func draw_dining(people,ids,chef):
 			var served=tick-inn_tea<2.7 and id==inn_greeting
 			var feet=y+size*(.066 if j==0 else .048)
 			if middle: feet=y-size*.085
-			if a.who>=3: feet-=size*.052
+			if FRIENDS.HOME[a.who]!=0: feet-=size*.052
 			var chair=width*.403
 			shadow_at(Vector2(center,feet+chair*.25),chair*.38)
 			prop(1,Vector2(center,feet-chair*.148),Vector2.ONE*chair)
 			if served:
-				var top=feet-(Crew.FEET[a.who]-.5+(.075 if a.who>=3 else 0.))*width*.53
+				var top=feet-(Crew.FEET[a.who]-.5+(.075 if FRIENDS.HOME[a.who]!=0 else 0.))*width*.53
 				paint_actor(Crew.cycle(a.who,"sip",(tick-inn_tea)/2.7),Vector2(center,top),width*.53,j==seats-1)
 			else: hotel_pose(a.who,clip,center,feet,width*.53,j==seats-1)
 			target("innPet"+str(id),center-width*.16,feet-size*.52,width*.32,size*.52)
@@ -451,13 +451,13 @@ func draw_companions(people,ids,route,z):
 	for j in ids.size():
 		var id=ids[j]
 		var who=people[id].who
-		var size=330. if who<3 else 362.
+		var size=330. if FRIENDS.HOME[who]==0 else 362.
 		var foot=Vector2(center+(1 if j else -1)*spread+(254 if j==2 else 0.)-(97 if ids.size()==3 else 0),646.)
 		if t<.31 or t>.83:
 			walk_to(who,foot,size,approach*320.+leave*265.+9*j,false,false)
 		elif t<.34 or t>.80:
 			var turn=roundi(4.*(1.-smoothstep(.31,.34,t)+smoothstep(.80,.83,t)))
-			var pos=foot-Vector2(Crew.turn_shift(who,turn),Crew.FEET[who]-.5+(.076 if who>=3 else 0.))*size
+			var pos=foot-Vector2(Crew.turn_shift(who,turn),Crew.FEET[who]-.5+(.076 if FRIENDS.HOME[who]!=0 else 0.))*size
 			shadow_at(foot,size*.27)
 			paint_actor(Crew.frame(who,"turn",turn),pos,size)
 		else:
@@ -466,7 +466,7 @@ func draw_companions(people,ids,route,z):
 			elif meeting>0.: tex=Crew.frame(who,"cuddle",roundi(meeting*(5.5+.55*sin(tick*2.))))
 			shadow_at(foot,size*.27)
 			var pos=foot-Vector2(0,size*(Crew.FEET[who]-.5)+meeting*2.3*sin(tick*2.4))
-			if who>=3: pos.y-=26.+4.*sin(3.*tick+j)
+			if FRIENDS.HOME[who]!=0: pos.y-=26.+4.*sin(3.*tick+j)
 			paint_actor(tex,pos,size,j>0)
 		target("innPet"+str(id),foot.x-89,foot.y-size*.75,178,size*.75)
 	if meeting>.65:

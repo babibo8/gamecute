@@ -1,5 +1,7 @@
 extends RefCounted
 
+const People=preload("res://game/travellers.gd")
+
 # A building owns its rooms, even if earlier plots are removed or reordered.
 # Each row holds decor, resident, daily rent, term, remaining days and next charge.
 const Lease=preload("res://game/leases.gd")
@@ -63,7 +65,7 @@ static func valid(units,seen,preview=false):
 		if row[TENANT]==-1:
 			if not preview and row.slice(0,6)!=empty(row[STYLE]): return false
 			continue
-		if row[TENANT]<0 or row[TENANT]>8 or seen.has(row[TENANT]): return false
+		if row[TENANT]<0 or row[TENANT]>=People.COUNT or seen.has(row[TENANT]): return false
 		seen[row[TENANT]]=true
 		if preview: continue
 		if not Lease.new().acceptable(i%PAGE,row[RATE],row[TERM],3): return false
@@ -71,14 +73,14 @@ static func valid(units,seen,preview=false):
 	return true
 
 static func available(plots):
-	var pool=range(9)
+	var pool=range(People.COUNT)
 	for plot in plots:
 		if residential(plot):
 			for room in plot[3]: pool.erase(room[TENANT])
 	return pool
 
 static func sign(plots,room,level,who,price,days,bond,day,hour):
-	if room[LEFT]>0 or who<0 or who>=9: return false
+	if room[LEFT]>0 or who<0 or who>=People.COUNT: return false
 	if room[TENANT]!=who and (room[TENANT]!=-1 or who not in available(plots)): return false
 	var lease=Lease.new()
 	if not lease.acceptable(level%PAGE,price,days,bond): return false

@@ -26,8 +26,8 @@ func _init():
 	var second=m.station(2,1)
 	check(m.station_number(second)==1 and m.remove(second) and m.plots==single,"remove line independently")
 	var f=Friends.new()
-	for i in 9:
-		var z=floori(i/3.)
+	for i in Friends.COUNT:
+		var z=Friends.HOME[i]
 		check(f.pet(i,1) and not f.pet(i,1) and f.pet(i,2),"daily attention")
 		check(f.arrive(i,z,(z+1)%3)==20,"first trip")
 		check(f.arrive(i,z,(z+2)%3)==0,"wrong origin")

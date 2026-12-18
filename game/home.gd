@@ -120,6 +120,7 @@ func arrive():
 const TESTS={
 	"--park-test":"park",
 	"--wings-test":"wings",
+	"--newcomers-test":"newcomers",
 	"--district-test":"district",
 	"--hotel-test":"hotel",
 	"--getaway-test":"getaway",

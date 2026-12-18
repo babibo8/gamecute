@@ -149,7 +149,7 @@ func act(id):
 			passenger=group[posmod(group.find(passenger)+(1 if id=="nextFriend" else -1),group.size())]
 		"skipRide": finish_ride()
 		_:
-			if id.begins_with("passport"): choose_friend(int(id.right(1)))
+			if id.begins_with("passport"): choose_friend(int(id.trim_prefix("passport")))
 			elif id.begins_with("rideTo"): start_ride(int(id.right(1)))
 			else: super.act(id)
 
@@ -281,12 +281,13 @@ func world_input(e):
 			return
 	super.world_input(e)
 
-# Space for the first three natives plus six possible guests in each habitat.
+# Distinct starting points for five locals and up to ten visiting friends.
 const TRAILS=[
-	[Vector2(589,569),Vector2(688,690),Vector2(770,505)],
-	[Vector2(240,336),Vector2(716,272),Vector2(855,601)],
-	[Vector2(441,396),Vector2(1069,211),Vector2(1033,482)]]
-const EXTRA=[Vector2(1087,636),Vector2(316,160),Vector2(548,426),Vector2(1056,153),Vector2(157,517),Vector2(533,673)]
+	[Vector2(589,569),Vector2(688,690),Vector2(770,505),Vector2(370,636),Vector2(938,361)],
+	[Vector2(240,336),Vector2(716,272),Vector2(855,601),Vector2(1088,379),Vector2(451,515)],
+	[Vector2(441,396),Vector2(1069,211),Vector2(1033,482),Vector2(664,237),Vector2(745,603)]]
+const EXTRA=[Vector2(1087,636),Vector2(316,160),Vector2(548,426),Vector2(1056,153),Vector2(157,517),Vector2(533,673),
+	Vector2(912,668),Vector2(820,191),Vector2(1218,420),Vector2(252,389)]
 
 # Re-evaluate walking space when the player moves a building or a companion.
 var trail_key=0
@@ -310,9 +311,9 @@ func plan_trails(z):
 			if house[1]==z and Layout.building(house[0]) and house[0]!=Layout.LIFT: stops.append(house[2])
 	var guests=0
 	for i in local_group():
-		var habitat=floori(i/3.)
+		var habitat=FRIENDS.HOME[i]
 		var home=habitat==z
-		var p=TRAILS[z][i%3] if home else EXTRA[guests]
+		var p=TRAILS[z][FRIENDS.GROUPS[z].find(i)] if home else EXTRA[guests]
 		if not home: guests+=1
 		if layout.sides[z]>1:
 			if stops.size()>0 and i%3!=0: p=stops[(i-1)%stops.size()]+Vector2(0,67)
@@ -341,7 +342,7 @@ func draw_locals():
 	if meetup and not meetup.valid(self): end_chat(4.)
 	plan_trails(z)
 	for i in anchors:
-		var habitat=floori(i/3.)
+		var habitat=FRIENDS.HOME[i]
 		var p=anchors[i]
 		var t=tick+i*2.53
 		var size=Meetup.SIZE[i]
@@ -424,7 +425,7 @@ func album():
 	var i=passenger
 	var f=g.friends
 	var z=f.location[i]
-	var accent=SHADES[floori(i/3.)]
+	var accent=SHADES[FRIENDS.HOME[i]]
 	var job=g.town.money.workplace(i)
 	var workplace=job[0] if job else -1
 	var here=z==g.layout.zone and workplace<0
@@ -435,22 +436,33 @@ func album():
 	rect(743,109,500,586,27,Color("fffbef"),Color("f0d5af"),2)
 	word(205,148,500,"精灵手册",32)
 	button("dismiss",1182,124,43,40,"×",Color("f4dfbd"),INK,25)
-	for j in 9:
-		var row=floori(j/3.)
-		var x=206+j%3*170
-		var y=191+row*166
-		var lit=target("passport"+str(j),x,y,156,152) or i==j
-		rect(x,y,156,152,20,Color(["e4f0d7","d7f2f5","f1e3fc"][row]) if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
-		paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+78,y+53),94.)
-		word(x,y+111,156,FRIENDS.NAMES[j],19)
-		word(x,y+135,156,"结伴旅行" if j in g.town.money.village.touring else "在聚餐" if g.town.money.village.trip_member(j) else "在路上" if g.commute.trips.has(j) else ("值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]]),14,SHADES[f.location[j]])
+	for row in FRIENDS.GROUPS.size():
+		var group=FRIENDS.GROUPS[row]
+		for col in group.size():
+			var j=group[col]
+			var x=194+col*108
+			var y=191+row*166
+			var lit=target("passport"+str(j),x,y,101,152) or i==j
+			var tint=Color(["e4f0d7","d7f2f5","f1e3fc"][row])
+			rect(x,y,101,152,18,tint if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
+			paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+50,y+51),110. if row==1 else 98.)
+			word(x,y+106,101,FRIENDS.NAMES[j],18)
+			var place=Layout.REGIONS[f.location[j]]
+			if j in g.town.money.village.touring: place="结伴旅行"
+			elif g.town.money.village.trip_member(j): place="在聚餐"
+			elif g.commute.trips.has(j): place="在路上"
+			elif g.town.money.busy(j): place="值班中"
+			rect(x+10,y+120,81,24,10,tint)
+			word(x+10,y+132,81,place,14,INK)
 	button("readCareer",775,123,122,42,"职业手帐",TEAL,WHITE,17)
 	word(893,151,283,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],22)
-	word(755,196,472,["森林","海洋","云端"][floori(i/3.)]+"精灵     ♥  亲密度 "+str(f.affection[i]),18,accent)
+	var habit=Life.HOBBIES[i]
+	var description="%s精灵   ♥ %d    ·    在家 %02d–%02d 时喜欢%s"
+	word(755,193,472,description%[["森林","海洋","云端"][FRIENDS.HOME[i]],f.affection[i],habit.start,habit.end,habit.name],17,accent)
 	shadow_at(Vector2(992,430),95)
-	var size=262. if i in [3,4,5] else 238.
+	var size=262. if FRIENDS.HOME[i]==1 else 238.
 	var portrait_y=426.-size*(Crew.FEET[i]-.5)
-	if i>=3: portrait_y=319.+sin(tick*3.)*5.
+	if FRIENDS.HOME[i]!=0: portrait_y=319.+sin(tick*3.)*5.
 	paint_actor(pose,Vector2(992,portrait_y),size)
 	if happy:
 		for k in 7:
@@ -458,11 +470,11 @@ func album():
 			var x=992+(1 if k%2 else -1)*(109+k*6+sin(phase*TAU)*6.)
 			var y=399-177*phase
 			var alpha=sin(phase*PI)
-			if i==3:
+			if i in [3,11]:
 				draw_arc(Vector2(x,y),6.+k,0,TAU,32,Color(TEAL,alpha),1.8,true)
 				dot(x-3,y-4,2,Color(TEAL,alpha))
 			else:
-				word(x-24,y,48,"♪" if i==4 else ("♥" if k%2 else "✦"),20+k,Color(CORAL if k%2 else GOLD,alpha))
+				word(x-24,y,48,"♪" if i in [4,12,13] else ("♥" if k%2 else "✦"),20+k,Color(CORAL if k%2 else GOLD,alpha))
 	word(750,469,485,FRIENDS.THANKS[i] if happy else FRIENDS.GREET[i],20)
 	for j in 3:
 		var stamped=f.visited[i]&(1<<j)
@@ -495,7 +507,7 @@ func cabin(x,y,h,joy=false):
 	draw_texture_rect(CABIN,Rect2(x-599.5*scale_px,y,1199.*scale_px,h),false)
 	if passenger>=0:
 		shadow_at(Vector2(x,y+h*.874),h*.145)
-		var height=.874-(Crew.FEET[passenger]-.5)*.38 if passenger<3 else .695+sin(tick*3.)*.011
+		var height=.874-(Crew.FEET[passenger]-.5)*.38 if FRIENDS.HOME[passenger]==0 else .695+sin(tick*3.)*.011
 		paint_actor(Crew.perform(passenger,ride_time if joy else tick,joy),Vector2(x,y+h*height),h*.38)
 
 func station_panel():
@@ -614,7 +626,7 @@ func draw_commuters():
 					var near=1.-smoothstep(0.,68.,peer.pos.distance_to(frame.pos))
 					point.x+=(side*2-1)*size*.34*near
 		var center=point-Vector2(0,size*(Crew.FEET[who]-.5))
-		if who>=3: center.y-=size*(.28+.047*sin(4.*tick+who))
+		if FRIENDS.HOME[who]!=0: center.y-=size*(.28+.047*sin(4.*tick+who))
 		var shadow=point+Vector2(0,1.)
 		shadow_at(shadow,size*.31)
 		if frame.ride:

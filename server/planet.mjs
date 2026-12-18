@@ -14,7 +14,7 @@ const sum = a => a.reduce((x,y) => x+y, 0)
 const points = {floor:50, lease:45, wish:25, shop:40, sold:4, friend:12, travel:8, lift:40, design:20, care:10}
 
 // Store IDs belong to the map. Shift details, wallets and receipts stay private.
-function commerce(save,sites) {
+function commerce(save,sites,count) {
   const c=save.commerce
   if (c===undefined) {
     requireThat(save.careers===undefined)
@@ -22,34 +22,34 @@ function commerce(save,sites) {
   }
   requireThat(record(c) && Array.isArray(c.branches) && c.branches.length<=sites.size)
   requireThat(ints(c.prepaid,3,0,12) && c.prepaid.every((n,i)=>n<=save.town.stock[i]))
-  requireThat(ints(c.earned,9,0,1e12) && ints(c.spent,9,0,1e12) && ints(c.last_day,9,0,save.home.day))
+  requireThat(ints(c.earned,count,0,1e12) && ints(c.spent,count,0,1e12) && ints(c.last_day,count,0,save.home.day))
   requireThat(c.spent.every((n,i)=>n<=c.earned[i]) && Array.isArray(c.recent) && c.recent.length<=12)
   for (const row of c.recent) {
     requireThat(Array.isArray(row) && row.length===4 && integer(row[0],1,save.home.day) &&
-      integer(row[1],0,8) && typeof row[2]==='string' && row[2].length<30 && integer(row[3],-1e6,1e6))
+      integer(row[1],0,count-1) && typeof row[2]==='string' && row[2].length<30 && integer(row[3],-1e6,1e6))
   }
   requireThat(list(c.daily,3,v=>typeof v==='boolean') && ints(c.local_units,3,0,1e9) && ints(c.local_sales,3,0,1e12))
   requireThat(c.local_units.every((n,i)=>n<=save.town.sold[i]))
   let purchases=sum(c.local_sales)
   if (save.careers!==undefined) {
     const jobs=save.careers
-    requireThat(record(jobs) && list(jobs.training,9,skills=>list(skills,6,v=>range(v,0,1e8))))
-    requireThat(ints(jobs.chairs,9,0,3) && ints(jobs.last_item,9,-1,5))
-    requireThat(ints(jobs.rent_paid,9,0,1e12) && ints(jobs.aid,9,0,1e12))
+    requireThat(record(jobs) && list(jobs.training,count,skills=>list(skills,6,v=>range(v,0,1e8))))
+    requireThat(ints(jobs.chairs,count,0,3) && ints(jobs.last_item,count,-1,5))
+    requireThat(ints(jobs.rent_paid,count,0,1e12) && ints(jobs.aid,count,0,1e12))
     requireThat(jobs.rent_paid.every((n,i)=>n+c.spent[i]<=c.earned[i]))
-    requireThat(Array.isArray(jobs.routes) && jobs.routes.length<=9)
+    requireThat(Array.isArray(jobs.routes) && jobs.routes.length<=count)
     const seen=new Set()
     const walks=jobs.walks??[]
-    requireThat(Array.isArray(walks) && walks.length<=9)
+    requireThat(Array.isArray(walks) && walks.length<=count)
     for (const row of walks) {
       requireThat(Array.isArray(row) && row.length===7)
       const [who,peer,kind,z,x,y,t]=row
-      requireThat(integer(who,0,8) && !seen.has(who) && integer(peer,-1,8) && peer!==who &&
+      requireThat(integer(who,0,count-1) && !seen.has(who) && integer(peer,-1,count-1) && peer!==who &&
         integer(kind,0,36) && integer(z,0,2) && range(x,0,5760) && range(y,0,3240) && range(t,0,1) && t<1)
       seen.add(who)
     }
     for (const row of jobs.routes) {
-      requireThat(Array.isArray(row) && row.length===4 && integer(row[0],0,8) && !seen.has(row[0]))
+      requireThat(Array.isArray(row) && row.length===4 && integer(row[0],0,count-1) && !seen.has(row[0]))
       seen.add(row[0])
       const leg=row[1]
       requireThat(Array.isArray(leg) && [2,3].includes(leg.length) && integer(leg[0]) && integer(leg[1],0,2))
@@ -63,10 +63,10 @@ function commerce(save,sites) {
     if (p[0]===0 && record(p[3])) for (const who of p[3].staff) if (who!==-1) working.add(who)
   }
   function assign(id) {
-    requireThat(integer(id,-1,8) && !working.has(id))
+    requireThat(integer(id,-1,count-1) && !working.has(id))
     if (id!==-1) working.add(id)
   }
-  requireThat(ints(save.payroll.worker,3,-1,8))
+  requireThat(ints(save.payroll.worker,3,-1,count-1))
   save.payroll.worker.forEach(assign)
   let levels=0, units=0
   for (const s of c.branches) {
@@ -92,12 +92,12 @@ function commerce(save,sites) {
 }
 
 // Only the private save contains contracts, farm contents, visits and meals.
-function validateBonds(b,day) {
+function validateBonds(b,day,count) {
   const vows=b.weddings??[]
-  requireThat(Array.isArray(vows) && vows.length<=4)
+  requireThat(Array.isArray(vows) && vows.length<=Math.floor(count/2))
   const married=new Set()
   for (const r of vows) {
-    requireThat(ints(r,3,0,day+9) && Array.isArray(b.bonds))
+    requireThat(ints(r,3,0,Math.max(day,count-1)) && Array.isArray(b.bonds))
     const [a,c,date]=r
     requireThat(date<=day && !married.has(a) && b.bonds.some(p=>Array.isArray(p) && p[3]<=date &&
       ((a===p[0] && c===p[1]) || (a===p[1] && c===p[0]))))
@@ -105,13 +105,13 @@ function validateBonds(b,day) {
     married.add(c)
   }
   if (b.bonds===undefined) return
-  requireThat(Array.isArray(b.bonds) && b.bonds.length<=4)
+  requireThat(Array.isArray(b.bonds) && b.bonds.length<=Math.floor(count/2))
   const linked=new Set()
-  const days=(a,c)=>b.pairs[Math.min(a,c)*12+Math.max(a,c)]?.[0]??0
+  const days=(a,c)=>b.pairs[Math.min(a,c)*(count+3)+Math.max(a,c)]?.[0]??0
   for (const row of b.bonds) {
-    requireThat(ints(row,4,-1,day+9))
+    requireThat(ints(row,4,-1,Math.max(day,count-1)))
     const [a,c,third,since]=row
-    requireThat(integer(a,0,8) && integer(c,0,8) && integer(third,-1,8) &&
+    requireThat(integer(a,0,count-1) && integer(c,0,count-1) && integer(third,-1,count-1) &&
       integer(since,1,day) && days(a,c)>=3)
     if (third>=0) requireThat(days(a,third)>0 && days(c,third)>0)
     for (const who of [a,c,third]) {
@@ -184,13 +184,13 @@ function hotelServices(inn,day,occupied) {
   }
 }
 
-function village(save) {
+function village(save,count) {
   const v=save.village
   if (v===undefined) return
   const day=save.home.day
   const short=(s,n)=>typeof s==='string' && [...s].length<=n && !/[\p{C}]/u.test(s)
   requireThat(record(v) && record(v.sites) && record(v.meet) && record(v.guest))
-  requireThat(ints(v.pantry,3,0,99) && ints(v.morale,9,0,100))
+  requireThat(ints(v.pantry,3,0,99) && ints(v.morale,count,0,100))
   requireThat(list(v.fields,3,row=>Array.isArray(row) && row.length===2 &&
     integer(row[0],-1,2) && range(row[1],0,day*24+10)))
   requireThat(integer(v.last_date,0,day) && integer(v.last_guest,0,day) && short(v.contact,10))
@@ -202,7 +202,7 @@ function village(save) {
     requireThat(outlets.has(k) && record(s) && integer(s.price,0,2) && integer(s.rep,20,100))
     requireThat(range(s.traffic,0,1) && integer(s.visits,0,1e9) && integer(s.missed,0,s.visits))
     requireThat(integer(s.extra,0,outlets.get(k)) && integer(s.tourist,0,day) && s.extra===s.visits-s.missed+s.tourist)
-    requireThat(integer(s.contract,-1,8) && integer(s.shift,0,1) && integer(s.rest,0,day+1))
+    requireThat(integer(s.contract,-1,count-1) && integer(s.shift,0,1) && integer(s.rest,0,day+1))
     if (s.contract>=0) {
       requireThat(!employees.has(s.contract))
       employees.add(s.contract)
@@ -213,12 +213,12 @@ function village(save) {
   const m=v.meet
   if (Object.keys(m).length) {
     requireThat(v.last_date===day && integer(m.id) && integer(m.slot,0,2) && outlets.has(m.id+'-'+m.slot))
-    requireThat(ints(m.ids,2,0,8) && m.ids[0]!==m.ids[1] && range(m.start,(day-1)*24,day*24))
+    requireThat(ints(m.ids,2,0,count-1) && m.ids[0]!==m.ids[1] && range(m.start,(day-1)*24,day*24))
     requireThat(integer(m.price,0,196) && typeof m.treat==='boolean' && typeof m.gift==='boolean' && typeof m.sat==='boolean')
   }
   const g=v.guest
   if (Object.keys(g).length) {
-    requireThat((v.last_guest===day || (v.last_guest===day-1 && save.home.hour<9)) && short(g.origin,10) && integer(g.who,0,8) && integer(g.zone,0,2))
+    requireThat((v.last_guest===day || (v.last_guest===day-1 && save.home.hour<9)) && short(g.origin,10) && integer(g.who,0,count-1) && integer(g.zone,0,2))
     requireThat(typeof g.paid==='boolean' && short(g.shop,40) && integer(g.fare,0,196) && g.paid===(g.fare>0))
   }
 }
@@ -240,16 +240,25 @@ export function inspect(save) {
   }
   for (const key of ['cooldown','remaining']) requireThat(list(t[key],3,v=>range(v,-1,1e6)))
   requireThat(ints(t.requested,3,-1,6) && list(t.ready,3,v=>typeof v==='boolean') && Array.isArray(t.ledger))
-  requireThat(ints(f.location,9,0,2) && ints(f.affection,9,0,h.day+3) && record(b.pairs))
+  // v0.25.1 has nine passports and three permanent residents. The client
+  // migrates their pair keys before uploading an expanded roster.
+  const count=f.location?.length
+  const width=count+3
+  requireThat([9,15].includes(count) && (b.width??12)===width)
+  requireThat(ints(f.location,count,0,2) && ints(f.affection,count,0,h.day+3) && record(b.pairs))
+  for (const id of Object.keys(b.pairs)) {
+    const n=Number(id)
+    requireThat(integer(n,0,width*width-1) && String(n)===id && Math.floor(n/width)<n%width)
+  }
   const pairs = Object.values(b.pairs)
-  requireThat(pairs.length<=66 && pairs.every(row=>ints(row,3,0,Math.max(3,h.day)) && row[0]<=h.day))
+  requireThat(pairs.length<=width*(width-1)/2 && pairs.every(row=>ints(row,3,0,Math.max(3,h.day)) && row[0]<=h.day))
   requireThat(Array.isArray(w.plots) && range(w.plots.length,4,1260))
   const sides=w.sides===undefined?[1,1,1]:w.sides
   requireThat(ints(sides,3,1,4))
   const stops=[0,0,0]
   const residents=new Set()
   const sites=new Map()
-  validateBonds(b,h.day)
+  validateBonds(b,h.day,count)
   const hospitality=new Set()
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
@@ -266,7 +275,7 @@ export function inspect(save) {
           requireThat(unit[6].slice(0,4).every(Boolean))
         }
         const [style,who,rate,term,left,next]=unit
-        requireThat(integer(style,0,2) && integer(who,-1,8))
+        requireThat(integer(style,0,2) && integer(who,-1,count-1))
         if (who===-1) requireThat(unit.slice(2,6).every(n=>n===0))
         else {
           const base=[80,110,150][floor%3], slot=[3,7,14].indexOf(term)
@@ -282,8 +291,8 @@ export function inspect(save) {
     if (i>=4 && kind===0 && record(row[3])) {
       const inn=row[3]
       requireThat(integer(inn.level,0,3) && integer(inn.price,24,84) && integer(inn.rep,0,100))
-      requireThat(integer(inn.favorite,-1,8) && typeof inn.review==='string' && [...inn.review].length<=80)
-      requireThat(ints(inn.staff,3,-1,8))
+      requireThat(integer(inn.favorite,-1,count-1) && typeof inn.review==='string' && [...inn.review].length<=80)
+      requireThat(ints(inn.staff,3,-1,count-1))
       for (const who of inn.staff) {
         if (who<0) continue
         requireThat(!hospitality.has(who))
@@ -291,7 +300,7 @@ export function inspect(save) {
       }
       requireThat(Array.isArray(inn.book) && inn.book.length<=7 &&
         inn.book.every(r=>ints(r,5,0,1000000) && integer(r[0],1,h.day) && r[4]<=[1,3,6,12][inn.level]))
-      requireThat(Array.isArray(inn.pals) && inn.pals.length<=9 && inn.pals.every(n=>integer(n,0,8)) &&
+      requireThat(Array.isArray(inn.pals) && inn.pals.length<=count && inn.pals.every(n=>integer(n,0,count-1)) &&
         new Set(inn.pals).size===inn.pals.length)
       requireThat(Array.isArray(inn.guests) && inn.guests.length+inn.pals.length<=[1,3,6,12][inn.level])
       requireThat(integer(inn.service??0,0,3))
@@ -302,7 +311,7 @@ export function inspect(save) {
             integer(a.day,Math.max(1,h.day-(h.hour<9?1:0)),h.day) &&
             integer(a.arrival,0,1404) && integer(a.span,1,42))
         }
-        requireThat(record(a) && integer(a.who,0,8) && a.zone===zone && integer(a.kind,0,3) &&
+        requireThat(record(a) && integer(a.who,0,count-1) && a.zone===zone && integer(a.kind,0,3) &&
           integer(a.cost,0,99) && typeof a.origin==='string' && [...a.origin].length<=10 &&
           typeof a.shop==='string' && [...a.shop].length<=40 && integer(a.fare,0,196) && a.paid===(a.fare>0))
       }
@@ -339,7 +348,7 @@ export function inspect(save) {
       return [kind,zone,...xy,row[3]]
     }
     if (row.length===4) {
-      requireThat(i>=4 && kind===0 && integer(row[3],0,8))
+      requireThat(i>=4 && kind===0 && integer(row[3],0,count-1))
       return [kind,zone,...xy,row[3]]
     }
     return [kind,zone,...xy]
@@ -357,8 +366,8 @@ export function inspect(save) {
     }
   }
   // Recompute scores from durable counters, never an XP or rank argument.
-  const [levels,units]=commerce(save,sites)
-  village(save)
+  const [levels,units]=commerce(save,sites,count)
+  village(save,count)
   const grades=w.grades ?? []
   requireThat(Array.isArray(grades) && grades.length<=plots.length)
   const upgraded=new Set()
@@ -378,7 +387,7 @@ export function inspect(save) {
   }
   const estate=save.estate
   if (estate!==undefined) {
-    requireThat(record(estate) && ints(estate.celebrated,9,0,h.day))
+    requireThat(record(estate) && ints(estate.celebrated,count,0,h.day))
     for (const key of ['investment','receipts','expenses']) requireThat(integer(estate[key],0,1e12))
     for (const key of ['last_day','last_outing','daily_fish']) requireThat(integer(estate[key],0,h.day))
     if (estate.lodging!==undefined) requireThat(Array.isArray(estate.lodging) && estate.lodging.length<=7 &&
@@ -387,7 +396,7 @@ export function inspect(save) {
       estate.days.every(row=>ints(row,5,0,1e12) && integer(row[0],1,h.day)))
     requireThat(Array.isArray(estate.memories) && estate.memories.length<=24 &&
       estate.memories.every(row=>Array.isArray(row) && row.length===4 && integer(row[0],1,h.day) &&
-        integer(row[1],0,8) && integer(row[2],0,8) && typeof row[3]==='string' && row[3].length<=100))
+        integer(row[1],0,count-1) && integer(row[2],0,count-1) && typeof row[3]==='string' && row[3].length<=100))
   }
   const counts = {floor:h.floors-1,lease:h.tenants-1,wish:sum(t.bond),shop:sum(t.level)+levels,
     sold:sum(t.sold)+units,friend:sum(pairs.map(row=>row[0])),travel:sum(f.affection)}

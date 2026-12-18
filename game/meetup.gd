@@ -4,7 +4,7 @@ extends RefCounted
 const Layout=preload("res://game/layout.gd")
 const Crew=preload("res://game/crew.gd")
 const Friendship=preload("res://game/friendship.gd")
-const SIZE=[52.,56.,59.,78.,83.,80.,61.,61.,61.]
+const SIZE=[52.,56.,59.,78.,83.,80.,61.,61.,61.,53.,57.,78.,83.,61.,64.]
 const SPACING=40.
 const GRID=24.
 const CHAT=8.

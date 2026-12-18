@@ -1,5 +1,7 @@
 extends RefCounted
 
+const People=preload("res://game/travellers.gd")
+
 const Map=preload("res://game/layout.gd")
 var days=[]
 var lodging=[]
@@ -8,7 +10,7 @@ var investment=0
 var receipts=0
 var expenses=0
 var memories=[]
-var celebrated=[0,0,0,0,0,0,0,0,0]
+var celebrated=People.filled(0)
 var last_outing=0
 var daily_fish=0
 
@@ -22,7 +24,8 @@ func restore(cfg):
 		var val=cfg.get_value("estate",field,0)
 		if val is int and val>=0: set(field,val)
 	var dates=cfg.get_value("estate","celebrated",[])
-	if dates is Array and dates.size()==9 and dates.all(func(d):return d is int and d>=0): celebrated=dates
+	if dates is Array and dates.size() in [People.LEGACY,People.COUNT] and dates.all(func(d):return d is int and d>=0):
+		for i in dates.size(): celebrated[i]=dates[i]
 	var rows=cfg.get_value("estate","days",[])
 	if rows is Array:
 		for row in rows.slice(0,7):
@@ -34,7 +37,7 @@ func restore(cfg):
 	var album=cfg.get_value("estate","memories",[])
 	if album is Array:
 		for row in album.slice(0,24):
-			if row is Array and row.size()==4 and row[0] is int and row[1] in range(9) and row[2] in range(9) and row[3] is String:
+			if row is Array and row.size()==4 and row[0] is int and row[1] in range(People.COUNT) and row[2] in range(People.COUNT) and row[3] is String:
 				memories.append(row)
 
 # Keep receipts even when an empty starter lodge is removed from the map.
@@ -101,7 +104,7 @@ func settle(g,rent,today):
 	return gross-cost
 
 func birthday(who):
-	return 1+who*3
+	return 1+(who*3)%28
 
 func record_memory(g,a,b,what):
 	memories.push_front([g.day,a,b,what])

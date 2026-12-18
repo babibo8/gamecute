@@ -4,7 +4,8 @@ const FRIENDS=preload("res://game/travellers.gd")
 const Payroll=preload("res://game/payroll.gd")
 const Crew=preload("res://game/crew.gd")
 const JOB_LABELS=["烘焙","花艺","图书"]
-const INTRO=["我会把蜂蜜烤进塔皮里。","可以让我照顾窗边的小花吗？","我最会把新书归类了。","我带来了珊瑚色的丝带！","想把海底的故事读给大家听。","今天的奶油打得像雪一样。","我可以帮忙把蛋糕送出去！","夜里的书屋最安静。","我知道怎么让花苞早点开。"]
+const INTRO=["我会把蜂蜜烤进塔皮里。","可以让我照顾窗边的小花吗？","我最会把新书归类了。","我带来了珊瑚色的丝带！","想把海底的故事读给大家听。","今天的奶油打得像雪一样。","我可以帮忙把蛋糕送出去！","夜里的书屋最安静。","我知道怎么让花苞早点开。",
+	"我揉面时会慢慢把气泡压出来。","先插枝叶，再放上最亮的花。","我调的奶泡像小鱼游过水面。","书架上的航海故事就交给我吧。","我来烤第一炉面包！","我来给每把椅子磨圆边角。"]
 var cheer_until=0.
 var staff_from=""
 var candidate=0
@@ -52,7 +53,7 @@ func open_staff():
 	candidate=store().team.worker[district]
 	if candidate<0:
 		candidate=0
-		for i in 9:
+		for i in FRIENDS.COUNT:
 			if g.town.money.busy(i): continue
 			candidate=i
 			if g.town.money.application(g,i)==active_shop(district): break
@@ -62,7 +63,7 @@ func act(id):
 	var i=district
 	var crew=store().team
 	if panel=="精灵钱包" and id.begins_with("profile"):
-		profile_id=int(id.right(1))
+		profile_id=int(id.trim_prefix("profile"))
 		panel="职业手帐"
 		return
 	if panel=="职业手帐":
@@ -153,7 +154,7 @@ func act(id):
 		"later": offset_days=maxi(0,offset_days-1)
 		_:
 			if id.begins_with("pickWorker") and crew.worker[i]<0:
-				candidate=int(id.right(1))
+				candidate=int(id.trim_prefix("pickWorker"))
 				choice_time=tick
 			if id.begins_with("reportShop"):
 				local_book=false
@@ -183,24 +184,24 @@ func recruitment():
 	var auto=team.auto_sell[i] if hired else delegate_sales
 	var accent=TINT[i]
 	word(191,117,740,store().title(i)+("    ·    当班店员" if hired else "    ·    招聘店员"),30,INK,HORIZONTAL_ALIGNMENT_LEFT)
-	for j in 9:
+	for j in FRIENDS.COUNT:
 		var x=185+j%3*191
-		var y=170+floori(j/3.)*177
+		var y=166+floori(j/3.)*105
 		var job=Payroll.TRADE[j]
 		var busy=g.town.money.busy(j) or g.town.money.village.unavailable(j,g.day)
 		var lit=j==a
-		if not hired: lit=target("pickWorker"+str(j),x,y,178,164) or lit
-		rect(x,y,178,164,19,PALE[job] if lit else PAPER,TINT[job] if lit else Color("f0d4ab"),2)
-		if not busy and job==i: word(x+130,y+24,38,"✦",23,Color("db8b2f"))
-		paint_actor(Crew.resting(j,tick),Vector2(x+88,y+54),109. if j in [3,4,5] else 101.)
-		word(x,y+113,178,FRIENDS.NAMES[j],20)
+		if not hired: lit=target("pickWorker"+str(j),x,y,180,96) or lit
+		rect(x,y,180,96,17,PALE[job] if lit else PAPER,TINT[job] if lit else Color("f0d4ab"),2)
+		paint_actor(Crew.resting(j,tick),Vector2(x+44,y+48),90. if FRIENDS.HOME[j]==1 else 82.)
+		word(x+80,y+23,98,FRIENDS.NAMES[j],18)
 		var reason="旅行中" if j in g.town.money.village.touring else "赴约中" if g.town.money.village.trip_member(j) else ("值班中" if g.town.money.busy(j) else "休假中")
-		word(x,y+142,178,reason if busy else "%s   ·   %d 金币 / 时"%[JOB_LABELS[job],store().rate(i,j)],16,TINT[job])
+		word(x+80,y+48,98,reason if busy else ("✦ " if job==i else "")+JOB_LABELS[job],16,TINT[job])
+		word(x+80,y+73,98,"%d 金币 / 时"%store().rate(i,j),15,BROWN)
 	word(183,710,561,"✦  擅长本店的精灵备货更快，职业升级还会进一步提速",16,BROWN)
 	rect(773,165,482,544,24,PAPER,Color("efd9b0"),2)
 	var phase=tick-choice_time
 	var portrait=Crew.perform(a,phase,true) if phase<1. else Crew.resting(a,tick)
-	paint_actor(portrait,Vector2(1014,251),173. if a in [3,4,5] else 157.)
+	paint_actor(portrait,Vector2(1014,251),173. if FRIENDS.HOME[a]==1 else 157.)
 	word(788,346,452,FRIENDS.NAMES[a]+"   ·   "+FRIENDS.SPECIES[a],23,accent)
 	var specialty=store().menu(i)
 	var grade=g.town.money.grade(a,specialty)
@@ -312,17 +313,16 @@ func wallets():
 	word(192,117,360,"精灵钱包",30,INK,HORIZONTAL_ALIGNMENT_LEFT)
 	word(385,117,370,"开班领工资   ·   下班去逛店",18,BROWN)
 	button("outlets",790,94,186,44,"门店总览",TEAL,WHITE,19)
-	for who in 9:
+	for who in FRIENDS.COUNT:
 		var x=182+202*(who%3)
-		var y=170+floori(who/3.)*162
+		var y=162+floori(who/3.)*99
 		var job=Payroll.TRADE[who]
-		var hot=target("profile"+str(who),x,y,191,150)
-		rect(x,y,191,150,20,PAPER,TINT[job] if hot else Color("efd4a8"),2)
-		paint_actor(Crew.resting(who,tick),Vector2(x+47,y+55),91.)
-		word(x+85,y+37,99,FRIENDS.NAMES[who],19)
-		word(x+81,y+75,107,"%d 金币"%bank.balance(who),18,TINT[job])
-		rect(x+8,y+103,175,36,13,PALE[job])
-		word(x+8,y+121,175,"赚 %d   ·   花 %d"%[bank.earned[who],bank.spent[who]+bank.rent_paid[who]],15)
+		var hot=target("profile"+str(who),x,y,191,92)
+		rect(x,y,191,92,18,PALE[job] if hot else PAPER,TINT[job] if hot else Color("efd4a8"),2)
+		paint_actor(Crew.resting(who,tick),Vector2(x+41,y+44),78.)
+		word(x+77,y+23,112,FRIENDS.NAMES[who],18)
+		word(x+76,y+48,112,"%d 金币"%bank.balance(who),17,TINT[job])
+		word(x+61,y+72,128,"赚 %d · 花 %d"%[bank.earned[who],bank.spent[who]+bank.rent_paid[who]],13,BROWN)
 	rect(798,170,462,474,21,Color("f6e6cc"))
 	word(818,206,155,"钱包明细",21)
 	if bank.recent.size()>6: button("flowPage",1106,186,129,40,"更早" if not flow_page else "最新",FACE,INK,17)

@@ -64,7 +64,7 @@ func advance(g,dt):
 					actor.needs.x=minf(actor.needs.x+6.,100.)
 				host.journal.log_event(g.day,g.hour,"请"+host.NAMES[friend.idx]+"来家里吃点心、读故事")
 				friend.journal.log_event(g.day,g.hour,"去"+host.NAMES[host.idx]+"家做客，分享故事")
-				var closer=g.ties.remember(host.idx+9,friend.idx+9,g.day,3)
+				var closer=g.ties.remember(host.idx+g.friends.COUNT,friend.idx+g.friends.COUNT,g.day,3)
 				g.ui.notify("分享了一个故事   ·   心情 +12"+("   ·   友情 +1" if closer else ""))
 				g.save()
 		Stage.LEAVING:

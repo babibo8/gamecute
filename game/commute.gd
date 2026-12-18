@@ -1,5 +1,7 @@
 extends RefCounted
 
+const People=preload("res://game/travellers.gd")
+
 # Reconstruct paths from stable outlets and apartment leases. Only route
 # endpoints and elapsed time belong in a save, never navigation resources.
 const Map=preload("res://game/layout.gd")
@@ -207,7 +209,7 @@ func work_frame(who,t):
 	var d=length*v
 	var point=path_now.sample_baked(d)
 	var tangent=path_now.sample_baked(minf(length,d+13.))-path_now.sample_baked(maxf(0.,d-13.))
-	var size=75. if who<3 else 85.
+	var size=75. if People.HOME[who]==0 else 85.
 	var left=(tangent.x<0)!=(outward and not detour)
 	var step=Crew.step_index(who,v,length,size,22.*(t.split if not second else .81-t.split))
 	var action="回家" if t.back else ("去聚餐" if t.get("outing",false) else "上班")
@@ -232,8 +234,8 @@ func restore(g,cfg):
 	var rows=cfg.get_value("careers","routes",[])
 	if not rows is Array: return
 	refresh(g)
-	for entry in rows.slice(0,9):
-		if not entry is Array or entry.size()!=4 or not entry[0] is int or entry[0] not in range(9): continue
+	for entry in rows.slice(0,People.COUNT):
+		if not entry is Array or entry.size()!=4 or not entry[0] is int or entry[0] not in range(People.COUNT): continue
 		var job=entry[1]
 		if not job is Array or job.size() not in [2,3] or not job.all(func(n):return n is int) or job[1] not in [0,1,2]: continue
 		if not entry[2] is bool or typeof(entry[3]) not in [TYPE_FLOAT,TYPE_INT] or entry[3]<0 or entry[3]>=1: continue
@@ -242,9 +244,9 @@ func restore(g,cfg):
 			else: g.town.money.departures[entry[0]]=job
 	var walks=cfg.get_value("careers","walks",[])
 	if not walks is Array: return
-	for r in walks.slice(0,9):
+	for r in walks.slice(0,People.COUNT):
 		if not r is Array or r.size()!=7 or not r.all(func(x):return x is int or x is float): continue
-		if not r[0] in range(9) or r[1] not in range(-1,9) or r[0]==r[1] or r[6]<0 or r[6]>=1 or trips.has(r[0]): continue
+		if not r[0] in range(People.COUNT) or r[1] not in range(-1,People.COUNT) or r[0]==r[1] or r[6]<0 or r[6]>=1 or trips.has(r[0]): continue
 		for p in g.layout.plots:
 			if p[0]==r[2] and p[1]==r[3] and p[2]==Vector2(r[4],r[5]):
 				start_stroll(g,int(r[0]),int(r[1]),p,r[6])
@@ -303,8 +305,8 @@ func strolls(g,clock):
 	var bank=g.town.money
 	for z in 3:
 		var pool=[]
-		for n in 9:
-			var w=(n+g.day+clock)%9
+		for n in People.COUNT:
+			var w=(n+g.day+clock)%People.COUNT
 			if bank.home_region(g,w)!=z or bank.busy(w) or trips.has(w) or bank.village.unavailable(w,g.day): continue
 			if Map.Hotel.invited(g,w) or bank.village.contract_for(w)!="" or bank.departures.has(w): continue
 			var resident=g.household.tenants.get(w)
@@ -350,7 +352,7 @@ func sample_stroll(who,t):
 	var point=path_now.sample_baked(d)
 	var tangent=path_now.sample_baked(minf(length,d+14.))-path_now.sample_baked(maxf(0.,d-14.))
 	var left=(tangent.x<0)!=(back and not t.returning)
-	var size=94. if who<3 else 101.
+	var size=94. if People.HOME[who]==0 else 101.
 	var action="回家" if back else "去"+Map.LABELS[t.target[0]]
 	if t.host: action="回家" if back else "等朋友"
 	if pause:

@@ -100,7 +100,7 @@ func run(home):
 	for k in 920:
 		if g.visit==null: break
 		g.advance(1./660.)
-	check(g.visit==null and g.ties.level(9,10)==1,"neighbours remember visit")
+	check(g.visit==null and g.ties.level(g.friends.COUNT,g.friends.COUNT+1)==1,"neighbours remember visit")
 	g.social_break()
 	check(g.visit==null,"one break a day")
 	print("LIFE TEST failures=",issues)

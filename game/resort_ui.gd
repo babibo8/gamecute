@@ -70,7 +70,7 @@ func act(id):
 		inn_tab=int(id.right(1))
 		return
 	if id.begins_with("innPal"):
-		inn_hint=Inn.invite(g,indoor,int(id.right(1)))
+		inn_hint=Inn.invite(g,indoor,int(id.trim_prefix("innPal")))
 		if inn_hint=="": g.save()
 		return
 	if id.begins_with("innType"):
@@ -195,17 +195,17 @@ func dialog():
 			button("goTrail",936,241,316,53,"跟随旅伴" if h.has("trip") else "结伴出发   ·   3 小时",TEAL,WHITE,20)
 			var locals=g.friends.locals(z)
 			var slot=0
-			for who in 9:
+			for who in FRIENDS.COUNT:
 				if who not in locals and who not in h.pals: continue
 				var x=613+slot%3*219
-				var y=313+floori(slot/3.)*105
+				var y=307+floori(slot/3.)*71
 				slot+=1
 				var chosen=who in h.pals
 				var label="旅行中" if who in neighborhood().touring else "送回" if chosen else ("邀请" if who in off_duty(z) else "忙碌")
-				button("innPal"+str(who),x,y,205,93,"",TEAL if chosen else Color("f4dfbf"))
-				paint_actor(Crew.resting(who,tick),Vector2(x+47,y+45),89)
-				word(x+91,y+34,104,FRIENDS.NAMES[who],18,WHITE if chosen else INK)
-				word(x+91,y+63,104,label,16,FACE if chosen else BROWN)
+				button("innPal"+str(who),x,y,205,64,"",TEAL if chosen else Color("f4dfbf"))
+				paint_actor(Crew.resting(who,tick),Vector2(x+39,y+32),69)
+				word(x+72,y+20,126,FRIENDS.NAMES[who],18,WHITE if chosen else INK)
+				word(x+72,y+45,126,label,16,FACE if chosen else BROWN)
 			if slot==0: word(600,421,652,"用星铃电梯带伙伴到这里来吧",20)
 	var guide=["9 至 22 点可入住，次日 9 点退房。降价能吸引更多客人，调价只影响新订单。","酒店会占用更多土地，升级前请留出空地。","工资即时发放，员工当天不会再去其他店铺上班。","建设含装修、扩建和游乐设施。活动列含节庆净额与游乐园门票。","每天 8 至 20 点可组织一次旅行。前两位受邀伙伴同行，免费留床至午夜。"]
 	word(155,704,1130,inn_hint if inn_hint!="" else guide[inn_tab],20,TEAL if inn_hint!="" else BROWN)

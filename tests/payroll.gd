@@ -96,7 +96,7 @@ func month(steps,reload_midday):
 		var wages=0
 		var spent=0
 		var retail=0
-		for i in 9:
+		for i in g.town.money.earned.size():
 			check(g.town.money.balance(i)>=0,"wallet solvent")
 			wages+=g.town.money.earned[i]
 			spent+=g.town.money.spent[i]
@@ -104,5 +104,5 @@ func month(steps,reload_midday):
 		for outlet in g.town.branches.values(): retail+=outlet.local_sales[outlet.trade]
 		check(wages==row[Book.PAY] and spent==retail,"all wallet transfers reconcile")
 		check(g.coins==3000+Book.profit(row)-row[Book.BUILD],"daily cash reconciliation")
-	check(g.town.money.earned.min()>0 and g.town.money.spent.min()>0,"all nine earn and spend")
+	check(g.town.money.earned.min()>0 and g.town.money.spent.min()>0,"all travellers earn and spend")
 	return [g.coins,g.town.report_all(-1),g.town.money.earned,g.town.money.spent]

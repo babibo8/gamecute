@@ -48,7 +48,7 @@ func act(id):
 		end_watch()
 		return
 	if id=="changeWatch":
-		begin_watch((watch_id+1)%9)
+		begin_watch((watch_id+1)%FRIENDS.COUNT)
 		return
 	if id=="watchSpeed":
 		g.speed=(g.speed+1)%4
@@ -91,11 +91,11 @@ func act(id):
 			g.chimes.ding([523,659,784,1047])
 			notify(Layout.ESTATE_NAMES[g.layout.grade(block_id)]+"建成啦，新增 3 间可出租房间")
 			g.save()
-		"oldFriend","newFriend": circle_id=posmod(circle_id+(1 if id=="newFriend" else -1),9)
+		"oldFriend","newFriend": circle_id=posmod(circle_id+(1 if id=="newFriend" else -1),FRIENDS.COUNT)
 		"meetNow": begin_watch(circle_id)
 		"birthday":
 			var buddy=g.ties.closest(circle_id)
-			if buddy not in range(9): buddy=(circle_id+1)%9
+			if buddy not in range(FRIENDS.COUNT): buddy=(circle_id+1)%FRIENDS.COUNT
 			if g.estate.celebrated[circle_id]==g.day or (g.day-1)%28+1!=g.estate.birthday(circle_id): return
 			if g.coins<15:
 				notify("生日蛋糕需要 15 金币")
@@ -231,13 +231,13 @@ func album_page():
 	else: word(204,577,370,"还有 %d 天过生日"%posmod(d-today,28),18,BROWN)
 	button("meetNow",222,611,340,49,"跟拍一天",TEAL,WHITE,20)
 	word(635,235,563,"我的朋友",23,TEAL)
-	var group=range(9)
+	var group=range(FRIENDS.COUNT)
 	group.erase(a)
 	group.sort_custom(func(i,j):return g.ties.level(a,i)>g.ties.level(a,j))
-	for j in 8:
+	for j in group.size():
 		var b=group[j]
 		var x=646+(j%2)*303
-		var y=295+53*floori(j/2.)
+		var y=274+32*floori(j/2.)
 		var bond=g.ties.level(a,b)
 		var label="挚友" if bond>=6 else ("好友" if bond>=3 else ("熟人" if bond else "初识"))
 		var p=g.household.tenants.get(a)
@@ -338,7 +338,7 @@ func draw_picnic():
 	for j in excursion.size():
 		var who=excursion[j]
 		var side=1 if j else -1
-		var size=(331. if who<3 else 368.)*(.69 if mode==4 else 1.)
+		var size=(331. if FRIENDS.HOME[who]==0 else 368.)*(.69 if mode==4 else 1.)
 		var foot=base+Vector2(spacing*side,0)
 		var tex=Crew.cycle(who,"sit",t*.35+j*.5)
 		if mode==0:
@@ -351,7 +351,7 @@ func draw_picnic():
 			tex=Crew.cycle(who,"link",t*.43+j*.12)
 		elif mode==5: tex=Crew.cycle(who,"cheer",t*.45+j*.24)
 		var center=foot-Vector2(0,size*(Crew.FEET[who]-.5))
-		if who>=3 and mode in [2,3,5]: center.y-=27.+6.*sin(3.*t+j)
+		if FRIENDS.HOME[who]!=0 and mode in [2,3,5]: center.y-=27.+6.*sin(3.*t+j)
 		if mode!=1: shadow_at(foot,size*.31)
 		if neighborhood().weather(g.day) in [4,7] and mode!=4:
 			trail_icon(0,center-Vector2(69.*side,136),373)

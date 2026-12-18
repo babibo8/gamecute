@@ -30,7 +30,7 @@ const REGULAR=["给你留了最甜的一块。","还喜欢上次那种花吗？"
 const REPLIES=["这次想尝尝别的口味。","我想送给一位朋友。","今晚我们一起读吧！","香气飘到街角了。","闻起来真香呀！","想放在窗边看书。"]
 
 func guest_key(who):
-	return who-3 if who>=3 else who+9
+	return who-3 if who>=3 else who+FRIENDS.COUNT
 
 func preparing(i,serving):
 	var t=store()
@@ -203,15 +203,15 @@ func scene(i,who,happy,serving):
 			tex=pose[0]
 			lift=pose[1]
 		else: tex=Crew.resting(staff,tick)
-		var size=316. if staff<3 else 356.
-		var y=top-(97. if staff<3 else (92. if staff<6 else 81.))
+		var size=316. if FRIENDS.HOME[staff]==0 else 356.
+		var y=top-(97. if FRIENDS.HOME[staff]==0 else (92. if FRIENDS.HOME[staff]==1 else 81.))
 		paint_actor(tex,Vector2(716,y),size)
 	elif serving or happy:
 		merchant(i,Vector2(716,top+42),351.,happy,true)
 	var v=top/810.
 	draw_texture_rect_region(photo,Rect2(0,top,1440,810-top),
 			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()))
-	tray_diameter=[60.,48.,51.][i] if staff in [3,4,5] else 63.
+	tray_diameter=[60.,48.,51.][i] if staff>=0 and FRIENDS.HOME[staff]==1 else 63.
 	if crafting:
 		# A rounded lip masks the counter cut. The three prop sets already
 		# cast their own shadows on the clerk in the Cycles render.
@@ -260,9 +260,9 @@ func scene(i,who,happy,serving):
 		shadow_at(foot,98.)
 		if who>=3:
 			var actor=who-3
-			var size=306. if actor<3 else 339.
+			var size=306. if FRIENDS.HOME[actor]==0 else 339.
 			var y=foot.y-size*(Crew.FEET[actor]-.5)
-			if actor>=3: y+=sin(tick*3.)*5.-46.
+			if FRIENDS.HOME[actor]!=0: y+=sin(tick*3.)*5.-46.
 			var tex
 			if happy and not waiting:
 				tex=Crew.perform(actor,1.-(cheer_until-tick)/THANKS_TIME,true)
@@ -283,8 +283,8 @@ func scene(i,who,happy,serving):
 			var f=maxf(0.,1.-(cheer_until-tick)/THANKS_TIME)
 			var progress=smoothstep(0.,.68,f)
 			var receive=Vector2(55,-91)
-			if who in [6,7,8]: receive=Vector2(49,-115)
-			elif who>=9: receive=Vector2(48,-137)
+			if who>=3 and FRIENDS.HOME[who-3]==1: receive=Vector2(49,-115)
+			elif who>=3 and FRIENDS.HOME[who-3]==2: receive=Vector2(48,-137)
 			var delivery=pickup.lerp(foot+receive,progress)
 			delivery.y-=32.*sin(PI*progress)
 			product(i,order_item,delivery,lerpf(tray_diameter,88.,progress))

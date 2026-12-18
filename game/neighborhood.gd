@@ -16,7 +16,7 @@ const GUEST_STARS=["松饼星","月桂星","海盐星"]
 var sites={}
 var fields=[[-1,0],[-1,0],[-1,0]]
 var pantry=[0,0,0]
-var morale=[85,85,85,85,85,85,85,85,85]
+var morale=Names.filled(85)
 var meet={}
 var last_date=0
 const Hotel=Map.Hotel
@@ -69,6 +69,7 @@ func restore(cfg):
 	for field in ["sites","fields","pantry","morale","meet","last_date","guest","last_guest","contact","journal"]:
 		var v=cfg.get_value("village",field,null)
 		if typeof(v)!=typeof(get(field)): return
+		if field=="morale" and v.size()==Names.LEGACY: v=v+morale.slice(Names.LEGACY)
 		if field in ["morale","fields","pantry"] and v.size()!=get(field).size(): return
 		set(field,v.duplicate(true) if v is Array or v is Dictionary else v)
 
@@ -140,7 +141,7 @@ func new_day(g):
 			var memory="相恋 %d 天纪念日"%together
 			g.estate.record_memory(g,bond[0],bond[1],memory)
 			log_event(g,Names.NAMES[bond[0]]+"和"+Names.NAMES[bond[1]]+"的"+memory)
-	for who in 9:
+	for who in Names.COUNT:
 		var k=contract_for(who)
 		if k=="" or sites[k].rest==g.day-1:
 			morale[who]=mini(100,morale[who]+(32 if k!="" else 8))
@@ -204,7 +205,7 @@ func arrive(g,t,i,p):
 	s.missed+=count-units
 	if count: s.rep=clampi(s.rep+(1 if units==count else -2),20,100)
 	if count and arrivals.get(key(t,i),{}).get("time",-1)!=now(g):
-		arrivals[key(t,i)]={"time":now(g),"who":(s.visits+g.day+t.menu(i))%9,"sold":units>0,"origin":""}
+		arrivals[key(t,i)]={"time":now(g),"who":(s.visits+g.day+t.menu(i))%Names.COUNT,"sold":units>0,"origin":""}
 	if not units: return 0
 	return sale(t,i,units,g.day,false)
 
@@ -212,7 +213,7 @@ func diners(g,t,i,z,paid):
 	var bank=t.money
 	var pool=[]
 	var neighbors=[]
-	for who in 9:
+	for who in Names.COUNT:
 		var p=g.household.tenants.get(who)
 		if bank.busy(who) or unavailable(who,g.day) or g.commute.trips.has(who) or bank.returns.has(who) or bank.departures.has(who): continue
 		if p and (p.busy or p.goal==g.household.NAP): continue

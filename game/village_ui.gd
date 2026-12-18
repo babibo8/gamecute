@@ -156,7 +156,7 @@ func act(id):
 				panel="店铺布置"
 				return
 			"rosterNext","rosterPrev":
-				offer_id=posmod(offer_id+(1 if id=="rosterNext" else -1),9)
+				offer_id=posmod(offer_id+(1 if id=="rosterNext" else -1),FRIENDS.COUNT)
 				return
 			"signJob":
 				if not v.sign(t,i,offer_id): result="已有长期工作或满意度过低"
@@ -315,7 +315,7 @@ func tourism():
 	var origin=v.contact if v.contact!="" else v.GUEST_STARS[g.day%3]
 	var a=v.guest
 	rect(157,335,432,362,22,Color("f4e2c5"))
-	paint_actor(Crew.resting(a.who if a else (g.day+origin.length())%9,tick),Vector2(374,461),246)
+	paint_actor(Crew.resting(a.who if a else (g.day+origin.length())%FRIENDS.COUNT,tick),Vector2(374,461),246)
 	word(168,582 if a else 609,409,"来自 "+(a.origin if a else origin),21)
 	if not a: button("arriveStar",221,635,302,45,"邀请住进别馆",TEAL,WHITE,18)
 	else:
@@ -363,7 +363,7 @@ func tea_room():
 	for j in 2:
 		var who=ids[j]
 		var x=525+390*j
-		var size=373 if who<3 else 414
+		var size=373 if FRIENDS.HOME[who]==0 else 414
 		var u=fposmod(time+3.65*j,7.3)
 		var tex=Crew.cycle(who,"sit",u/3.65)
 		if u>3.65: tex=Crew.cycle(who,"taste" if meal==0 or m.gift else "sip",(u-3.65)/3.65)
@@ -437,15 +437,15 @@ func walk_in(t,i,front):
 	var age=v.now(g)-entry.time
 	if age<0 or age>=.46: return
 	var who=entry.who
-	while who==t.team.worker[i] or who+3==front: who=(who+4)%9
+	while who==t.team.worker[i] or who+3==front: who=(who+4)%FRIENDS.COUNT
 	var entering=age<.12
 	var leaving=age>.33
 	var u=minf(age/.12,1.)
 	if leaving: u=clampf((.46-age)/.13,0.,1.)
-	var size=227. if who<3 else 249.
+	var size=227. if FRIENDS.HOME[who]==0 else 249.
 	var stop=pickup_x(t,i)
 	var foot=Vector2(lerpf(1144.,stop,u),676.)
-	var pos=foot-Vector2(0,size*(Crew.FEET[who]-.5)+(29 if who>=3 else 0))
+	var pos=foot-Vector2(0,size*(Crew.FEET[who]-.5)+(29 if FRIENDS.HOME[who]!=0 else 0))
 	var tex=Crew.resting(who,tick)
 	if entering or leaving:
 		var step=u if entering else 1.-u

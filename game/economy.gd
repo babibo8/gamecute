@@ -1,33 +1,35 @@
 extends RefCounted
 
+const People=preload("res://game/travellers.gd")
+
 # One labour market across all three regions. It owns payroll references only,
 # so outlets can share it without retaining their parent Town.
 const Pay=preload("res://game/payroll.gd")
 var village=preload("res://game/neighborhood.gd").new()
 var desks={}
-var earned=[0,0,0,0,0,0,0,0,0]
-var spent=[0,0,0,0,0,0,0,0,0]
-var last_day=[0,0,0,0,0,0,0,0,0]
+var earned=People.filled(0)
+var spent=People.filled(0)
+var last_day=People.filled(0)
 var recent=[]
 
 const Map=preload("res://game/layout.gd")
 const VOCATIONS=["烘焙师","花艺师","图书员","咖啡师","面点师","木匠"]
 const RANKS=["学徒","熟手","能手","大师"]
 const HOURS=[0,8,24,48]
-const LIKES=[3,1,5,4,2,0,3,2,1]
-const GOALS=["买一张阅读椅","攒钱买一束雏菊","为小窝添一把椅子","想尝一碗热汤面","攒钱读新星图","想吃一块草莓塔","想喝一杯拿铁","想收藏一本星图","想把花带回家"]
-const WANTS=[5,1,5,4,2,0,3,2,1]
+const LIKES=[3,1,5,4,2,0,3,2,1,4,1,3,2,0,5]
+const GOALS=["买一张阅读椅","攒钱买一束雏菊","为小窝添一把椅子","想尝一碗热汤面","攒钱读新星图","想吃一块草莓塔","想喝一杯拿铁","想收藏一本星图","想把花带回家","下班想吃一碗汤面","买雏菊装点窗台","想尝尝草莓塔","寻找鲸歌的星图","喝一杯清晨的拿铁","想在阅读椅上看书"]
+const WANTS=[5,1,5,4,2,0,3,2,1,4,1,0,2,3,5]
 var training=[]
-var rent_paid=[0,0,0,0,0,0,0,0,0]
+var rent_paid=People.filled(0)
 var aid=rent_paid.duplicate()
 var chairs=rent_paid.duplicate()
-var last_item=[-1,-1,-1,-1,-1,-1,-1,-1,-1]
+var last_item=People.filled(-1)
 var departures={}
 var returns={}
 var activity={}
 
 func _init():
-	for who in 9: training.append([0.,0.,0.,0.,0.,0.])
+	for who in People.COUNT: training.append([0.,0.,0.,0.,0.,0.])
 
 func grade(who,job):
 	var level=0
@@ -104,13 +106,13 @@ func write(cfg):
 func restore(cfg):
 	for key in ["earned","spent","last_day"]:
 		var row=cfg.get_value("commerce",key,[])
-		if row is Array and row.size()==9 and row.all(func(x): return x is int and x>=0):
-			set(key,row.duplicate())
-	for i in 9: spent[i]=mini(spent[i],earned[i])
+		if row is Array and row.size() in [People.LEGACY,People.COUNT] and row.all(func(x): return x is int and x>=0):
+			for i in row.size(): get(key)[i]=row[i]
+	for i in People.COUNT: spent[i]=mini(spent[i],earned[i])
 	for key in ["training","rent_paid","aid","chairs","last_item"]:
 		var rows=cfg.get_value("careers",key,[])
-		if not rows is Array or rows.size()!=9: continue
-		for i in 9:
+		if not rows is Array or rows.size() not in [People.LEGACY,People.COUNT]: continue
+		for i in rows.size():
 			var n=rows[i]
 			if key=="training":
 				if n is Array and n.size()==6 and n.all(func(v): return (v is float or v is int) and v>=0 and v<=1e8):
@@ -124,7 +126,7 @@ func restore(cfg):
 	var events=cfg.get_value("commerce","recent",[])
 	if events is Array:
 		for row in events.slice(0,12):
-			if row is Array and row.size()==4 and row[0] is int and row[1] is int and row[1]>=0 and row[1]<9 and row[2] is String and row[2].length()<30 and row[3] is int:
+			if row is Array and row.size()==4 and row[0] is int and row[1] is int and row[1]>=0 and row[1]<People.COUNT and row[2] is String and row[2].length()<30 and row[3] is int:
 				recent.append(row.duplicate())
 
 # At most one purchase per spirit per day. A posted order is already
@@ -141,8 +143,8 @@ func shop(g,hour,on_road={}):
 		if t and t.team.worker[i]>=0 and t.team.auto_sell[i] and t.stock[i]>0:
 			choices.append([t,i,plot[1]])
 	if choices.is_empty(): return 0
-	for k in 9:
-		var who=(hour+g.day+k)%9
+	for k in People.COUNT:
+		var who=(hour+g.day+k)%People.COUNT
 		if on_road.has(who) or village.unavailable(who,g.day) or last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
 		var resident=g.household.tenants.get(who)
 		if resident and (resident.busy or resident.goal==g.household.NAP): continue
@@ -224,7 +226,7 @@ func morning(g,preview=false,arrivals_only=false,shift=0):
 		if plan.shift!=shift: continue
 		var best=-1
 		var best_score=-1e20
-		for who in 9:
+		for who in People.COUNT:
 			if village.unavailable(who,g.day): continue
 			if plan.contract>=0 and plan.contract!=who: continue
 			if plan.contract<0 and village.contract_for(who)!="": continue

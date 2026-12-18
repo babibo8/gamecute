@@ -21,6 +21,7 @@ var nights=0
 var counter=-1
 const Life=preload("res://game/household.gd")
 var diary_open=false
+var applicants_open=false
 var building_page=0
 var suite_base=0
 
@@ -113,6 +114,7 @@ func select_suite(i):
 	level_index=i
 	var row=g.layout.plots[indoor][3][i]
 	diary_open=false
+	applicants_open=false
 	counter=-1
 	renter=row[Flats.TENANT]
 	if not g.visiting:
@@ -285,6 +287,23 @@ func act(id):
 			enter_room(j)
 			focus_suite(mini(int(id.right(1)),plot[3].size()-1))
 			return
+	if in_apartment() and not g.visiting:
+		if applicants_open:
+			if id in ["cancelApplicant","mapBack"]:
+				applicants_open=false
+			elif id.begins_with("applicant"):
+				var who=int(id.trim_prefix("applicant"))
+				if who in flat_pool and who in Flats.available(g.layout.plots):
+					renter=who
+					counter=-1
+					applicants_open=false
+					overview=false
+					frame_floor()
+					place_lens(1.)
+			return
+		if id=="pickApplicant":
+			applicants_open=g.layout.plots[indoor][3][level_index][Flats.TENANT]<0
+			return
 	if in_apartment() and id.begins_with("wingPage"):
 		var first=int(id.right(1))*3
 		if first>=g.layout.plots[indoor][3].size(): return
@@ -415,15 +434,17 @@ func draw_resident(p,scale_factor):
 	var i=p.floor-suite_base
 	if i<0 or i>=stories.size() or not stories[i].visible: return
 	var pose=g.household.pose(p)
-	var h=(3.12 if p.id<3 else 3.52)*scale_factor
+	var h=(3.12 if FRIENDS.HOME[p.id]==0 else 3.52)*scale_factor
 	var foot=suite_to_screen(resident_spot(p))
-	var lift=(.43+sin(p.clock*2.75)*.065)*(1.-p.seat) if p.id>=3 else 0.
+	var lift=(.43+sin(p.clock*2.75)*.065)*(1.-p.seat) if FRIENDS.HOME[p.id]!=0 else 0.
 	var center=foot-Vector2((-1 if pose[1] else 1)*pose[2]*h,h*(Crew.FEET[p.id]-.5)+lift*scale_factor)
 	var tucked=p.bed and p.seat>.57
 	if not tucked: shadow_at(foot,scale_factor*(.83-.19*lift))
 	var tint=Color.WHITE if stories[i].lit else Color("beb2dc")
 	tint.a=clampf(p.fade,0.,1.)
 	if not tucked: draw_texture_rect(pose[0],Rect2(center-Vector2.ONE*h*.5,Vector2(-h if pose[1] else h,h)),false,tint)
+	if p.goal==Life.HOBBY and g.household.settled(p) and p.happy<=0.:
+		hobby_detail(p,center,h)
 	if not overview and not g.visiting and p.id==renter and not diary_open:
 		target("flatPet",center.x-103,center.y-100,206,200)
 	if p.goal==Life.NAP and p.seat>.9:
@@ -437,6 +458,34 @@ func draw_resident(p,scale_factor):
 			var x=clampf(center.x-119,18.,1184.)
 			rect(x,center.y-178,238,45,20,FACE,GOLD,2,5)
 			word(x,center.y-156,238,say,18)
+
+func hobby_detail(p,center,h):
+	var t=p.elapsed
+	var fade=smoothstep(0.,.6,t)*smoothstep(0.,.65,p.remaining-t)
+	var clip=Life.HOBBIES[p.id].clip
+	if clip=="lantern":
+		# Match the warm reflection to the swinging lantern in the baked pose.
+		var angle=TAU*t*3./p.remaining
+		var glow=center+Vector2(.207+.033*sin(angle)+.032*sin(angle-.75),.18+.03*cos(angle))*h
+		for j in 8: draw_circle(glow,h*(.07+.02*j),Color(1.,.69,.19,.041*fade))
+	if clip not in ["bubbles","song"]: return
+	for j in 3:
+		var u=fposmod(t*.62+j*.333,1.)
+		# Drift past the cheek before rising so the particles clear the eyes.
+		var x=.046+.31*(1.-pow(1.-u,4.))+.12*u+.024*sin(8.*u+j)
+		var pos=center+Vector2(x,.022-.55*pow(u,1.46))*h
+		var alpha=fade*minf(1.,sin(PI*u)*1.45)
+		if clip=="bubbles":
+			var radius=h*(.033+.012*j)*(.55+.65*u)
+			dot(pos.x,pos.y,radius,Color(.29,.78,1.,alpha*.43))
+			draw_arc(pos,radius,0,TAU,28,Color(.85,1.,1.,alpha),maxf(1.,h*.007),true)
+			draw_arc(pos,radius*.83,.28,1.84,12,Color(1.,.76,.86,alpha),maxf(1.,h*.008),true)
+			dot(pos.x-radius*.32,pos.y-radius*.39,radius*.22,Color(WHITE,alpha))
+		else:
+			var symbol="♪" if j%2 else "♫"
+			var size=maxi(13,roundi(h*(.098+.024*u)))
+			draw_string_outline(font,pos+Vector2(-22,size*.353),symbol,HORIZONTAL_ALIGNMENT_CENTER,44,size,3,Color(.46,.19,.13,.79*alpha))
+			word(pos.x-22,pos.y,44,symbol,size,Color(1.,.91,.39,alpha))
 
 func draw_tenants(units):
 	var scale_factor=810./lens.size
@@ -458,9 +507,9 @@ func draw_tenants(units):
 		if resident: draw_resident(resident,scale_factor)
 	if renter>=0 and not overview and units[level_index][Flats.TENANT]<0:
 		var foot=suite_to_screen(Vector3(0,(level_index%3)*Suite.HEIGHT+.06,2.06))
-		var size=(3.12 if renter<3 else 3.52)*scale_factor
+		var size=(3.12 if FRIENDS.HOME[renter]==0 else 3.52)*scale_factor
 		var center=foot-Vector2(0.,size*(Crew.FEET[renter]-.5))
-		if renter>=3: center.y+=sin(tick*2.7)*6.-35.
+		if FRIENDS.HOME[renter]!=0: center.y+=sin(tick*2.7)*6.-35.
 		shadow_at(foot,scale_factor*.84)
 		paint_actor(Crew.resting(renter,tick),center,size)
 
@@ -544,7 +593,9 @@ func draw_room():
 		button("flatEnd",315,720,151,36,"办理退房",Color("f4dcc3"),INK,17)
 	else:
 		button("flatPrev",298,693,47,50,"‹",HONEY,INK,27)
-		word(346,718,111,name,21)
+		button("pickApplicant",349,680,104,76,"",WASH[row[0]],INK,18)
+		word(350,703,102,name,20)
+		word(350,735,102,"选租客 ›",16,TEAL)
 		button("flatNext",457,693,47,50,"›",HONEY,INK,27)
 	button("flatLess",521,693,47,50,"−",HONEY,INK,25)
 	word(570,718,153,"%d 金币 / 天"%quoted_rent,19)
@@ -552,3 +603,31 @@ func draw_room():
 	button("flatDays",785,690,133,56,"租 %d 天 ›"%nights,WASH[row[0]],INK,19)
 	var label="接受 %d 金币"%counter if counter>=0 else ("签约续租" if occupied else "招租签约")
 	button("flatSign",936,686,184,65,label,accent,WHITE,20)
+	if applicants_open: draw_applicants()
+
+func draw_applicants():
+	buttons.clear()
+	draw_rect(Rect2(0,0,1440,810),Color("2d193c98"))
+	rect(117,54,1206,702,36,FACE,GOLD,3,17)
+	word(163,111,263,"选择租客",31,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	word(410,111,782,"还有 %d 位在找房   ·   选好后可以商量租金和租期"%flat_pool.size(),20,BROWN,HORIZONTAL_ALIGNMENT_RIGHT)
+	button("cancelApplicant",1228,85,54,48,"×",HONEY,INK,22)
+	for zone in FRIENDS.GROUPS.size():
+		var y=169+zone*188
+		var color=SHADES[zone]
+		var tint=Color(["e1f0d9","dbf0f7","efe1fa"][zone])
+		var group=FRIENDS.GROUPS[zone]
+		rect(155,y,106,171,21,tint)
+		word(155,y+68,106,["森林","海洋","云端"][zone],22,color)
+		word(155,y+104,106,"%d 位待租"%group.filter(func(w):return w in flat_pool).size(),16,color)
+		for k in group.size():
+			var who=group[k]
+			var x=278+k*203
+			var open=who in flat_pool
+			var lit=open and (target("applicant"+str(who),x,y,191,171) or who==renter)
+			rect(x,y,191,171,20,tint if lit else PAPER,color if lit else Color("ead6b5"),3 if lit else 1.6)
+			var pose=Crew.resting(who,tick)
+			paint_actor(pose,Vector2(x+95,y+61),139 if zone==1 else 120)
+			word(x,y+126,191,FRIENDS.NAMES[who],20,INK)
+			word(x,y+151,191,FRIENDS.SPECIES[who] if open else "已入住",16,color if open else BROWN)
+			if not open: rect(x+1,y+1,189,169,20,Color("fff4e883"))

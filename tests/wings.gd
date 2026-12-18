@@ -71,7 +71,7 @@ func run(home):
 	ui.begin_watch(units[5][1])
 	check(ui.in_apartment() and ui.indoor==0 and ui.level_index==5 and not ui.overview,"follow a tenant to the west wing")
 	ui.end_watch()
-	check(m.Flats.available(m.plots).size()==3 and g.household.tenants.size()==6,"unique residents")
+	check(m.Flats.available(m.plots).size()==g.friends.COUNT-6 and g.household.tenants.size()==6,"unique residents")
 	check(g.estate.occupancy(g,0)==9 and g.income()==1020,"nine active leases")
 	g.day+=1
 	g.hour=6.

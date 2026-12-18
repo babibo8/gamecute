@@ -91,7 +91,7 @@ func act(id):
 			path_target=Vector2(SITES[n],682)
 			arrival_action="site"+str(n)
 			playmate=-1
-		elif id.begins_with("meetPal"): seek_friend(int(id.right(1)))
+		elif id.begins_with("meetPal"): seek_friend(int(id.trim_prefix("meetPal")))
 		return
 	if panel==VILLAGE_DESK:
 		guide_action(id)
@@ -120,7 +120,7 @@ func guide_action(id):
 	if id.begins_with("partner"):
 		var slot=int(id.right(1))
 		var dir=-1 if id.contains("Prev") else 1
-		var who=posmod(pair_ids[slot]+dir,9)
+		var who=posmod(pair_ids[slot]+dir,FRIENDS.COUNT)
 		choose_pair(slot,who)
 		return
 	if id.begins_with("bondRow"):
@@ -255,7 +255,7 @@ func draw_bonds():
 	if ties.bonds:
 		for i in ties.bonds.size():
 			var row=ties.bonds[i]
-			button("bondRow"+str(i),130+297*i,601,278,46,FRIENDS.NAMES[row[0]]+"  ♥  "+FRIENDS.NAMES[row[1]],Color("f5dbaf"),INK,18)
+			button("bondRow"+str(i),130+297*(i%4),580+47*floori(i/4.),278,42,FRIENDS.NAMES[row[0]]+"  ♥  "+FRIENDS.NAMES[row[1]],Color("f5dbaf"),INK,18)
 	else: word(134,624,1170,"在同一区域选择两位空闲伙伴，散步相遇后会留下回忆。",20,TEAL)
 	if family: return "9 至 22 点可免费招待，全员需在本区空闲。次日 9 点退房后记入相册。"
 	if couple: return "家庭候选与两位恋人各需 1 天回忆，当前为 %d 天和 %d 天。招待入住免房费。"%[ties.level(a,c),ties.level(b,c)]
@@ -535,7 +535,7 @@ func draw_stroller(actor,lit):
 		var u=smoothstep(0.,.85,tick-wave_at)*(1.-smoothstep(2.8,3.9,tick-wave_at))
 		var foot=point+Vector2((1 if mine else -1)*12*u,0)
 		shadow_at(foot,size*.27)
-		var center=foot-Vector2(0,size*(Crew.FEET[id]-.5+(.076 if id>=3 else 0.)))
+		var center=foot-Vector2(0,size*(Crew.FEET[id]-.5+(.076 if FRIENDS.HOME[id]!=0 else 0.)))
 		paint_actor(Crew.frame(id,"cuddle",roundi(u*5.4)),center,size,not mine)
 		if mine: word(foot.x+31,foot.y-size*.87,64,"♥",29,CORAL)
 	elif lit:
@@ -545,5 +545,5 @@ func draw_stroller(actor,lit):
 		walk_to(who,point,size,96.*(1.+sin(u)),cos(u)<0,false)
 	else:
 		shadow_at(point,size*.28)
-		paint_actor(Crew.resting(id,tick),point-Vector2(0,(Crew.FEET[id]-.5+(.076 if id>=3 else 0.))*size),size,path_left if mine else false)
+		paint_actor(Crew.resting(id,tick),point-Vector2(0,(Crew.FEET[id]-.5+(.076 if FRIENDS.HOME[id]!=0 else 0.))*size),size,path_left if mine else false)
 	if not mine and not guest: target("meetPal"+str(id),point.x-size*.34,point.y-size*.73,size*.68,size*.74)

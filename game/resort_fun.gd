@@ -205,7 +205,7 @@ func draw_vows():
 			var f=smoothstep(3.,4.2,u)*(1.-smoothstep(6.2,7.1,u))
 			shadow_at(foot,96.)
 			var tex=Crew.frame(who,"cuddle",roundi(f*6.)) if f>0 else Crew.resting(who,tick*.78)
-			paint_actor(tex,foot-Vector2(0,(Crew.FEET[who]-.5+(.076 if who>=3 else 0.))*344.),344.,j==1)
+			paint_actor(tex,foot-Vector2(0,(Crew.FEET[who]-.5+(.076 if FRIENDS.HOME[who]!=0 else 0.))*344.),344.,j==1)
 	if u>3.:
 		party_sky(1)
 		for j in 3:

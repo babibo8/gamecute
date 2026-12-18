@@ -240,10 +240,10 @@ func character_card():
 		rect(401,554,188,41,20,FACE)
 		word(401,574,188,g.Spirit.KINDS[i],21,INK)
 	else:
-		var friend=g.ties.closest(i+9)
+		var friend=g.ties.closest(i+g.friends.COUNT)
 		var caption=g.Spirit.KINDS[i]
 		if friend>=0:
-			caption+="  ·  好友 "+g.friends.name_of(friend)+"  ♥ "+str(g.ties.level(i+9,friend))
+			caption+="  ·  好友 "+g.friends.name_of(friend)+"  ♥ "+str(g.ties.level(i+g.friends.COUNT,friend))
 		word(340,603,308,caption,17,INK)
 	button("close",1049,196,45,40,"×",Color("f4daba"),INK,25)
 	word(691,230,290,g.Spirit.NAMES[i],37,INK,HORIZONTAL_ALIGNMENT_LEFT)

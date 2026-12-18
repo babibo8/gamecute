@@ -125,7 +125,7 @@ func load_branch(row):
 		team.days[entry[0]]=[Payroll.EMPTY.duplicate(),Payroll.EMPTY.duplicate(),Payroll.EMPTY.duplicate()]
 		team.days[entry[0]][i]=entry[1].duplicate()
 	var who=row.get("worker")
-	if who is int and who>=0 and who<9 and not money.busy(who):
+	if who is int and who>=0 and who<Payroll.PEOPLE.COUNT and not money.busy(who):
 		if not (row.get("hours") is int or row.get("hours") is float) or not (row.hours>0 and row.hours<=8): return false
 		if not (row.get("prep") is int or row.get("prep") is float) or not (row.prep>=0 and row.prep<=1): return false
 		team.worker[i]=who
@@ -229,7 +229,7 @@ func upgrade(i,coins,tenants,day=1):
 	return cost
 
 func hire(i,who,duration,coins,day,automatic=true):
-	if who<0 or who>=9 or i<0 or i>=3 or level[i]==0 or money.busy(who): return 0
+	if who<0 or who>=Payroll.PEOPLE.COUNT or i<0 or i>=3 or level[i]==0 or money.busy(who): return 0
 	if money.village.unavailable(who,day): return 0
 	var wage=team.hire(i,who,duration,coins,day,automatic,rate(i,who))
 	if wage>0:

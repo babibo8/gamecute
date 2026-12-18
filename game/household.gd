@@ -6,11 +6,31 @@ const Family=preload("res://game/travellers.gd")
 const Flats=preload("res://game/apartments.gd")
 const Plan=preload("res://game/interior.gd")
 const Cast=preload("res://game/crew.gd")
-const WAKE=[6.5,7.,6.,7.5,8.,6.5,5.5,9.,7.]
-const BEDTIME=[21.,21.5,22.,22.5,23.,21.,20.5,23.75,22.]
-const PROFILE=["慢性子，最爱蜂蜜热奶","爱安静，随身带一本花草图鉴","喜欢热闹，总惦记请人喝茶","好奇心强，爱听邻居讲故事","慢悠悠地读海底游记","喜欢午睡，醒来先喝热奶","天刚亮就起来看日出","夜猫子，爱读星座故事","喜欢交朋友，最爱分享点心"]
+const WAKE=[6.5,7.,6.,7.5,8.,6.5,5.5,9.,7.,7.5,6.,7.,8.5,5.,9.5]
+const BEDTIME=[21.,21.5,22.,22.5,23.,21.,20.5,23.75,22.,21.5,20.5,22.,23.,20.,23.8]
+const PROFILE=["慢性子，最爱蜂蜜热奶","爱安静，随身带一本花草图鉴","喜欢热闹，总惦记请人喝茶","好奇心强，爱听邻居讲故事","慢悠悠地读海底游记","喜欢午睡，醒来先喝热奶","天刚亮就起来看日出","夜猫子，爱读星座故事","喜欢交朋友，最爱分享点心",
+	"午后爱打盹，醒来找点心","早起看花，爱读花草图鉴","好奇又爱热闹，喜欢窗边看雨","爱听潮汐，睡前翻一会儿书","天没亮就想去窗边唱歌","喜欢灯火，傍晚爱在壁炉边看书"]
 const LABELS=["休息","喝热奶","读书","睡觉","看风景","去串门","下午茶","烤火"]
-enum { IDLE, SIP, BOOK, NAP, WINDOW, DOOR, TEA, WARM }
+enum { IDLE, SIP, BOOK, NAP, WINDOW, DOOR, TEA, WARM, HOBBY }
+# A free window, not an appointment. Work, travel, sleep and meals take priority.
+enum { TABLE_SEAT, SILL, ENTRY }
+const HOBBIES=[
+	{ "start":16, "end":18, "name":"喝蜂蜜奶", "log":"在窗边喝了一杯蜂蜜奶", "place":SILL, "clip":"sip", "seconds":6. },
+	{ "start":10, "end":13, "name":"照料花草", "log":"把林间捡来的小花插好", "place":SILL, "clip":"arrange", "seconds":6. },
+	{ "start":15, "end":18, "name":"吃点心", "log":"尝了新做的果仁团子", "place":TABLE_SEAT, "clip":"taste", "seconds":5.6 },
+	{ "start":11, "end":14, "name":"吹泡泡", "log":"吹了三颗彩虹泡泡", "place":SILL, "clip":"bubbles", "seconds":5.8 },
+	{ "start":17, "end":21, "name":"唱鲸歌", "log":"朝着窗外哼起大海的歌", "place":SILL, "clip":"song", "seconds":8.6 },
+	{ "start":15, "end":18, "name":"吃点心", "log":"午睡后吃了一碗小团子", "place":TABLE_SEAT, "clip":"taste", "seconds":6.8 },
+	{ "start":6, "end":9, "name":"唱晨曲", "log":"第一缕阳光落在了翅膀上", "place":SILL, "clip":"song", "seconds":5.2 },
+	{ "start":21, "end":23, "name":"读星图", "log":"在星图上找到了北斗七星", "place":TABLE_SEAT, "clip":"book", "seconds":10.5 },
+	{ "start":19, "end":21, "name":"点灯", "log":"在门口挂起一盏小灯", "place":ENTRY, "clip":"lantern", "seconds":6.9 },
+	{ "start":14, "end":17, "name":"吃点心", "log":"吃了一碗草莓团子", "place":TABLE_SEAT, "clip":"taste", "seconds":6.4 },
+	{ "start":7, "end":11, "name":"插花", "log":"给花瓶添了朵小雏菊", "place":SILL, "clip":"arrange", "seconds":5.2 },
+	{ "start":10, "end":16, "name":"吹泡泡", "log":"数着泡泡看窗外", "place":SILL, "clip":"bubbles", "seconds":7. },
+	{ "start":19, "end":22, "name":"读游记", "log":"读到海底游记的鲸歌那一页", "place":TABLE_SEAT, "clip":"book", "seconds":9.45 },
+	{ "start":5, "end":9, "name":"唱晨曲", "log":"在窗台唱了一首晨曲", "place":SILL, "clip":"song", "seconds":6.6 },
+	{ "start":18, "end":22, "name":"点灯", "log":"提灯迎接晚归的邻居", "place":ENTRY, "clip":"lantern", "seconds":7.8 }
+]
 const WALK_TURN=.22
 var tenants={}
 var progress={}
@@ -19,14 +39,14 @@ var refresh=0.
 
 func state(who):
 	if not progress.has(who):
-		progress[who]={"full":75.,"energy":84.,"mood":74.,"meal":-1,"visited":0,"log":[]}
+		progress[who]={"full":75.,"energy":84.,"mood":74.,"meal":-1,"visited":0,"hobby":0,"log":[]}
 	return progress[who]
 
 func write(cfg):
 	for who in progress: cfg.set_value("household",str(who),progress[who].duplicate(true))
 
 func restore(cfg):
-	for who in 9:
+	for who in Family.COUNT:
 		if not cfg.has_section_key("household",str(who)): continue
 		var source=cfg.get_value("household",str(who))
 		if not source is Dictionary: continue
@@ -34,7 +54,7 @@ func restore(cfg):
 		for key in ["full","energy","mood"]:
 			var v=source.get(key)
 			if (v is int or v is float) and is_finite(v): data[key]=clampf(v,0.,100.)
-		for key in ["meal","visited"]:
+		for key in ["meal","visited","hobby"]:
 			if source.get(key) is int: data[key]=source[key]
 		if source.get("log") is Array:
 			for entry in source.log.slice(0,6):
@@ -94,6 +114,11 @@ func destination(p,goal):
 		SIP: return spots[Plan.TABLE].x+.22
 		BOOK: return spots[Plan.CHAIR].x if spots[Plan.CHAIR]!=null else spots[Plan.BOOKS].x
 		NAP: return spots[Plan.BED].x
+		HOBBY:
+			match HOBBIES[p.id].place:
+				TABLE_SEAT: return spots[Plan.CHAIR].x if spots[Plan.CHAIR]!=null else spots[Plan.TABLE].x+.22
+				ENTRY: return 4.05
+				SILL: return -1.36
 		WINDOW: return -1.36
 		DOOR: return 5.46
 		WARM: return spots[Plan.FIRE].x if spots[Plan.FIRE]!=null else 0.
@@ -112,6 +137,7 @@ func night(p,hour):
 func choose(p,g):
 	var h=g.hour
 	var data=p.data
+	var hobby=HOBBIES[p.id]
 	var meal=g.day*3+(0 if h<11.75 else (1 if h<17.5 else 2))
 	p.cycle+=1
 	if night(p,h) or data.energy<18.:
@@ -120,11 +146,15 @@ func choose(p,g):
 		direct(p,SIP,6.)
 	elif p.goal!=IDLE:
 		direct(p,IDLE,2.3+(p.id%4)*.46,p.x)
-	elif h>18. and p.spots[Plan.FIRE]!=null and p.cycle%3==0:
+	elif data.hobby!=g.day and h>=hobby.start and h<hobby.end:
+		direct(p,HOBBY,hobby.seconds)
+	elif p.id==11 and g.town.money.village.weather(g.day) in [4,7] and p.cycle%3==0:
+		direct(p,WINDOW,6.2)
+	elif h>18. and p.spots[Plan.FIRE]!=null and (p.cycle%3==0 or p.id==14 and p.cycle%4==1):
 		direct(p,WARM,8.)
-	elif (p.id==5 and h>=13. and h<14.) or data.energy<33.:
+	elif (p.id in [5,9] and h>=13. and h<14.) or data.energy<33.:
 		direct(p,NAP,9.)
-	elif (p.cycle+g.day+p.id)%5 in [0,2] or p.id in [1,4,7] and p.cycle%3!=0:
+	elif (p.cycle+g.day+p.id)%5 in [0,2] or p.id in [1,4,7,10,12,14] and p.cycle%3!=0:
 		direct(p,BOOK,9.45)
 	elif p.id==0 and data.full<70.:
 		direct(p,SIP,6.)
@@ -143,7 +173,8 @@ func motion(p,dt,g):
 		return
 	p.fade=1.
 	var dx=p.target-p.x
-	var sits=p.goal==NAP or (p.goal==BOOK and p.spots[Plan.CHAIR]!=null)
+	var reading=p.goal==BOOK or (p.goal==HOBBY and HOBBIES[p.id].place==TABLE_SEAT)
+	var sits=p.goal==NAP or (reading and p.spots[Plan.CHAIR]!=null)
 	if settled(p) and sits: p.bed=p.goal==NAP
 	p.seat=move_toward(p.seat,1. if settled(p) and sits else 0.,dt/.68)
 	if p.seat>0. and not (sits and settled(p)): return
@@ -168,7 +199,8 @@ func motion(p,dt,g):
 	if p.turn>0.: return
 	p.elapsed+=dt
 	if p.busy: return
-	if not p.recorded and p.elapsed>=1.25:
+	var record_at=p.remaining*.65 if p.goal==HOBBY else 1.25
+	if not p.recorded and p.elapsed>=record_at:
 		p.recorded=true
 		match p.goal:
 			SIP:
@@ -176,8 +208,13 @@ func motion(p,dt,g):
 				p.data.full=minf(100.,p.data.full+35.)
 				note(p,g,"喝了一杯热奶")
 			NAP: note(p,g,"回床上休息")
-			BOOK: note(p,g,"翻开了"+["花草图鉴","海底游记","星座故事"][floori(p.id/3.)])
+			BOOK: note(p,g,"翻开了"+["花草图鉴","海底游记","星座故事"][Family.HOME[p.id]])
 			WARM: note(p,g,"在炉火边暖爪爪")
+			HOBBY:
+				p.data.hobby=g.day
+				p.data.mood=minf(100.,p.data.mood+5.)
+				if HOBBIES[p.id].clip in ["taste","sip"]: p.data.full=minf(100.,p.data.full+12.)
+				note(p,g,HOBBIES[p.id].log)
 	if p.elapsed>=p.remaining:
 		if p.goal==NAP and night(p,g.hour): p.remaining+=3.
 		else: choose(p,g)
@@ -185,13 +222,13 @@ func motion(p,dt,g):
 func partner(p,g):
 	var ids=[]
 	for q in tenants.values():
-		if q.id!=p.id and is_same(p.block,q.block) and not q.busy and not q.away and q.goal!=NAP: ids.append(q.id)
+		if q.id!=p.id and is_same(p.block,q.block) and not q.busy and not q.away and q.goal not in [NAP,HOBBY]: ids.append(q.id)
 	return g.ties.partner(p.id,ids,g.day)
 
 func invite(id,g,automatic=false):
 	if g.visiting or not tenants.has(id): return false
 	var host=tenants[id]
-	if host.busy or host.away or host.goal==NAP or night(host,g.hour): return false
+	if host.busy or host.away or host.goal==NAP or (automatic and host.goal==HOBBY) or night(host,g.hour): return false
 	var guest_id=partner(host,g)
 	if guest_id<0: return false
 	var guest=tenants[guest_id]
@@ -254,7 +291,7 @@ func advance(g,hours):
 	var seconds=hours*22.
 	refresh-=seconds
 	if refresh<=0.: sync(g)
-	for who in 9:
+	for who in Family.COUNT:
 		if tenants.has(who): continue
 		var d=state(who)
 		var working=g.town.money.busy(who)
@@ -305,6 +342,7 @@ func label(p):
 		for pair in meetings:
 			if pair.a.id==p.id and pair.stage==2: return "招待邻居"
 		return "等邻居" if p.goal==TEA else "去串门"
+	if p.goal==HOBBY: return ("" if settled(p) else "去")+HOBBIES[p.id].name
 	if not settled(p): return "去"+LABELS[p.goal]
 	return LABELS[p.goal]
 
@@ -322,8 +360,23 @@ func pose(p):
 		if p.turn<WALK_TURN:
 			var index=roundi(4.*p.turn/WALK_TURN)
 			return [Cast.frame(who,"turn",index),flip,Cast.turn_shift(who,index)]
-		var stride=(Cast.STRIDE[who]*3.12 if who<3 else 1.33)
+		var stride=(Cast.STRIDE[who]*3.12 if Family.HOME[who]==0 else 1.33)
 		return [Cast.cycle(who,"move",p.stride/stride),flip,Cast.PIVOT_X[who]]
+	# A pending destination must not show props before the first step.
+	if not settled(p): return [Cast.resting(who,p.clock),false,0.]
+	if p.goal==HOBBY:
+		var u=clampf(p.elapsed/p.remaining,0.,1.)
+		match HOBBIES[who].clip:
+			"sip": return [Cast.cycle(who,"sip",2.*u),false,0.]
+			"taste": return [Cast.cycle(who,"taste",2.*u),false,0.]
+			"arrange": return [Cast.frame(who,"arrange",roundi(17*clampf((u-.09)/.76,0.,1.))),false,0.]
+			"bubbles": return [Cast.cycle(who,"idle",u*3.),false,0.]
+			"book": return [Cast.cycle(who,"book",u*3.),false,0.]
+			"song":
+				var beat=fposmod(u*2.,1.)
+				if beat<.62: return [Cast.cycle(who,"cheer",beat/.62),false,0.]
+				return [Cast.breathe(who,(beat-.62)/.38*2.16),false,0.]
+			"lantern": return [Cast.cycle(who,"lantern",u*3.),false,0.]
 	if p.goal==SIP: return [Cast.cycle(who,"sip",p.elapsed/3.),false,0.]
 	if p.goal==BOOK: return [Cast.cycle(who,"book",p.elapsed/3.15),false,0.]
 	if p.goal==WINDOW and p.elapsed>.4 and p.elapsed<p.remaining-.4:
