@@ -180,7 +180,7 @@ func weekly_report():
 	var income=g.income()
 	folio("经营周报","下次收租预计净收 %d    ·    现有 %d 金币"%[income+projected[0]-projected[1],g.coins])
 	for k in 7:
-		word(184+153*k,218,149,["日期","租金","设施补助","维护费用","商店与酒店","公寓升级","经营净收"][k],18,BROWN)
+		word(184+153*k,218,149,["日期","租金","设施补助","维护费用","商店与酒店","地产投资","经营净收"][k],18,BROWN)
 	var total=0
 	var invested=0
 	for j in mini(7,g.day):

@@ -57,6 +57,8 @@ func occupancy(g,j,due=false):
 
 func forecast(g,due=false):
 	var result=[0,0]
+	for z in 3:
+		if g.layout.sides[z]==Map.MAX_SIDE: result[0]+=district(g,z).bonus
 	for row in g.layout.grades():
 		result[0]+=occupancy(g,row[0],due)*Map.SERVICES[row[1]]
 		result[1]+=Map.UPKEEP[row[1]]
@@ -112,3 +114,68 @@ func remember(g,a,b,what):
 		var d=g.household.state(who)
 		d.mood=minf(100.,d.mood+10.)
 		g.household.note({"data":d},g,"和"+g.friends.NAMES[b if who==a else a]+what)
+
+const PRICE=900
+# Group neighbouring paving stones. Only entrances sharing a continuous path
+# with another address earn connectivity points.
+func district(g,z):
+	var map=g.layout
+	var roads=AStar2D.new()
+	var doors=[]
+	var homes=[]
+	var bins={}
+	var gardens={}
+	var levels=0
+	for j in map.plots.size():
+		var p=map.plots[j]
+		if p[1]!=z: continue
+		if p[0]>=32 or p[0] in [6,7,10]: gardens[p[0]]=true
+		if j==0 or p[0]==Map.APARTMENT: homes.append(j)
+		if Map.building(p[0]):
+			doors.append(p[2]+Vector2(0,25))
+			levels+=map.grade(j)+Map.Hotel.level(p)
+		if not Map.road(p[0]): continue
+		var pt=p[2]-Vector2(0,14)
+		var cell=Vector2i((pt/64.).floor())
+		roads.add_point(j,pt)
+		for x in range(-1,2):
+			for y in range(-1,2):
+				for n in bins.get(cell+Vector2i(x,y),[]):
+					if pt.distance_to(roads.get_point_position(n))<=64.: roads.connect_points(j,n)
+		if not bins.has(cell): bins[cell]=[]
+		bins[cell].append(j)
+	var addresses=[]
+	for door in doors:
+		var near=roads.get_closest_point(door)
+		if near>=0 and roads.get_point_position(near).distance_to(door)<=98.: addresses.append(near)
+	var groups={}
+	var counts={}
+	for root in addresses:
+		if not groups.has(root):
+			var queue=[root]
+			groups[root]=root
+			while queue:
+				var id=queue.pop_back()
+				for other in roads.get_point_connections(id):
+					if not groups.has(other):
+						queue.append(other)
+						groups[other]=root
+		var label=groups[root]
+		counts[label]=counts.get(label,0)+1
+	var connected=0
+	for amount in counts.values():
+		if amount>1: connected+=amount
+	var points=[mini(35,connected*7),mini(25,gardens.size()*5),mini(25,levels*5),mini(15,doors.size()*3)]
+	var score=points.reduce(func(a,b):return a+b,0)
+	var bonus=score/5*3 if map.sides[z]==Map.MAX_SIDE else 0
+	return {"homes":homes,"doors":doors.size(),"connected":connected,"points":points,"score":score,"bonus":bonus}
+
+func purchase(g,z):
+	if g.visiting or z!=g.layout.zone or g.layout.sides[z]!=Map.FREE_SIDE: return "请先免费扩地至 9 倍"
+	if g.coins<PRICE: return "还差 %d 金币"%(PRICE-g.coins)
+	g.layout.sides[z]+=1
+	g.coins-=PRICE
+	investment+=PRICE
+	ledger(g.day)[4]+=PRICE
+	g.town.log_entry(g.day,Map.REGIONS[z]+"购地 −%d"%PRICE)
+	return ""

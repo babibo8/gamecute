@@ -16,19 +16,21 @@ const REGIONS=["雪松森林","珊瑚海","云上花园"]
 const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
 	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
 	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
-	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店","莓果农场","湖畔花亭"]
+	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店","莓果农场","湖畔花亭","蔷薇栅栏","牡丹花坛","爱心长椅","花篮灯","四季树"]
 # Width and height of the painted silhouette, in map coordinates.
 const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
 	Vector2(43,81),Vector2(81,62),Vector2(164,123),Vector2(182,138),
 	Vector2(103,106),Vector2(96,88),Vector2(85,92),Vector2(191,192),Vector2(150,91),
 	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
-	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284),Vector2(218,225),Vector2(222,230),Vector2(222,216),Vector2(214,204),Vector2(198,196)]
+	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284),Vector2(218,225),Vector2(222,230),Vector2(222,216),Vector2(214,204),Vector2(198,196),
+	Vector2(104,72),Vector2(81,79),Vector2(115,90),Vector2(82,107),Vector2(155,166)]
 const ROAD=22
 const LIFT=25
 const LIMIT=1260
 const BASE=Vector2(1440,810)
-const MAX_SIDE=3
+const MAX_SIDE=4
+const FREE_SIDE=3
 var sides=[1,1,1]
 var milled_day=0
 const HISTORY=40
@@ -74,7 +76,7 @@ func extent(z=zone):
 	return BASE*sides[z]
 
 func expand():
-	if sides[zone]>=MAX_SIDE: return false
+	if sides[zone]>=FREE_SIDE: return false
 	sides[zone]+=1
 	return true
 

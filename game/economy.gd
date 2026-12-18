@@ -143,7 +143,7 @@ func shop(g,hour):
 	if choices.is_empty(): return 0
 	for k in 9:
 		var who=(hour+g.day+k)%9
-		if village.unavailable(who,g.day) or last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
+		if g.commute.trips.has(who) or village.unavailable(who,g.day) or last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
 		var resident=g.household.tenants.get(who)
 		if resident and (resident.busy or resident.goal==g.household.NAP): continue
 		var region=home_region(g,who)

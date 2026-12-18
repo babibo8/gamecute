@@ -8,7 +8,8 @@ const FEE=48
 
 static func current(h,day):
 	var events=h.get("events",[])
-	if events and events[0][0]==day: return events[0]
+	for event in events:
+		if event[0]==day: return event
 	return []
 
 static func open(h,day,hour):

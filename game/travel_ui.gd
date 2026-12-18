@@ -385,7 +385,7 @@ func draw_locals():
 		if not social and pastime==g.household.NAP and not lit:
 			word(center.x+size*.2,center.y-s*.34-6.*sin(t*1.9),37,"Z",18,WHITE)
 		if z==0 and neighborhood().weather(g.day) in [4,7] and not social and not arrival:
-			trail_icon(0,center-Vector2(.08,.35)*s,s*1.24)
+			canopy(center,s,i)
 		if arrival or (lit and not social):
 			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
 		else: paint_actor(motion[0],center+Vector2(motion[3]*s,0),s,motion[2])
@@ -587,6 +587,13 @@ func draw_commuters():
 		var size=frame.size*magnify
 		var point=screen_point(frame.pos)
 		var v=neighborhood()
+		if frame.get("peer",-1)>=0:
+			var mate=frame.peer
+			if g.commute.trips.has(mate):
+				var apart=g.commute.sample(mate).pos.distance_to(frame.pos)
+				var delta=(1 if mate<who else -1)*(1.-smoothstep(0.,85.,apart))
+				point.x+=delta*size*(.34 if frame.collecting else .39)
+				point.y+=delta*size*.052
 		if v.trip_member(who):
 			var side=v.meet.ids.find(who)
 			var other=v.meet.ids[1-side]
@@ -607,7 +614,17 @@ func draw_commuters():
 			paint_actor(Crew.resting(who,tick),center,size*.94)
 		else:
 			var offset=Crew.PIVOT_X[who]*size*(1 if frame.left else -1)
-			if frame.collecting: paint_actor(Crew.resting(who,tick),center,size)
+			if frame.zone==0 and v.weather(g.day) in [4,7]: canopy(center,size,who)
+			if frame.collecting and frame.has("peer"):
+				var phase=frame.pose
+				var reach=smoothstep(.03,.36,phase)*(1.-smoothstep(.66,.96,phase))
+				var clip="sit" if frame.peer<0 else ("cuddle" if frame.action=="约会" else "link")
+				paint_actor(Crew.frame(who,clip,roundi(reach*(Crew.COUNTS[clip]-1)*.61)),center,size,frame.left)
+				if frame.peer>=0 and who<frame.peer and reach>.12:
+					var spot=center+Vector2(.31,-.35*reach)*size
+					if frame.action=="约会": word(spot.x-25,spot.y-15,50,"♥",27,CORAL)
+					else: trail_icon(2,spot,size*.4*reach)
+			elif frame.collecting: paint_actor(Crew.resting(who,tick),center,size)
 			else: paint_actor(Crew.frame(who,"move",frame.frame),center+Vector2(offset,0),size,frame.left)
 			if frame.goods>=0:
 				var pack=center+Vector2(-.24 if frame.left else .24,.14+.021*sin(PI*frame.frame/6.))*size
@@ -618,6 +635,12 @@ func draw_commuters():
 		if magnify<.65: continue
 		var name=FRIENDS.NAMES[who]+" · "+frame.action
 		var w=font.get_string_size(name,0,-1,16).x+27.
-		var y=center.y-size*.57-34.
+		var y=center.y-size*(.83 if frame.zone==0 and v.weather(g.day) in [4,7] else .57)-34.
+		if frame.get("peer",-1)>who: y-=36.
 		rect(center.x-w*.5,y,w,30,15,SHADES[frame.zone],FACE,1.5,4)
 		word(center.x-w*.5,y+15,w,name,16,WHITE)
+
+func canopy(center,size,who):
+	var top=center+Vector2(-.08,-.46+.018*sin(tick*4.+who))*size
+	line(top.x,top.y,center.x-size*.22,center.y+size*.13,Color("9a5d35"),maxf(1.,size*.027))
+	draw_texture_rect_region(FLORAL,Rect2(top-Vector2(.51,.38)*size,Vector2(1.02,.765)*size),CUTS[4])

@@ -19,14 +19,22 @@ func lattice(m,z):
 	grid.default_estimate_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
 	# A cost of one on paths keeps the heuristic admissible.
-	grid.fill_weight_scale_region(grid.region,2.4)
+	grid.fill_weight_scale_region(grid.region,3.1)
 	for j in m.plots.size():
 		var p=m.plots[j]
 		if p[1]!=z: continue
 		if Map.road(p[0]):
-			grid.fill_weight_scale_region(Rect2i(Vector2i((p[2]/STEP).round())-Vector2i.ONE,Vector2i(3,3)),1.)
-		elif Map.building(p[0]) or p[0] in [4,8,12,17]:
+			var center=Vector2i(((p[2]-Vector2(0,14))/STEP).round())
+			for dx in range(-1,2):
+				for dy in range(-1,2):
+					var cell=center+Vector2i(dx,dy)
+					if grid.is_in_boundsv(cell):
+						grid.set_point_weight_scale(cell,minf(grid.get_point_weight_scale(cell),1.+.23*(abs(dx)+abs(dy))))
+		elif Map.building(p[0]) or p[0] in [4,8,12,17,32,33,34,35,36]:
 			var box=m.footprint(j,p[2]).grow(10.)
+			if not Map.building(p[0]) and p[0]!=12:
+				box.position.y=box.end.y-42.
+				box.size.y=42.
 			var lo=Vector2i((box.position/STEP).ceil())
 			grid.fill_solid_region(Rect2i(lo,Vector2i((box.end/STEP).floor())-lo+Vector2i.ONE))
 	grids[z]=grid
@@ -42,15 +50,24 @@ func entrance(grid,point):
 				if grid.is_in_boundsv(q) and not grid.is_point_solid(q): return q
 	return null
 
-func path(m,z,start,end):
+func path(m,z,start,end,actual=false):
 	var grid=lattice(m,z)
-	var a=entrance(grid,start)
+	var a=entrance(grid,start-Vector2(0,32) if actual else start)
 	var b=entrance(grid,end)
 	if a==null or b==null: return null
 	var cells=grid.get_point_path(a,b)
-	if cells.size()<2: return null
+	if not cells or (cells.size()==1 and not actual): return null
 	var curve=Curve2D.new()
-	for cell in cells: curve.add_point(cell)
+	if actual and cells[0].distance_to(start)>.01: curve.add_point(start)
+	for k in cells.size():
+		var cell=cells[k]
+		if k==0 or k==cells.size()-1: curve.add_point(cell)
+		else:
+			# Round corners inside a free cell. Never cut across a solid tile.
+			var entry=cell.lerp(cells[k-1],.30)
+			var leave=cell.lerp(cells[k+1],.30)
+			curve.add_point(entry,Vector2.ZERO,(cell-entry)*.66)
+			curve.add_point(leave,(cell-leave)*.66)
 	return curve
 
 func route(g,who,job,back,elapsed=0.):
@@ -100,7 +117,10 @@ func route(g,who,job,back,elapsed=0.):
 	return true
 
 func refresh(g):
-	var key=hash([g.layout.plots,g.layout.grades(),g.layout.sides,g.friends.location])
+	var geometry=[]
+	for p in g.layout.plots:
+		geometry.append([p[0],p[1],p[2],Map.Hotel.level(p)])
+	var key=hash([geometry,g.layout.grades(),g.layout.sides,g.friends.location])
 	if revision==key: return
 	revision=key
 	grids.clear()
@@ -108,7 +128,9 @@ func refresh(g):
 	trips={}
 	for who in old:
 		var trip=old[who]
-		if route(g,who,trip.job,trip.back,trip.time):
+		if trip.has("peer"):
+			replan_stroll(g,who,trip)
+		elif route(g,who,trip.job,trip.back,trip.time):
 			trips[who].outing=trip.get("outing",false)
 		elif not trip.back:
 			g.town.money.departures.erase(who)
@@ -116,6 +138,13 @@ func refresh(g):
 func advance(g,dt):
 	for who in trips.keys():
 		var trip=trips[who]
+		if trip.has("peer") and trip.time<.40 and trip.time+dt>=.40:
+			var other=trip.peer
+			if who<other and trips.has(other) and trips[other].get("peer",-1)==who:
+				var what=occasion(g,who,other,trip.target[0])
+				g.estate.remember(g,who,other,what)
+				g.town.money.village.log_event(g,g.friends.NAMES[who]+"和"+g.friends.NAMES[other]+what)
+				g.town.receipts_changed=true
 		trip.time+=dt
 		if trip.time>=1.-.000001 or g.town.money.busy(who): trips.erase(who)
 
@@ -135,9 +164,11 @@ func dispatch(g,clock):
 		for who in bank.returns:
 			if not bank.busy(who): route(g,who,bank.returns[who],true)
 		bank.returns.clear()
+	if clock in [11,16,19]: strolls(g,clock)
 
 func sample(who):
 	var t=trips[who]
+	if t.has("peer"): return sample_stroll(who,t)
 	var u=clampf(t.time,0.,1.)
 	# Purchases settle once when ordered. For pickup, traverse the return
 	# path backwards, pause at the till and carry the goods home.
@@ -169,9 +200,13 @@ func sample(who):
 
 func write(cfg):
 	var saved=[]
+	var walks=[]
 	for who in trips:
 		var t=trips[who]
-		saved.append([who,t.job,t.back,t.time])
+		if t.has("peer"):
+			walks.append([who,t.peer,t.target[0],t.start,t.target[2].x,t.target[2].y,t.time])
+		else: saved.append([who,t.job,t.back,t.time])
+	cfg.set_value("careers","walks",walks)
 	cfg.set_value("careers","routes",saved)
 
 func restore(g,cfg):
@@ -186,3 +221,102 @@ func restore(g,cfg):
 		if route(g,entry[0],job,entry[2],entry[3]) and not entry[2]:
 			if g.town.money.village.trip_member(entry[0]): trips[entry[0]].outing=true
 			else: g.town.money.departures[entry[0]]=job
+	var walks=cfg.get_value("careers","walks",[])
+	if not walks is Array: return
+	for r in walks.slice(0,9):
+		if not r is Array or r.size()!=7 or not r.all(func(x):return x is int or x is float): continue
+		if not r[0] in range(9) or r[1] not in range(-1,9) or r[0]==r[1] or r[6]<0 or r[6]>=1 or trips.has(r[0]): continue
+		for p in g.layout.plots:
+			if p[0]==r[2] and p[1]==r[3] and p[2]==Vector2(r[4],r[5]):
+				start_stroll(g,int(r[0]),int(r[1]),p,r[6])
+				break
+
+func doorstep(g,who,z):
+	for p in g.layout.plots:
+		if p[0]==Map.APARTMENT and p[1]==z and p[3].any(func(r):return r[1]==who): return p[2]
+	if g.layout.plots[0][1]==z: return g.layout.plots[0][2]
+	for p in g.layout.plots:
+		if p[1]==z and p[0] in [16,21,Map.LIFT]: return p[2]
+	return Vector2(680+who%3*63,604)
+
+func occasion(g,who,other,kind):
+	if kind==Map.APARTMENT: return "登门拜访"
+	if g.ties.couple(who,other): return "在"+Map.LABELS[kind]+"约会"
+	return "在"+Map.LABELS[kind]+"交换礼物"
+
+func start_stroll(g,who,peer,p,elapsed=0.):
+	if trips.has(who) or g.town.money.busy(who) or g.town.money.home_region(g,who)!=p[1]: return false
+	var home=doorstep(g,who,p[1])
+	var curve=path(g.layout,p[1],home,p[2])
+	if not curve: return false
+	trips[who]={"first":curve,"last":curve,"time":elapsed,"start":p[1],"home":home,"target":p,
+		"peer":peer,"date":peer>=0 and g.ties.couple(who,peer),"from":0.,"returning":false}
+	return true
+
+func replan_stroll(g,who,t):
+	if t.target not in g.layout.plots or g.town.money.home_region(g,who)!=t.start: return
+	var point=sample_stroll(who,t).pos
+	var home=doorstep(g,who,t.start)
+	var dest=t.target[2]
+	var back=t.time>=.60
+	var curve=path(g.layout,t.start,point,home if back else dest,true)
+	var reverse=path(g.layout,t.start,home,dest)
+	if not curve or not reverse: return
+	t.first=curve if t.time<.40 else reverse
+	t.last=curve if back else reverse
+	t.returning=back
+	t.from=t.time
+	trips[who]=t
+
+func strolls(g,clock):
+	refresh(g)
+	var bank=g.town.money
+	for z in 3:
+		var pool=[]
+		for n in 9:
+			var w=(n+g.day+clock)%9
+			if bank.home_region(g,w)!=z or bank.busy(w) or trips.has(w) or bank.village.unavailable(w,g.day): continue
+			if Map.Hotel.invited(g,w) or bank.village.contract_for(w)!="" or bank.departures.has(w): continue
+			var resident=g.household.tenants.get(w)
+			if resident and (resident.busy or resident.goal==g.household.NAP): continue
+			pool.append(w)
+		if not pool: continue
+		var spots=[]
+		for p in g.layout.plots:
+			if p[1]!=z: continue
+			if p[0] in [7,8,14,18,19,20,34,Map.PARK] or (p[0]==0 and Map.Hotel.built(p)): spots.append(p)
+			if clock==16 and p[0]==Map.APARTMENT and Map.Flats.occupied(p[3]): spots.push_front(p)
+		if not spots: continue
+		var a=pool[0]
+		var b=pool[1] if clock==16 and pool.size()>1 else -1
+		if clock==19:
+			for bond in g.ties.bonds:
+				if bond[0] in pool and bond[1] in pool:
+					a=bond[0]
+					b=bond[1]
+					break
+		for k in spots.size():
+			var p=spots[(k+(0 if clock==16 else g.day+clock))%spots.size()]
+			if not start_stroll(g,a,b,p): continue
+			if b<0 or start_stroll(g,b,a,p): break
+			trips.erase(a)
+
+func sample_stroll(who,t):
+	var back=t.time>=.60
+	var pause=t.time>=.40 and not back
+	var path_now=t.last if back else t.first
+	var u=1.-(t.time-.6)/.4 if back else clampf(inverse_lerp(minf(.39999,t.from),.4,t.time),0.,1.)
+	if t.returning: u=inverse_lerp(t.from,1.,t.time)
+	var progress=u-.10*sin(u*TAU)
+	var length=path_now.get_baked_length()
+	var d=length*progress
+	var point=path_now.sample_baked(d)
+	var tangent=path_now.sample_baked(minf(length,d+14.))-path_now.sample_baked(maxf(0.,d-14.))
+	var left=(tangent.x<0)!=(back and not t.returning)
+	var size=94. if who<3 else 101.
+	var action="回家" if back else "去"+Map.LABELS[t.target[0]]
+	if pause:
+		left=who>t.peer
+		action="小憩" if t.peer<0 else ("串门" if t.target[0]==Map.APARTMENT else ("约会" if t.date else "送礼"))
+	return {"zone":t.start,"pos":point,"left":left,"frame":Crew.step_index(who,progress,length,size,8.8),
+		"size":size,"action":action,"ride":false,"collecting":pause,"goods":-1,"peer":t.peer,"pose":(t.time-.4)*5.}

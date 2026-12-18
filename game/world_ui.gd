@@ -5,14 +5,18 @@ const LAND=[preload("res://assets/world/forest.png"),preload("res://assets/world
 const MANORS=preload("res://assets/world/estate.png")
 const BOUTIQUES=preload("res://assets/world/boutiques.png")
 const HOUSES=preload("res://assets/world/cottages.png")
+const FLORAL=preload("res://assets/village/garden.png")
+const CUTS=[Rect2(25,84,382,279),Rect2(430,14,365,367),Rect2(828,58,400,319),
+	Rect2(54,384,330,415),Rect2(410,440,382,287),Rect2(805,447,445,319),
+	Rect2(1,800,414,450),Rect2(416,800,398,450),Rect2(816,780,436,467)]
 const GARDEN=preload("res://assets/world/garden.png")
 const ISLANDS=preload("res://assets/world/islands.png")
 const FACADES=preload("res://assets/hotel/facades.png")
 const FAIR=preload("res://assets/hotel/fair.png")
 const PLAZAS=[preload("res://assets/hotel/grove.png"),preload("res://assets/hotel/reef.png"),preload("res://assets/hotel/aerie.png")]
 const RESORTS=preload("res://assets/resort/resorts.png")
-const CATEGORIES=["建筑","庭院","海底","云端","铺路","商店农场"]
-const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31]]
+const CATEGORIES=["建筑","庭院","海底","云端","铺路","商店农场","花园"]
+const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31],[32,33,34,35,36]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
@@ -415,6 +419,13 @@ func world_input(e):
 		drag_id=-1
 
 func art(kind):
+	if kind in [4,5] and Climate.Village.season(g.day)>0:
+		if kind==5: return [FLORAL,CUTS[1]]
+		return [FLORAL,CUTS[Climate.Village.season(g.day)+5]]
+	if kind==36:
+		var season=Climate.Village.season(g.day)
+		return art(4) if season==0 else [FLORAL,CUTS[season+5]]
+	if kind>=32: return [FLORAL,CUTS[kind-32]]
 	if kind in [Layout.FARM,Layout.PARK]: return [MANORS,Rect2((kind-30)*627,627,627,627)]
 	if kind>=27:
 		var n=kind-27
@@ -495,6 +506,7 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 	if kind in [4,6,9,12,19]: scale_fix=1.1
 	var dimensions=art(kind)[1].size
 	var ratio=maxf(box.size.x/dimensions.x,box.size.y/dimensions.y)
+	if kind in [4,5] and Climate.Village.season(g.day)>0: ratio=minf(box.size.x/dimensions.x,box.size.y/dimensions.y)
 	var size=dimensions*ratio*scale_fix
 	var origin=Vector2(p.x-size.x*.5,box.end.y-size.y*.966)
 	if kind in [5,7,10,11,12,17,20]: origin.y+=size.y*.065
@@ -627,11 +639,26 @@ func dialog():
 	var accent=SHADES[z]
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 	landscape(z)
+	var night=1.-smoothstep(5.,8.,g.hour)+smoothstep(17.,20.,g.hour)
 	var sorted=sorted_items()
 	for j in sorted:
 		if moving==j: continue
 		var item=layout.plots[j]
 		render_item(item[0],item[2],false,true,j)
+	if not editing:
+		draw_rect(Rect2(Vector2.ZERO,layout.extent()),Color(.055,.047,.24,night*.46))
+		for j in sorted:
+			var item=layout.plots[j]
+			var pos=item[2]
+			if item[0] in [6,18,35] and night>0:
+				var bulb=pos-Vector2(0,Layout.SIZE[item[0]].y*.71)
+				for r in 10: dot(bulb.x,bulb.y,12.+r*8.,Color(1.,.67,.17,night*.085))
+				dot(bulb.x,bulb.y,6.,Color(1.,.98,.7,night))
+			if night>0 and Layout.building(item[0]):
+				for r in 6: dot(pos.x,pos.y-45.,18.+r*10.,Color(1.,.61,.18,night*.058))
+			if z==0 and Climate.Village.season(g.day)==0 and item[0] in [7,32,33,34]:
+				var width=Layout.SIZE[item[0]].x
+				for k in 13: dot(pos.x+width*(k-6)*.072,pos.y-5.-sin(k*7.)*2.,5.+sin(k*3.),Color("fffafa"))
 	if not editing and tool<0:
 		for i in g.tenants:
 			var shop=layout.plots[i+1]
@@ -663,11 +690,11 @@ func dialog():
 	for j in 3:
 		button("zone"+str(j),502+147*j,23,142,44,Layout.REGIONS[j],accent if z==j else FACE,WHITE if z==j else INK,19)
 	var n=layout.sides[z]
-	if n<Layout.MAX_SIDE:
+	if n<Layout.FREE_SIDE:
 		button("expandLand",959,23,102 if editing else 161,46,("扩地 ×%d" if editing else "免费扩地至 %d 倍")%((n+1)*(n+1)),Color("ffda92"),INK,17)
 	else:
 		rect(957,24,101,45,17,FACE)
-		word(957,46,101,"面积 ×9",17,accent)
+		word(957,46,101,"面积 ×%d"%(n*n),17,accent)
 	if not editing:
 		button("manage",1141,22,124,48,"店铺经营",FACE,INK,18)
 		button("design",1277,22,139,48,"布置世界",accent,WHITE,20)
@@ -707,7 +734,7 @@ func dialog():
 func tray(accent):
 	rect(72,633,1296,161,26,FACE,GOLD,2,7)
 	for j in CATEGORIES.size():
-		button("tray"+str(j),89+j*103,644,96,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
+		button("tray"+str(j),85+j*89,644,85,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
 	if shelf==0:
 		button("newCopy",714,644,151,36,"＋ 新建",accent if not relocate else Color("f4dfc0"),WHITE if not relocate else INK,17)
 		button("moveMain",874,644,163,36,"搬迁主建筑",accent if relocate else Color("f4dfc0"),WHITE if relocate else INK,17)

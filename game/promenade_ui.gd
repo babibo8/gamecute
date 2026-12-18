@@ -312,7 +312,7 @@ func cancel_walk():
 
 func update_villagers():
 	var free=available()
-	if walker not in free:
+	if walker not in free and (walker>=0 or free):
 		walker=free[0] if free else -1
 		cancel_walk()
 	villagers=free.filter(func(w):return w!=walker)

@@ -39,6 +39,15 @@ function commerce(save,sites) {
     requireThat(jobs.rent_paid.every((n,i)=>n+c.spent[i]<=c.earned[i]))
     requireThat(Array.isArray(jobs.routes) && jobs.routes.length<=9)
     const seen=new Set()
+    const walks=jobs.walks??[]
+    requireThat(Array.isArray(walks) && walks.length<=9)
+    for (const row of walks) {
+      requireThat(Array.isArray(row) && row.length===7)
+      const [who,peer,kind,z,x,y,t]=row
+      requireThat(integer(who,0,8) && !seen.has(who) && integer(peer,-1,8) && peer!==who &&
+        integer(kind,0,36) && integer(z,0,2) && range(x,0,5760) && range(y,0,3240) && range(t,0,1) && t<1)
+      seen.add(who)
+    }
     for (const row of jobs.routes) {
       requireThat(Array.isArray(row) && row.length===4 && integer(row[0],0,8) && !seen.has(row[0]))
       seen.add(row[0])
@@ -214,7 +223,7 @@ export function inspect(save) {
   requireThat(pairs.length<=66 && pairs.every(row=>ints(row,3,0,Math.max(3,h.day)) && row[0]<=h.day))
   requireThat(Array.isArray(w.plots) && range(w.plots.length,4,1260))
   const sides=w.sides===undefined?[1,1,1]:w.sides
-  requireThat(ints(sides,3,1,3))
+  requireThat(ints(sides,3,1,4))
   const stops=[0,0,0]
   const residents=new Set()
   const sites=new Map()
@@ -223,7 +232,7 @@ export function inspect(save) {
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
-    requireThat(integer(kind,0,31) && integer(zone,0,2) && (i===kind || i>=4))
+    requireThat(integer(kind,0,36) && integer(zone,0,2) && (i===kind || i>=4))
     requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
     if (kind===25) stops[zone]++
     if (kind===26) {
