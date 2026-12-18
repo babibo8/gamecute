@@ -314,6 +314,7 @@ func dialog():
 	var happy=cheer_until>tick
 	var who=customer_id if happy else shopper(i)
 	scene(i,who,happy,serving)
+	if watch_id>=0: return
 	button("街区",26,24,129,47,"总店经营",FACE,INK,18)
 	button("mapBack",166,24,127,47,"世界地图",FACE,INK,18)
 	var who_works=t.team.worker[i]

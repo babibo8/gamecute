@@ -4,19 +4,25 @@ extends RefCounted
 # Copies have their own footprint. Optional fourth field stores a guest, branch ID or apartment units.
 const Flats=preload("res://game/apartments.gd")
 const APARTMENT=Flats.KIND
+const FARM=30
+const PARK=31
+const ESTATE_NAMES=["雪松小筑","玫瑰花廊","星钟暖房"]
+const INVEST=[0,420,960]
+const SERVICES=[0,26,62]
+const UPKEEP=[0,6,16]
 const STORES=[1,2,3,27,28,29]
 const REGIONS=["雪松森林","珊瑚海","云上花园"]
 const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
 	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
 	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
-	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店"]
+	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店","莓果农场","湖畔花亭"]
 # Width and height of the painted silhouette, in map coordinates.
 const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
 	Vector2(43,81),Vector2(81,62),Vector2(164,123),Vector2(182,138),
 	Vector2(103,106),Vector2(96,88),Vector2(85,92),Vector2(191,192),Vector2(150,91),
 	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
-	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284),Vector2(218,225),Vector2(222,230),Vector2(222,216)]
+	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284),Vector2(218,225),Vector2(222,230),Vector2(222,216),Vector2(214,204),Vector2(198,196)]
 const ROAD=22
 const LIFT=25
 const LIMIT=1260
@@ -27,6 +33,9 @@ var milled_day=0
 const HISTORY=40
 var plots=[]
 var next_branch=1
+var home_level=0
+# A moved block keeps its room array. Map history uses the same identity.
+var additions=[]
 var branches={}
 var zone=0
 var undo_stack=[]
@@ -72,6 +81,7 @@ func write(cfg):
 	cfg.set_value("world","sides",sides.duplicate())
 	cfg.set_value("world","milled_day",milled_day)
 	cfg.set_value("world","plots",plots.duplicate(true))
+	cfg.set_value("world","grades",grades())
 	cfg.set_value("world","zone",zone)
 
 func restore(cfg):
@@ -92,6 +102,12 @@ func restore(cfg):
 		if i<4 and item[0]!=i: return
 		if item[0]==APARTMENT:
 			if item.size()!=4 or not Flats.valid(item[3],residents,cfg.has_section("postcard")): return
+		elif item[0]==FARM:
+			if item.size()==3: item.append(new_beds())
+			if not item[3] is Array or item[3].size()!=3: return
+			for bed in item[3]:
+				if not bed is Array or bed.size()!=2 or not bed[0] is int or bed[0] not in [-1,0,1,2]: return
+				if typeof(bed[1]) not in [TYPE_INT,TYPE_FLOAT] or not (bed[1]>=0 and bed[1]<=24000010): return
 		elif i>=4 and item[0] in STORES and item.size()==4:
 			if not item[3] is int or item[3]<1 or item[3]>100000000 or ids.has(item[3]): return
 			ids[item[3]]=true
@@ -105,6 +121,15 @@ func restore(cfg):
 	var when=cfg.get_value("world","milled_day",0)
 	if when is int: milled_day=maxi(0,when)
 	plots=loaded.duplicate(true)
+	home_level=0
+	additions.clear()
+	var records=cfg.get_value("world","grades",[])
+	if records is Array:
+		for a in records:
+			if not a is Array or a.size()!=2 or not a[0] is int or not a[1] is int or a[1] not in [1,2]: continue
+			if a[0]==0: home_level=a[1]
+			elif a[0]>=4 and a[0]<plots.size() and plots[a[0]][0]==APARTMENT:
+				additions.append([plots[a[0]][3],a[1]])
 	next_branch=1
 	for id in ids: next_branch=maxi(next_branch,id+1)
 	for j in range(4,plots.size()):
@@ -116,7 +141,7 @@ func restore(cfg):
 	redo_stack.clear()
 
 static func building(kind):
-	return kind in STORES or kind==0 or kind in [16,18,21,LIFT,APARTMENT]
+	return kind in STORES or kind==0 or kind in [16,18,21,LIFT,APARTMENT,FARM,PARK]
 
 static func bounds(kind,p):
 	var size=SIZE[kind]
@@ -143,7 +168,7 @@ func blocked(kind,p,skip=-1,area=zone):
 		if skip<0 and plots.size()+3>LIMIT: return "需要为三座车站留出空间"
 		if skip>=0 and plots[skip][1]!=area: return "每条线路在各领地都有一站，请在当地移动"
 	if skip<0 and plots.size()>=LIMIT: return "地图已满，先收起一些摆件吧"
-	var box=bounds(kind,p)
+	var box=footprint(skip,p) if skip>=0 else bounds(kind,p)
 	if not Rect2(Vector2(22,26),extent(area)-Vector2(44,46)).encloses(box): return "请往地图里面挪一点"
 	for j in plots.size():
 		var other=plots[j]
@@ -153,7 +178,7 @@ func blocked(kind,p,skip=-1,area=zone):
 			if road(k) and road(kind) and p.distance_to(other[2])<18.: return "这里已经铺过路了"
 			continue
 		var a=box
-		var b=bounds(k,other[2])
+		var b=footprint(j,other[2])
 		if LIFT in [kind,k]:
 			if a.grow(2.).intersects(b.grow(2.)): return "给电梯留一点空间吧"
 		elif building(kind) and building(k):
@@ -203,6 +228,7 @@ func put(kind,p,index=-1,remember=true):
 	if kind in STORES and index<0:
 		item.append(next_branch)
 		next_branch+=1
+	if kind==FARM and index<0: item.append(new_beds())
 	if kind==APARTMENT and index<0: item.append([Flats.empty(zone)])
 	if kind==LIFT and index<0:
 		var stops=[item]
@@ -220,6 +246,8 @@ func put(kind,p,index=-1,remember=true):
 func remove(index,remember=true):
 	if index<4 or index>=plots.size(): return false
 	if plots[index][0] in STORES and branches.has(plots[index][3]): return false
+	if grade(index)>0: return false
+	if plots[index][0]==FARM and plots[index][3].any(func(b):return b[0]>=0): return false
 	if plots[index][0]==APARTMENT and Flats.occupied(plots[index][3]): return false
 	var before=plots.duplicate()
 	if plots[index][0]==LIFT:
@@ -230,4 +258,55 @@ func remove(index,remember=true):
 		for j in ids: plots.remove_at(j)
 	else: plots.remove_at(index)
 	if remember: history(before)
+	return true
+
+static func new_beds():
+	return [[-1,0],[-1,0],[-1,0]]
+
+func grade(index):
+	if index==0: return home_level
+	if index<4 or index>=plots.size() or plots[index][0]!=APARTMENT: return 0
+	for link in additions:
+		if is_same(link[0],plots[index][3]): return link[1]
+	return 0
+
+func grades():
+	var result=[]
+	for j in plots.size():
+		var level=grade(j)
+		if level: result.append([j,level])
+	return result
+
+func footprint(index,p,requested=-1):
+	var stage=grade(index) if requested<0 else requested
+	if stage==0: return bounds(plots[index][0],p)
+	var size=Vector2(282,286) if stage==1 else Vector2(334,333)
+	return Rect2(p-Vector2(size.x*.5,size.y),size)
+
+func permit(index):
+	if index<0 or index>=plots.size() or (index!=0 and plots[index][0]!=APARTMENT): return "只能升级公寓"
+	var stage=grade(index)
+	if stage==2: return "已经是最高等级"
+	var building_plot=plots[index]
+	var box=footprint(index,building_plot[2],stage+1)
+	if not Rect2(Vector2(22,26),extent(building_plot[1])-Vector2(44,46)).encloses(box): return "靠近边界，请先向地图内搬迁"
+	for j in plots.size():
+		var other=plots[j]
+		if j!=index and other[1]==building_plot[1] and building(other[0]):
+			var gap=2 if other[0]==LIFT else -10
+			if box.grow(gap).intersects(footprint(j,other[2]).grow(gap)):
+				return "请先挪开附近的"+LABELS[other[0]]
+	return ""
+
+func improve(index):
+	if permit(index)!="": return false
+	if index==0: home_level+=1
+	else:
+		var units=plots[index][3]
+		var link=[units,grade(index)+1]
+		additions=additions.filter(func(a): return not is_same(a[0],units))
+		additions.append(link)
+	# Older placements might intersect the new wings or erase the purchase.
+	undo_stack.clear()
+	redo_stack.clear()
 	return true

@@ -111,7 +111,7 @@ func select_suite(i):
 		suite_sun=g.sun.duplicate()
 		suite_view.add_child(suite_sun)
 		scene_floor=level_index
-		overview=g.layout.plots[indoor][3].size()>1
+		overview=g.layout.plots[indoor][3].size()>1 or g.layout.grade(indoor)>0
 		build_cutaway()
 		place_lens(1.)
 	else:
@@ -148,6 +148,7 @@ func build_cutaway():
 	suite=stories[level_index]
 	crown=stories[0].roof(z)
 	crown.position.y=Suite.HEIGHT*units.size()
+	for j in stories.size(): stories[j].grow_home(g.layout.grade(indoor),crown if j==0 else null,z,g)
 	footing=stories[0].foundation(z)
 	frame_floor()
 
@@ -159,9 +160,11 @@ func frame_floor():
 
 func place_lens(weight):
 	var wide=overview and not suite_edit
+	var stage=g.layout.grade(indoor)
 	var span=Suite.HEIGHT*stories.size()
 	var size=(span+4.15)*1.46 if wide else (10.52 if g.visiting else 9.68)
-	var y=span*.5+.69 if wide else level_index*Suite.HEIGHT+(1.96 if suite_edit else 2.12)
+	if stage and not suite_edit: size=maxf(size+[0.,.5,5.1][stage] if wide else size,[0.,13.6,16.][stage])
+	var y=span*.5+.69+1.79*int(stage==2) if wide else level_index*Suite.HEIGHT+(1.96 if suite_edit else 2.12)
 	if wide and not g.visiting: y-=size*.035
 	if g.visiting: y+=size*.045
 	lens.rotation.x=-.505 if suite_edit else (-.098 if wide else -.168)
@@ -442,6 +445,9 @@ func draw_room():
 	var row=units[level_index]
 	var accent=ACCENT[row[Flats.STYLE]]
 	draw_texture_rect(suite_view.get_texture(),Rect2(Vector2.ZERO,Layout.BASE),false)
+	if watch_id>=0:
+		draw_tenants(units)
+		return
 	var y=99 if g.visiting else 22
 	rect(391,y,658,57,26,FACE,GOLD,2,6)
 	word(397,y+28,338,Layout.REGIONS[g.layout.zone]+"  ·  "+building_name(indoor),20)
@@ -453,6 +459,7 @@ func draw_room():
 	button("showBlock",1061,y+4,109,47,"近看" if overview else "整栋",TEAL,WHITE,18)
 	if g.visiting: return
 	button("flatFurnish",196,24,160,49,"自由布置",TEAL,WHITE,19)
+	button("upgradeFlat",26,88,329,46,"整栋升级   ·   "+Layout.ESTATE_NAMES[g.layout.grade(indoor)],FACE,INK,18)
 	button("mapBack",25,24,160,49,"‹  世界地图",FACE,INK,20)
 	rect(1176,23,239,51,24,FACE,GOLD,2,6)
 	word(1178,48,127,"%d 金币"%g.coins,18)

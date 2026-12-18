@@ -148,7 +148,7 @@ export function inspect(save) {
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
-    requireThat(integer(kind,0,29) && integer(zone,0,2) && (i===kind || i>=4))
+    requireThat(integer(kind,0,31) && integer(zone,0,2) && (i===kind || i>=4))
     requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
     if (kind===25) stops[zone]++
     if (kind===26) {
@@ -173,8 +173,13 @@ export function inspect(save) {
       })
       return [kind,zone,...xy,units]
     }
-    if (kind>=27) requireThat(row.length===4)
-    if (i>=4 && ((kind>=1 && kind<=3) || kind>=27) && row.length===4) {
+    if (kind===30) {
+      requireThat(row.length===4 && list(row[3],3,bed=>Array.isArray(bed) && bed.length===2 &&
+        integer(bed[0],-1,2) && range(bed[1],0,h.day*24+10)))
+      return [kind,zone,...xy]
+    }
+    if (kind>=27 && kind<=29) requireThat(row.length===4)
+    if (i>=4 && ((kind>=1 && kind<=3) || (kind>=27 && kind<=29)) && row.length===4) {
       requireThat(integer(row[3],1) && !sites.has(row[3]))
       sites.set(row[3],kind>=27?kind-24:kind-1)
       return [kind,zone,...xy,row[3]]
@@ -200,6 +205,25 @@ export function inspect(save) {
   // Recompute scores from durable counters, never an XP or rank argument.
   const [levels,units]=commerce(save,sites)
   village(save)
+  const grades=w.grades ?? []
+  requireThat(Array.isArray(grades) && grades.length<=plots.length)
+  const upgraded=new Set()
+  for (const row of grades) {
+    requireThat(Array.isArray(row) && row.length===2 && integer(row[0],0,plots.length-1) &&
+      (row[0]===0 || plots[row[0]][0]===26) && integer(row[1],1,2) && !upgraded.has(row[0]))
+    upgraded.add(row[0])
+  }
+  const estate=save.estate
+  if (estate!==undefined) {
+    requireThat(record(estate) && ints(estate.celebrated,9,0,h.day))
+    for (const key of ['investment','receipts','expenses']) requireThat(integer(estate[key],0,1e12))
+    for (const key of ['last_day','last_outing','daily_fish']) requireThat(integer(estate[key],0,h.day))
+    requireThat(Array.isArray(estate.days) && estate.days.length<=7 &&
+      estate.days.every(row=>ints(row,5,0,1e12) && integer(row[0],1,h.day)))
+    requireThat(Array.isArray(estate.memories) && estate.memories.length<=24 &&
+      estate.memories.every(row=>Array.isArray(row) && row.length===4 && integer(row[0],1,h.day) &&
+        integer(row[1],0,8) && integer(row[2],0,8) && typeof row[3]==='string' && row[3].length<=100))
+  }
   const counts = {floor:h.floors-1,lease:h.tenants-1,wish:sum(t.bond),shop:sum(t.level)+levels,
     sold:sum(t.sold)+units,friend:sum(pairs.map(row=>row[0])),travel:sum(f.affection)}
   let xp = p.bonus
@@ -214,5 +238,6 @@ export function inspect(save) {
   requireThat(rank >= [1,2,3,5,10][p.skin])
   const view = {name:p.name,rank,hour:h.hour,tenants:h.tenants,themes:h.themes,
     level:t.level,position:t.position,decor:t.decor,location:f.location,floors,plots,sides}
+  if (grades.length) view.grades=grades
   return {view,xp,skin:p.skin}
 }

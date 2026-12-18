@@ -164,7 +164,7 @@ func dialog():
 		return
 	if panel!=VILLAGE:
 		super.dialog()
-		if panel=="店内":
+		if panel=="店内" and watch_id<0:
 			button("village",1010,751,392,44,"小镇生活   ·   定价 / 排班 / 布置",TEAL,WHITE,18)
 		return
 	var v=neighborhood()
@@ -304,7 +304,7 @@ func tourism():
 func tea_room():
 	var v=neighborhood()
 	draw_texture_rect(PARLOR,Rect2(0,0,1440,810),false)
-	button("returnTea",32,26,153,48,"‹   回小镇")
+	if watch_id<0: button("returnTea",32,26,153,48,"‹   回小镇")
 	if not v.meet:
 		rect(381,273,678,139,28,FACE,GOLD,2,7)
 		word(412,344,616,"吃饱啦，伙伴们已经结伴回家了",24)
@@ -323,8 +323,8 @@ func tea_room():
 		var x=525+390*j
 		var size=373 if who<3 else 414
 		var u=fposmod(time+3.65*j,7.3)
-		var tex=Crew.resting(who,tick+j)
-		if u>3.65: tex=Crew.cycle(who,"sip",(u-3.65)/3.65)
+		var tex=Crew.cycle(who,"sit",u/3.65)
+		if u>3.65: tex=Crew.cycle(who,"taste" if meal==0 or m.gift else "sip",(u-3.65)/3.65)
 		elif u<1.17: tex=Crew.perform(who,u/1.17,true)
 		var foot=Vector2(x,523)
 		shadow_at(foot,134.)
@@ -342,6 +342,7 @@ func tea_room():
 	if m.gift: prop(6,Vector2(720,428),Vector2.ONE*148)
 	rect(419,24,602,49,21,FACE,GOLD,1,4)
 	word(423,49,594,FRIENDS.NAMES[ids[0]]+"  和  "+FRIENDS.NAMES[ids[1]]+"     ·     "+clerk.title(m.slot),20)
+	if watch_id>=0: return
 	button("speed",1319,26,91,47,["暂停","1×","3×","8×"][g.speed],TEAL,WHITE,17)
 	if not m.gift: button("giveBerry",581,720,278,57,"送一份农场草莓  × %d"%v.pantry[0],CORAL,WHITE,19)
 

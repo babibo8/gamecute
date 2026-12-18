@@ -69,21 +69,23 @@ func restore(cfg):
 		if field in ["morale","fields","pantry"] and v.size()!=get(field).size(): return
 		set(field,v.duplicate(true) if v is Array or v is Dictionary else v)
 
-func plant(g,n,crop):
-	if fields[n][0]!=-1: return false
+func plant(g,n,crop,beds=null):
+	if beds==null: beds=fields
+	if beds[n][0]!=-1: return false
 	var duration=HOURS[crop]
 	if weather(g.day) in [4,7] and crop!=2: duration-=2
-	fields[n]=[crop,now(g)+duration]
+	beds[n]=[crop,now(g)+duration]
 	return true
 
-func harvest(g,n):
-	var crop=fields[n][0]
-	if crop<0 or now(g)<fields[n][1]: return 0
+func harvest(g,n,beds=null):
+	if beds==null: beds=fields
+	var crop=beds[n][0]
+	if crop<0 or now(g)<beds[n][1]: return 0
 	var qty=HARVEST[crop]+(2 if season(g.day)==[1,3,2][crop] else 0)
 	qty=mini(99-pantry[crop],qty)
 	if qty<=0: return 0
 	pantry[crop]+=qty
-	fields[n]=[-1,0]
+	beds[n]=[-1,0]
 	log_event(g,"收获%s × %d"%[CROPS[crop],qty])
 	return qty
 
@@ -257,6 +259,7 @@ func reunion(g):
 	var ids=meet.ids
 	if now(g)+.000001>=meet.start+1. and not meet.sat:
 		meet.sat=true
+		g.estate.record_memory(g,ids[0],ids[1],"一起吃了顿饭")
 		if g.ties.remember(ids[0],ids[1],g.day,3): g.planet.mark("friend")
 		for who in ids:
 			var d=g.household.state(who)

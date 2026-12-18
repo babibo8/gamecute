@@ -178,3 +178,22 @@ test('private village records enforce unique contracts and bounded farm and gues
     assert.throws(()=>inspect(state),/invalid_save/)
   }
 })
+
+test('visits show apartment grades without private accounts, memories or planting times',()=>{
+  const s=structuredClone(save)
+  s.world.plots.push([26,0,[480,380],[[1,-1,0,0,0,0]]],[30,0,[720,400],[[1,28],[-1,0],[-1,0]]],[31,1,[750,350]])
+  s.world.grades=[[0,2],[4,1]]
+  s.estate={investment:1800,receipts:0,expenses:0,last_day:0,last_outing:1,daily_fish:0,
+    days:[[1,0,0,0,1800]],celebrated:Array(9).fill(0),memories:[[1,0,2,'野餐']]}
+  const {view}=inspect(s)
+  assert.deepEqual(view.grades,s.world.grades)
+  assert.deepEqual(view.plots[5],[30,0,720,400])
+  assert.equal(view.estate,undefined)
+  for (const bad of [[4,2],[5,1],[1,1],[6,2],[7,2],[4,3]]) {
+    s.world.grades.push(bad)
+    assert.throws(()=>inspect(s),/invalid_save/)
+    s.world.grades.pop()
+  }
+  s.world.plots[5][3][0][0]=4
+  assert.throws(()=>inspect(s),/invalid_save/)
+})

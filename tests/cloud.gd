@@ -102,6 +102,8 @@ func run(home):
 		branch.collect(0,1)
 		g.ties.remember(1,2,1,0)
 		g.friends.pet(1,1)
+		check(g.layout.improve(0),"upgrade main")
+		g.estate.investment=420
 		g.save()
 		check(await net.flush(),"upload "+net.problem)
 		await button("planet")
@@ -155,7 +157,8 @@ func run(home):
 		return
 	check(g.layout.sides==[2,1,1] and g.layout.plots[-2]==[0,0,Vector2(2550,1170),1] and g.layout.plots[-1][3][0].slice(0,6)==[0,2,80,7,7,2] and g.layout.Flats.furniture(g.layout.plots[-1][3][0])[0].is_equal_approx(ui.Plan.NOOK[0]),"cloud land reload")
 	check(g.household.state(2).log.has("今天认识了新邻居"),"daily life round trip")
-	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134,"login from server")
+	check(g.online and g.planet.name=="枫糖星" and g.tenants==2 and g.coins==1134, "login from server")
+	check(g.layout.home_level==1 and g.estate.investment==420,"cloud property")
 	check(g.town.outlet(g.layout.plots[-4]).category==3 and g.town.money.training[3][3]==12.25 and g.commute.trips.has(2),"occupation, cafe and route")
 	var loaded=g.town.money.village
 	var local=loaded.site(g.town.outlet(g.layout.plots[-4]),0)

@@ -20,12 +20,13 @@ func lattice(m,z):
 	grid.update()
 	# A cost of one on paths keeps the heuristic admissible.
 	grid.fill_weight_scale_region(grid.region,2.4)
-	for p in m.plots:
+	for j in m.plots.size():
+		var p=m.plots[j]
 		if p[1]!=z: continue
 		if Map.road(p[0]):
 			grid.fill_weight_scale_region(Rect2i(Vector2i((p[2]/STEP).round())-Vector2i.ONE,Vector2i(3,3)),1.)
 		elif Map.building(p[0]) or p[0] in [4,8,12,17]:
-			var box=Map.bounds(p[0],p[2]).grow(10.)
+			var box=m.footprint(j,p[2]).grow(10.)
 			var lo=Vector2i((box.position/STEP).ceil())
 			grid.fill_solid_region(Rect2i(lo,Vector2i((box.end/STEP).floor())-lo+Vector2i.ONE))
 	grids[z]=grid
@@ -99,7 +100,7 @@ func route(g,who,job,back,elapsed=0.):
 	return true
 
 func refresh(g):
-	var key=hash([g.layout.plots,g.layout.sides,g.friends.location])
+	var key=hash([g.layout.plots,g.layout.grades(),g.layout.sides,g.friends.location])
 	if revision==key: return
 	revision=key
 	grids.clear()

@@ -17,6 +17,7 @@ var last_xp=0
 var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
+var estate=preload("res://game/estate.gd").new()
 var layout=preload("res://game/layout.gd").new()
 var commute=preload("res://game/commute.gd").new()
 var household=preload("res://game/household.gd").new()
@@ -117,6 +118,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--estate-test":"estate",
 	"--careers-test":"careers",
 	"--village-life-test":"village_life",
 	"--markets-test":"markets",
@@ -200,6 +202,7 @@ func _ready():
 	town.restore(cfg)
 	leases.restore(cfg,tenants,day,hour)
 	layout.restore(cfg)
+	estate.restore(cfg)
 	town.bind_layout(layout,cfg)
 	friends.restore(cfg)
 	ties.restore(cfg)
@@ -223,6 +226,7 @@ func _ready():
 	rooms[0].garden()
 	roof=rooms[0].roof()
 	roof.position.y=H*floors
+	update_home()
 	for i in tenants:
 		var pet=add_pet(i)
 		pet.needs=cfg.get_value("needs",str(i),pet.needs)
@@ -259,15 +263,21 @@ func capture(tag):
 	var path="res://.tools/" if OS.has_feature("editor") else "user://"
 	img.save_png(path+tag+".png")
 
+func update_home():
+	for i in rooms.size(): rooms[i].grow_home(layout.home_level,roof if i==0 else null,0,self)
+
+func framing():
+	return maxf([11.34,13.85,16.7][layout.home_level],7.04*floors+3.29+4.46*int(layout.home_level==2))
+
 func frame(dt):
-	var h=maxf(11.34,7.04*floors+3.29)
+	var h=framing()
 	if follow>=0:
 		var pet=pets[follow]
 		var focus_x=pet.position.x-pet.rest*.59
 		if visit and visit.includes(follow): focus_x=rooms[visit.host.idx].plan.together()
-		pan=Vector2(focus_x,pet.position.y+1.07-H*floors*.5+.72*pet.rest)
+		pan=Vector2(focus_x,pet.position.y+1.07-H*floors*.5+.72*pet.rest-1.82*int(layout.home_level==2))
 		confine()
-	var target=Vector3(0,H*floors*.5+.46,0)+Vector3(pan.x,pan.y,0)
+	var target=Vector3(0,H*floors*.5+.46+1.82*int(layout.home_level==2),0)+Vector3(pan.x,pan.y,0)
 	var blend=1.-exp(-dt*9.)
 	camera.size=lerpf(camera.size,h/zoom,blend)
 	camera.position=camera.position.lerp(target+camera.basis.z*29.,blend)
@@ -281,7 +291,7 @@ func _process(dt):
 	if visiting:
 		for pet in pets: pet.step(dt,hour,0.)
 		if guest: guest.animate(dt)
-	elif (ui.panel in ["","街区","店内","世界地图","同桌"] or ui.in_apartment()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif (ui.panel in ["","街区","店内","世界地图","同桌","农庄","郊游"] or ui.in_apartment()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -291,7 +301,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/cloud_ui.gd")
+const HUD=preload("res://game/estate_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -373,19 +383,21 @@ func reset_camera():
 func watch(i):
 	if i<0 or i>=pets.size(): return
 	follow=i
-	zoom=maxf(11.34,7.04*floors+3.29)/4.65
+	zoom=framing()/4.65
 
 func scale_at(p,k):
 	follow=-1
 	var old=zoom
-	zoom=clampf(zoom*k,1.,maxf(11.34,7.04*floors+3.29)/4.5)
+	zoom=clampf(zoom*k,1.,framing()/4.5)
 	pan+=(p-viewport_size*.5)*Vector2(1,-1)*camera.size/810.*(1.-old/zoom)
 	confine()
 
 func confine():
-	var width=maxf(11.34,7.04*floors+3.29)/zoom
-	pan.x=clampf(pan.x,-maxf(0,8.-width*.7),maxf(0,8.-width*.7))
-	pan.y=clampf(pan.y,-maxf(0,H*floors*.5+1.65-width*.42),maxf(0,H*floors*.5+1.65-width*.42))
+	var width=framing()/zoom
+	var side=maxf(0,8.+[0.,2.27,3.92][layout.home_level]-width*.7)
+	var vertical=maxf(0,H*floors*.5+1.65+1.82*int(layout.home_level==2)-width*.42)
+	pan.x=clampf(pan.x,-side,side)
+	pan.y=clampf(pan.y,-vertical,vertical)
 
 func _input(e):
 	if not ui or building: return
@@ -394,6 +406,15 @@ func _input(e):
 		return
 	if visiting:
 		ui.tour_input(e)
+		return
+	if ui.watch_id>=0:
+		if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:
+			ui.end_watch()
+		elif e is InputEventMouseButton and e.pressed:
+			if e.button_index==MOUSE_BUTTON_RIGHT: ui.end_watch()
+			elif e.button_index==MOUSE_BUTTON_LEFT:
+				var control=ui.at(e.position)
+				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
 		return
 	if ui.panel==ui.STAR:
 		ui.star_input(e)
@@ -581,6 +602,7 @@ func expand():
 	coins-=cost()
 	floors+=1
 	add_floor(floors-1)
+	rooms.back().grow_home(layout.home_level,null,0,self)
 	var room=rooms.back()
 	room.scale.y=.001
 	save()
@@ -619,11 +641,14 @@ func agree(i,price,length):
 	return true
 
 func dawn():
+	var today=estate.forecast(self,true)
 	var paid=leases.collect(day,tenants)+layout.Flats.rent(layout.plots,day,town.money)
 	if paid>0:
 		town.log_entry(day,"公寓租金    +%d"%paid)
 		coins+=paid
+	var net_services=estate.settle(self,paid,today)
 	var note="清晨收租   +%d 金币"%paid
+	if net_services: note+="   设施净收 %+d"%net_services
 	if leases.pending(tenants) or layout.pending_rent(): note+="    ·    有租约到期，等你续谈"
 	ui.notify(note)
 
@@ -701,6 +726,7 @@ func save():
 	town.write(cfg)
 	leases.write(cfg)
 	layout.write(cfg)
+	estate.write(cfg)
 	friends.write(cfg)
 	ties.write(cfg)
 	household.write(cfg)

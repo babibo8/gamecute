@@ -2,12 +2,13 @@ extends "res://game/village_ui.gd"
 
 const Layout=preload("res://game/layout.gd")
 const LAND=[preload("res://assets/world/forest.png"),preload("res://assets/world/sea.png"),preload("res://assets/world/sky.png")]
+const MANORS=preload("res://assets/world/estate.png")
 const BOUTIQUES=preload("res://assets/world/boutiques.png")
 const HOUSES=preload("res://assets/world/cottages.png")
 const GARDEN=preload("res://assets/world/garden.png")
 const ISLANDS=preload("res://assets/world/islands.png")
-const CATEGORIES=["建筑","庭院","海底","云端","铺路","新商店"]
-const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29]]
+const CATEGORIES=["建筑","庭院","海底","云端","铺路","商店农场"]
+const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
@@ -235,7 +236,7 @@ func hit_map(pos):
 	ids.reverse()
 	for j in ids:
 		var item=g.layout.plots[j]
-		var box=Layout.bounds(item[0],item[2])
+		var box=g.layout.footprint(j,item[2])
 		if not box.has_point(pos): continue
 		var uv=(pos-box.position)/box.size
 		if absf(uv.x-.5)<.47 and uv.y>.04: return j
@@ -292,7 +293,10 @@ func dab(pos):
 			if g.layout.plots[j][0] in Layout.STORES and g.town.outlet(g.layout.plots[j]):
 				notify("已开业的分店可以搬迁，不能收起")
 				return
-			if not g.layout.remove(j,false): notify("这栋公寓还有租客，租约到期退房后才能收起")
+			if not g.layout.remove(j,false):
+				if g.layout.grade(j): notify("已升级的公寓可以搬迁，不能收起")
+				elif g.layout.plots[j][0]==Layout.FARM: notify("请先收获农场的作物")
+				else: notify("这栋公寓还有租客，租约到期退房后才能收起")
 		elif j>=0: notify("主建筑可以搬家，不能收起")
 	elif stroke_tool():
 		g.layout.put(tool,pos+Vector2(0,15),-1,false)
@@ -309,7 +313,10 @@ func finish_stroke(cancel=false):
 func visit_item(j):
 	if j<0: return
 	var k=g.layout.plots[j][0]
-	if j==0:
+	if k in [Layout.FARM,Layout.PARK]:
+		remember_view(j)
+		g.ui.open_field(j)
+	elif j==0:
 		remember_view(j)
 		act("home")
 	elif k in [0,16,18,21,Layout.APARTMENT]:
@@ -403,6 +410,7 @@ func world_input(e):
 		drag_id=-1
 
 func art(kind):
+	if kind in [Layout.FARM,Layout.PARK]: return [MANORS,Rect2((kind-30)*627,627,627,627)]
 	if kind>=27:
 		var n=kind-27
 		return [BOUTIQUES,Rect2((n%2)*627,(n>>1)*627,627,627)]
@@ -453,7 +461,8 @@ func draw_icon(kind,box,modulate_color=Color.WHITE):
 	draw_texture_rect_region(regions[0],Rect2(box.position+(box.size-dims)*.5,dims),src,modulate_color)
 
 func render_item(kind,p,selected=false,valid=true,index=-1):
-	var box=Layout.bounds(kind,p)
+	var stage=g.layout.grade(index)
+	var box=g.layout.footprint(index,p) if index>=0 else Layout.bounds(kind,p)
 	if kind==19 and not editing:
 		box.position.y+=6.*sin(tick*1.24+p.x)
 	if kind==20 and not editing:
@@ -484,7 +493,9 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 	var size=dimensions*ratio*scale_fix
 	var origin=Vector2(p.x-size.x*.5,box.end.y-size.y*.966)
 	if kind in [5,7,10,11,12,17,20]: origin.y+=size.y*.065
-	draw_icon(kind,Rect2(origin,size),tint)
+	if stage:
+		draw_texture_rect_region(MANORS,box.grow(7),Rect2((stage-1)*627+2,0,623,599),tint)
+	else: draw_icon(kind,Rect2(origin,size),tint)
 	if kind==6 or kind==18:
 		var center=Vector2(p.x-w*.18,p.y-box.size.y*.68)
 		for j in 5: dot(center.x,center.y,(13-j*2)*(1.+.07*sin(tick*3.)),Color(1.,.78,.24,.07))
@@ -498,6 +509,7 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 				var t=fposmod(tick*.32+j*.333,1.)
 				var puff=p+Vector2(w*(.18+.04*sin(TAU*t)), -box.size.y+14.-t*45.)
 				dot(puff.x,puff.y,3.+t*9.,Color(1.,.94,.83,.42*sin(PI*t)))
+		if stage: name+=" · Lv.%d"%(stage+1)
 		if ready: name="可收款"
 		if show_labels or ready or kind==Layout.APARTMENT or box.has_point(map_point(world_cursor)):
 			var span=font.get_string_size(name,0,-1,17).x+34
@@ -621,11 +633,11 @@ func dialog():
 				draw_arc(pos,1.9+j%6,0.,TAU,15,Color(1.,1.,1.,.44),1.2,true)
 				dot(pos.x-1,pos.y-1,1,WHITE)
 			else: dot(pos.x,pos.y,1.65+sin(j+tick),Color(1.,1.,.86,.86))
-	if g.visiting: return
+	if g.visiting or watch_id>=0: return
 	if fresh_drop==null and tool>=0 and not stroke_tool() and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
 		var anchor=ghost_pos(world_cursor)
 		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
-		render_item(tool,anchor,true,layout.blocked(tool,anchor,moving)=="")
+		render_item(tool,anchor,true,layout.blocked(tool,anchor,moving)=="",moving)
 		draw_set_transform(Vector2.ZERO)
 	button("home",24,23,142,48,"返回公寓",FACE,INK,19)
 	rect(494,16,452,62,29,FACE,GOLD,2,6)

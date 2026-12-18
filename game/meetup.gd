@@ -54,9 +54,10 @@ func plan(ui,a,b):
 	grid.cell_size=Vector2.ONE*GRID
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	for plot in g.layout.plots:
+	for j in g.layout.plots.size():
+		var plot=g.layout.plots[j]
 		if plot[1]!=zone or not Layout.building(plot[0]): continue
-		var box=Layout.bounds(plot[0],plot[2]).grow(26)
+		var box=g.layout.footprint(j,plot[2]).grow(26)
 		var corner=Vector2i((box.position/GRID).ceil())
 		grid.fill_solid_region(Rect2i(corner,Vector2i((box.end/GRID).floor())-corner+Vector2i.ONE))
 	ids=[a,b] if ui.anchors[a].x<=ui.anchors[b].x else [b,a]

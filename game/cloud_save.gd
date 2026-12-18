@@ -45,7 +45,7 @@ static func decode(raw):
 		plots.append([row[0],row[1],row[2][0],row[2][1]]+row.slice(3))
 	var cfg=Card.validate({"name":d.planet.get("name"),"rank":1,"hour":h.get("hour"),"tenants":h.get("tenants"),
 		"themes":h.get("themes"),"level":d.town.get("level"),"position":d.town.get("position"),
-		"decor":d.town.get("decor"),"location":d.travellers.get("location"),"floors":floors,"plots":plots,"sides":d.world.get("sides",[1,1,1])},true)
+		"decor":d.town.get("decor"),"location":d.travellers.get("location"),"floors":floors,"plots":plots,"grades":d.world.get("grades",[]),"sides":d.world.get("sides",[1,1,1])},true)
 	if not cfg: return null
 	for key in ["day","coins","economy","muted"]:
 		if h.has(key): cfg.set_value("home",key,h[key])
@@ -65,7 +65,7 @@ static func decode(raw):
 				if not item is bool: return null
 			elif not Card.number(item,-1,1e12): return null
 	if not d.town.get("ledger") is Array: return null
-	for section in ["village","careers","commerce","household","using","journal","habits","payroll","town","leases","travellers","friendship","planet","automatic"]:
+	for section in ["estate","village","careers","commerce","household","using","journal","habits","payroll","town","leases","travellers","friendship","planet","automatic"]:
 		var data=d.get(section,{})
 		if not data is Dictionary: return null
 		for key in data:

@@ -12,6 +12,7 @@ var font=SystemFont.new()
 var g
 var buttons={}
 var panel=""
+var watch_id=-1
 var toast=""
 var toast_time=0.
 var tick=0.
@@ -284,7 +285,7 @@ func dialog():
 			word(476,418,488,"每天清晨 06:00 自动收租",21,BROWN)
 			button("renters",515,535,410,58,"看看租客",TEAL,WHITE)
 		"扩建":
-			word(480,314,480,"雪松公寓   ·   %d 层"%g.floors,26,TEAL)
+			button("upgradeMain",515,279,410,58,"整栋升级    ·    "+g.layout.ESTATE_NAMES[g.layout.home_level]+"   ›",Color("ffcf83"),INK,22)
 			if g.floors==3:
 				word(480,405,480,"已经盖到顶层啦。",22,BROWN)
 				button("街区",515,465,410,60,"前往街区开店",TEAL,WHITE)

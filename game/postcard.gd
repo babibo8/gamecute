@@ -18,12 +18,12 @@ static func encode(g):
 		floors.append([room.lit,furniture])
 	var plots=[]
 	for item in g.layout.plots:
-		var extra=item.slice(3)
+		var extra=[] if item[0]==Map.FARM else item.slice(3)
 		if item[0]==Map.APARTMENT: extra=[item[3].map(func(r): return Map.Flats.display(r))]
 		plots.append([item[0],item[1],item[2].x,item[2].y]+extra)
 	return pack({"name":g.planet.name,"rank":g.planet.level(),"hour":g.hour,"tenants":g.tenants,
 		"themes":g.themes,"level":g.town.level,"position":g.town.position,"decor":g.town.decor,
-		"location":g.friends.location,"floors":floors,"plots":plots,"sides":g.layout.sides})
+		"location":g.friends.location,"floors":floors,"plots":plots,"grades":g.layout.grades(),"sides":g.layout.sides})
 
 static func pack(data):
 	var raw=JSON.stringify(data,"",true,true).to_utf8_buffer()
@@ -125,12 +125,32 @@ static func validate(d,private_save=false):
 					unit.append(decor)
 				units.append(unit)
 			plot.append(units)
+		elif plot[0]==Map.FARM:
+			if private_save:
+				if item.size()!=5 or not item[4] is Array or item[4].size()!=3: return null
+				var beds=[]
+				for bed in item[4]:
+					if not bed is Array or bed.size()!=2 or not whole(bed[0],-1,2) or not number(bed[1],0,24000010): return null
+					beds.append([int(bed[0]),float(bed[1])])
+				plot.append(beds)
+			elif item.size()!=4: return null
 		elif item.size()==5:
 			if plot[0] in Map.STORES:
 				if not whole(item[4],1,100000000): return null
 			elif not whole(item[4],0,8): return null
 			plot.append(int(item[4]))
 		placed.append(plot)
+	var grades=d.get("grades",[])
+	if not grades is Array or grades.size()>placed.size(): return null
+	var seen={}
+	var verified=[]
+	for row in grades:
+		if not row is Array or row.size()!=2 or not whole(row[0],0,placed.size()-1) or not whole(row[1],1,2): return null
+		var index=int(row[0])
+		if seen.has(index) or (index!=0 and placed[index][0]!=Map.APARTMENT): return null
+		seen[index]=true
+		verified.append([index,int(row[1])])
+	cfg.set_value("world","grades",verified)
 	cfg.set_value("world","plots",placed)
 	var layout=Map.new()
 	layout.plots=[]

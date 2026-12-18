@@ -537,3 +537,25 @@ func bedding(frame,tuck,breath,angle):
 	if sleeper.texture!=frame:
 		sleeper.texture=frame
 		sleeper.material_override.set_shader_parameter("frame",frame)
+
+var veranda
+var roof_trim
+
+func grow_home(level,top,zone,source):
+	for old in [veranda,roof_trim]:
+		if is_instance_valid(old):
+			old.visible=false
+			old.queue_free()
+	if not level: return
+	var Builder=preload("res://game/conservatory.gd")
+	veranda=Builder.new()
+	add_child(veranda)
+	for side in [-1,1]: veranda.bay(veranda,side,level,zone)
+	if exterior:
+		for yard in exterior.get_children():
+			if yard is Node3D and not yard is MeshInstance3D and absf(yard.position.x)>6.:
+				yard.position.x=signf(yard.position.x)*(7.38+[0.,2.32,3.99][level])
+	if top:
+		roof_trim=Builder.new()
+		top.add_child(roof_trim)
+		roof_trim.top(level,zone,source)

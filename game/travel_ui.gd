@@ -1,5 +1,6 @@
 extends "res://game/apartment_ui.gd"
 
+const TRAIL_ART=preload("res://assets/world/trails.png")
 var lift_number=0
 
 # The map editor and its undo history stay independent of passenger progress.
@@ -293,14 +294,15 @@ var anchors={}
 
 func plan_trails(z):
 	var layout=g.layout
-	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.money.workers(),g.commute.trips.keys(),g.town.money.village.meet])
+	var key=hash([z,layout.sides[z],layout.plots,layout.grades(),g.friends.location,g.town.money.workers(),g.commute.trips.keys(),g.town.money.village.meet])
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
 	var buildings=[]
-	for plot in layout.plots:
+	for idx in layout.plots.size():
+		var plot=layout.plots[idx]
 		if plot[1]==z and Layout.building(plot[0]):
-			buildings.append(Layout.bounds(plot[0],plot[2]))
+			buildings.append(layout.footprint(idx,plot[2]))
 	var stops=[]
 	if layout.sides[z]>1:
 		for j in range(4,layout.plots.size()):
@@ -330,6 +332,9 @@ func plan_trails(z):
 				best=score
 				anchors[i]=q
 			if best==0.: break
+
+func trail_icon(n,pos,size):
+	draw_texture_rect_region(TRAIL_ART,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),Rect2(n%3*418+3,floori(n/3.)*418+3,412,412))
 
 func draw_locals():
 	var z=g.layout.zone
@@ -379,6 +384,8 @@ func draw_locals():
 				draw_arc(center+Vector2(.38+sin(k+u*5)*.07,-u*.72)*s,2.+u*4,0,TAU,16,Color(1.,1.,1.,1.-u),1.5,true)
 		if not social and pastime==g.household.NAP and not lit:
 			word(center.x+size*.2,center.y-s*.34-6.*sin(t*1.9),37,"Z",18,WHITE)
+		if z==0 and neighborhood().weather(g.day) in [4,7] and not social and not arrival:
+			trail_icon(0,center-Vector2(.08,.35)*s,s*1.24)
 		if arrival or (lit and not social):
 			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
 		else: paint_actor(motion[0],center+Vector2(motion[3]*s,0),s,motion[2])
@@ -399,7 +406,7 @@ func dialog():
 		ride_scene()
 		return
 	super.dialog()
-	if g.visiting or editing or gesture=="moving": return
+	if g.visiting or editing or gesture=="moving" or watch_id>=0: return
 	var installed=g.layout.station(g.layout.zone)>=0
 	button("lift",179,23,145,47,"乘坐电梯" if installed else "安装电梯",Color("b45638") if not installed else SHADES[g.layout.zone],WHITE,19)
 	if meetup: button("watchChat",338,737,166,46,"看看小伙伴",TEAL,WHITE,18)
