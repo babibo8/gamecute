@@ -1,0 +1,122 @@
+extends "res://tests/world.gd"
+
+const Cloud=preload("res://game/cloud_save.gd")
+
+func snap(name):
+	await g.capture("welcome_"+name)
+
+func finish_skip():
+	var start=Time.get_ticks_msec()
+	for n in 600:
+		if not g.skipping(): break
+		g.advance_to_rent()
+	print("Skipped in ",Time.get_ticks_msec()-start," ms")
+	check(not g.skipping() and is_equal_approx(g.hour,6.),"stops at 06:00")
+	await RenderingServer.frame_post_draw
+
+func run(home):
+	g=home
+	ui=g.ui
+	g.chimes.muted=true
+	g.set_process(false)
+	g.set_process_input(false)
+	g.save_path=g.galaxy.root+"_welcome.cfg"
+	await snap("start")
+	check(ui.compact and ui.buttons.size()==6,"quiet start")
+	await tap(g.screen(g.guest,1.))
+	check(ui.panel==ui.PLAN,"tap guest")
+	await button("close")
+	check(g.coins==1250,"cancel plan")
+	await button("nextGuest")
+	await snap("plan")
+	await button("addStory")
+	await g.get_tree().create_timer(1.9).timeout
+	g.frame(2.)
+	await snap("lease")
+	check(g.coins==930 and g.floors==2 and ui.phase==ui.Phase.ACCEPTED,"build and draft")
+	await button("higher")
+	check(not ui.buttons.has("signLease"),"edited terms need agreement")
+	await button("backLease")
+	await button("nextGuest")
+	await button("signLease")
+	check(g.tenants==2 and not g.guest and ui.awaiting_rent,"move in without interruption")
+	g.advance(.15)
+	await snap("home")
+	await button("skipRent")
+	await finish_skip()
+	await snap("paid")
+	check(g.coins==1120 and g.day==2 and ui.receipt==[190,0],"first rent")
+	check(g.leases.remaining[1]==6 and not g.guest,"guest waits for player")
+	if g.pets[0].rest>.8:
+		g.interact(0,0)
+		check(g.pets[0].affection==0.,"let sleeping residents rest")
+	for k in 50:
+		g.advance(.04)
+		if g.pets[1].journal.has_gift(): break
+	await snap("breakfast")
+	check(ui.buttons.has("keepsake1"),"breakfast after reaching table")
+	await button("keepsake1")
+	await snap("pancakes")
+	await button("close")
+	check(g.pets[1].journal.has_gift(),"can reopen note")
+	await button("keepsake1")
+	await button("thank")
+	check(not g.pets[1].journal.has_gift(),"thank once")
+	await button("finishMorning")
+	await button("nextGuest")
+	await button("addStory")
+	await g.get_tree().create_timer(1.9).timeout
+	g.frame(2.)
+	await button("signLease")
+	await g.get_tree().create_timer(1.).timeout
+	await snap("third")
+	check(g.tenants==3 and g.coins==640,"reserve cash")
+	await button("skipRent")
+	await finish_skip()
+	check(g.coins==980 and g.day==3,"second rent")
+	await button("finishMorning")
+	await button("skipRent")
+	await finish_skip()
+	check(g.coins==1320 and g.day==4,"repeat at exactly six")
+	await snap("stars")
+	check(g.pets[2].journal.has_gift(),"made star chart")
+	await button("keepsake2")
+	await snap("postcard")
+	await button("thank")
+	await button("finishMorning")
+	await button("upgradeMain")
+	await snap("wing")
+	await button("renovate")
+	check(g.coins==120 and g.layout.home_level==1,"east wing open")
+	await button("招租")
+	await button("listing_0_0")
+	await button("publish")
+	await button("mainHouse")
+	await button("招租")
+	var ad=g.board.notices[0]
+	check(ui.panel==ui.LISTINGS and not ad.ids,"waiting")
+	g._process(2.)
+	check(not ad.ids,"no early mail")
+	g.speed=0
+	g._process(6.)
+	check(not ad.ids,"pause stays paused")
+	await button("boardSpeed")
+	g._process(2.2)
+	await snap("ad")
+	check(ad.ids.size()==1 and ui.panel==ui.LISTINGS,"mail arrives on board")
+	await button("leaveBoard")
+	await button("toggleHome")
+	check(ui.buttons.has("world") and ui.buttons.has("planet"),"full menu")
+	var cfg=ConfigFile.new()
+	check(cfg.load(g.save_path)==OK,"local save")
+	var copy=Cloud.decode(Cloud.encode(cfg))
+	check(copy!=null and copy.get_value("home","compact",true)==false,"cloud layout")
+	var diary=preload("res://game/routine.gd").new()
+	diary.restore(copy,1)
+	check(not diary.has_gift() and diary.done.has("已答谢"),"persists reply")
+	cfg.erase_section_key("home","compact")
+	copy=Cloud.decode(Cloud.encode(cfg))
+	check(copy!=null and not copy.has_section_key("home","compact"),"legacy save")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
+	print("WELCOME TEST failures=",issues)
+	g.get_tree().quit(issues)

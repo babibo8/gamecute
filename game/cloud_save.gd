@@ -47,6 +47,7 @@ static func decode(raw):
 		"themes":h.get("themes"),"level":d.town.get("level"),"position":d.town.get("position"),
 		"decor":d.town.get("decor"),"location":d.travellers.get("location"),"floors":floors,"plots":plots,"grades":d.world.get("grades",[]),"sides":d.world.get("sides",[1,1,1])},true)
 	if not cfg: return null
+	if h.get("compact") is bool: cfg.set_value("home","compact",h.compact)
 	for key in ["day","coins","economy","muted"]:
 		if h.has(key): cfg.set_value("home",key,h[key])
 	cfg.set_value("world","zone",d.world.get("zone",0))

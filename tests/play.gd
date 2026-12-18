@@ -35,7 +35,7 @@ func run(game):
 	check(g.ui.panel=="扩建","no room")
 	await tap_raise()
 	await g.get_tree().create_timer(2.1).timeout
-	check(g.floors==2 and g.coins==800 and not g.building,"add floor")
+	check(g.floors==2 and g.coins==930 and not g.building,"add floor")
 	await tap(550,745)
 	await tap(882,550)
 	await tap(882,550)
@@ -62,12 +62,12 @@ func run(game):
 	g.day+=1
 	g.hour=5.95
 	g.advance(.12)
-	check(g.coins==990,"collect once per day")
+	check(g.coins==1120,"collect once per day")
 	await tap(661,749)
 	await tap_raise()
 	await g.get_tree().create_timer(2.).timeout
 	g.invite()
-	check(g.tenants==3 and g.coins==190 and g.guest==null,"top floor")
+	check(g.tenants==3 and g.coins==640 and g.guest==null,"top floor")
 	g.expand()
 	check(g.floors==3,"limit")
 	g.ui.toast_time=0.
@@ -81,7 +81,7 @@ func run(game):
 	g.save_path="user://test-only.cfg"
 	g.save()
 	var cfg=ConfigFile.new()
-	check(cfg.load(g.save_path)==OK and cfg.get_value("home","tenants")==3 and cfg.get_value("home","coins")==190,"save")
+	check(cfg.load(g.save_path)==OK and cfg.get_value("home","tenants")==3 and cfg.get_value("home","coins")==640,"save")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("GAMEPLAY TEST failures=",fails)
 	g.get_tree().quit(fails)

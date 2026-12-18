@@ -153,7 +153,7 @@ func _draw():
 			if where.y>148 and where.y<685:
 				button("findTenant",clampf(where.x-121.,28.,1171.),where.y-28,241,43,going.NAMES[going.idx]+"在"+g.outing.place.title(g.outing.store)+"  ›",TEAL,WHITE,17)
 		for pet in g.pets:
-			if "journal" in pet and pet.journal.remaining>0. and pet.action!=2 and not g.visit and not g.dragging and pet.affection<=0.:
+			if "journal" in pet and not pet.journal.has_gift() and pet.journal.remaining>0. and pet.action!=2 and not g.visit and not g.dragging and pet.affection<=0.:
 				var tip_pos=g.screen(pet,3.06+pet.seated*.57)
 				var thought=pet.journal.thought
 				var wide=font.get_string_size(thought,0,-1,17).x+28
@@ -179,10 +179,11 @@ func _draw():
 		dialog()
 	if toast_time>0:
 		var w=font.get_string_size(toast,0,-1,21).x+49
-		rect(720-w/2,94,w,48,23,Color("58352bf2"))
-		word(720-w/2,118,w,toast,21,FACE)
+		var y=13 if panel=="招租公告" else 94
+		rect(720-w/2,y,w,48,23,Color("58352bf2"))
+		word(720-w/2,y+24,w,toast,21,FACE)
 
-func bar():
+func draw_time():
 	rect(23,22,301,58,29,FACE,GOLD,2,6)
 	var season=Climate.Village.season(g.day)
 	if season==0: icon("snow",55,51)
@@ -195,6 +196,9 @@ func bar():
 	line(172,38,172,64,GOLD,2)
 	word(181,49,82,"%02d:%02d"%[floori(g.hour),floori(g.hour*60)%60],22)
 	button("speed",266,31,47,37,["Ⅱ","1×","3×","8×"][g.speed],TEAL,WHITE,17)
+
+func bar():
+	draw_time()
 	rect(1190,22,154,56,28,FACE,GOLD,2,6)
 	icon("coin",1222,50)
 	word(1240,49,93,str(g.coins),24)
@@ -290,7 +294,7 @@ func dialog():
 		"扩建":
 			var grade=g.layout.home_level
 			var rooms_now=g.floors+grade*3
-			var text="整栋升级  ·  新增 3 间房" if grade<2 else "已升满级  ·  共 %d 间房"%rooms_now
+			var text="侧翼 +3 间   ·   %d 金币"%g.layout.INVEST[grade+1] if grade<2 else "已升满级  ·  共 %d 间房"%rooms_now
 			button("upgradeMain",515,279,410,58,text+"   ›",Color("ffcf83"),INK,21)
 			if g.floors==3:
 				word(480,385,480,"已建 %d 间   ·   整栋最高 9 间"%rooms_now,22,BROWN)
@@ -298,7 +302,7 @@ func dialog():
 				else: word(480,465,480,"升级后开放东翼和西翼",19,TEAL)
 			else:
 				word(477,376,486,"新增 1 间套房   ·   %s"%STYLES[g.floors],21)
-				word(480,419,480,"建造费用   %d 金币"%g.cost(),22,BROWN)
+				word(480,419,480,"加盖 %d 金币   ·   "%g.cost()+("还剩 %d"%(g.coins-g.cost()) if g.coins>=g.cost() else "还差 %d"%(g.cost()-g.coins)),20,BROWN)
 				button("raise",515,465,410,60,"确认加盖第 %d 层"%(g.floors+1),TEAL,WHITE)
 			button("addApartment",515,539,410,58,"＋  在地图新建一栋公寓",Color("f4d59c"),INK,21)
 		"装修":

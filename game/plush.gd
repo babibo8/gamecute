@@ -41,6 +41,7 @@ var distance=0.
 var pace=0.
 var played=""
 var frame_index=-1
+var defer_texture=false
 var awake=0.
 var light_level=1.
 var previous=0
@@ -80,9 +81,12 @@ func play_frame(key,number):
 	if played!=key or frame_index!=index:
 		played=key
 		frame_index=index
-		image.texture=sequence(idx,key)[index]
-		image.pixel_size=HEIGHT/image.texture.get_height()
-		image.material_override.set_shader_parameter("frame",image.texture)
+		if not defer_texture: update_texture()
+
+func update_texture():
+	image.texture=sequence(idx,played)[frame_index]
+	image.pixel_size=HEIGHT/image.texture.get_height()
+	image.material_override.set_shader_parameter("frame",image.texture)
 
 func direct(next,duration=6.,piece=-1):
 	journal.noted=false

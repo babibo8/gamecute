@@ -137,7 +137,8 @@ func act(id):
 		ad_page=0
 		return
 	if panel==LISTINGS:
-		if id=="leaveBoard": panel=""
+		if id=="boardSpeed": g.speed=(g.speed+1)%4
+		elif id=="leaveBoard": panel=""
 		elif id=="mainAd": panel="招租"
 		elif id=="moreAds": ad_page+=1
 		elif id=="prevAds": ad_page=maxi(0,ad_page-1)
@@ -255,6 +256,8 @@ func draw_notices():
 	ad_page=clampi(ad_page,0,pages-1)
 	rect(190,76,1060,658,32,FACE,GOLD,3,10)
 	word(236,138,265,LISTINGS,32,INK,HORIZONTAL_ALIGNMENT_LEFT)
+	var speed_label=["已暂停，点此继续","收信中  1×","收信中  3×","收信中  8×"][g.speed]
+	button("boardSpeed",500,114,302,50,"%02d:%02d   ·   "%[int(g.hour),int(g.hour*60)%60]+speed_label,TEAL,WHITE,18)
 	if g.tenants<3: button("mainAd",851,114,279,51,"主楼  ·  "+g.Spirit.NAMES[g.tenants]+"在门口",HONEY,INK,18)
 	button("leaveBoard",1161,113,49,47,"×",HONEY,INK,22)
 	if not rooms_to_let: word(232,402,976,"侧翼和分楼暂无空房",24,BROWN)
@@ -267,7 +270,7 @@ func draw_notices():
 		rect(232,y,976,78,18,PAPER,Color("efd6ae"),2)
 		word(257,y+39,364,data[2],20,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(620,y+39,355,"%d 金币 / 天   ·   %d 天   ·   %d 份申请"%[ad.rent,ad.term,ad.ids.size()] if ad else "空房可出租",18,BROWN)
-		button("listing_%d_%d"%[data[0],data[1]],987,y+13,201,51,"查看申请" if ad else "去发公告",TEAL,WHITE,18)
+		button("listing_%d_%d"%[data[0],data[1]],987,y+13,201,51,("查看申请" if ad.ids else "管理公告") if ad else "去发公告",TEAL,WHITE,18)
 	if ad_page: button("prevAds",239,651,145,47,"‹ 上一页",HONEY,INK,18)
 	if ad_page+1<pages: button("moreAds",1047,651,145,47,"下一页 ›",HONEY,INK,18)
 	word(394,677,642,"共 %d 间空房    ·    第 %d / %d 页"%[rooms_to_let.size(),ad_page+1,pages],18,BROWN)

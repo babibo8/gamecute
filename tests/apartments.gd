@@ -44,7 +44,7 @@ func run(home):
 	await request_visit()
 	await button("flatDays")
 	await button("flatSign")
-	check(a.size()==2 and a[1][0]==0 and a[1][1]!=who and g.coins==funds-450 and g.floors==1,"own floors")
+	check(a.size()==2 and a[1][0]==0 and a[1][1]!=who and g.coins==funds-320 and g.floors==1,"own floors")
 	await button("unit0")
 	await capture("flatroom")
 	await button("mapBack")

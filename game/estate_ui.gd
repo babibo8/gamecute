@@ -178,9 +178,12 @@ func estate_card():
 	var extra=n*(service-Layout.SERVICES[level])-fee+Layout.UPKEEP[level]
 	word(x,410,w,"每日每间设施补助 +%d    ·    整栋维护 −%d"%[service,fee],19)
 	word(x,451,w,"预计每日设施净收  %d 金币 / 天"%(n*service-fee),20,TEAL)
-	var msg="住满后再升级更划算" if extra<=0 else "每天多收 %d   ·   约 %d 天收回投入"%[extra,ceili(float(Layout.INVEST[next])/extra)]
+	var full_extra=extra+3*service+Lease.BASE.reduce(func(a,b):return a+b)
+	var msg="新房按底租全租出后，每天多收 %d，约 %d 天回本"%[full_extra,ceili(float(Layout.INVEST[next])/full_extra)]
 	word(x,493,w,msg if level<2 else "设施已全部开放",17,BROWN)
-	word(x,571,w,"原租金、剩余租期和家具位置都保留",18,BROWN)
+	var balance=g.coins-Layout.INVEST[next]
+	var budget="升级后还剩 %d 金币"%balance if balance>=0 else "还差 %d 金币"%(-balance)
+	word(x,571,w,"租约与家具保留   ·   "+budget if level<2 else "原租金、剩余租期和家具位置都保留",18,BROWN)
 	if level==2 and block_id==0: button("annex",x+14,611,w-28,65,"进入侧翼管理房间",TEAL,WHITE,21)
 	elif reason!="": word(x,645,w,reason,21,TEAL)
 	else: button("renovate",x+14,611,w-28,65,"确认升级    −%d 金币"%Layout.INVEST[next],TEAL,WHITE,23)

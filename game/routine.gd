@@ -48,11 +48,18 @@ func meal(i,hour):
 
 # Scheduled intentions are only checked off once the animation actually runs.
 # Reaching a new day, interrupting a walk or editing a room cannot earn credit.
+func has_gift():
+	return done.has("留礼") and not done.has("已答谢")
+
+func preparing(day):
+	return done.has("乔迁") and day>=done["乔迁"] and not done.has("留礼")
+
 func choose(pet,hour,day,plan):
 	var i=pet.idx
 	if pet.needs.x<24.: return 1
 	if night(i,hour) or pet.needs.y<20.: return 2
 	var dish=meal(i,hour)
+	if i==1 and dish=="早餐" and preparing(day): return 1
 	if dish!="" and done.get(dish)!=day and pet.needs.x<92.: return 1
 	if hour>=18. and plan.spots[Plan.FIRE]!=null and done.get("烤火")!=day: return 6
 	if hour>=[9.,7.,19.][i] and done.get("爱好")!=day: return HOBBY[i]
@@ -82,6 +89,10 @@ func arrived(pet,hour,day):
 		6:
 			done["烤火"]=day
 			note="靠着壁炉暖爪爪"
-	log_event(day,hour,note)
 	thought=THOUGHTS[i][a-1]
+	if preparing(day) and ((i==1 and a==1 and meal(i,hour)=="早餐") or (i==2 and a==5 and hour>=19. and pet.furniture==Plan.TABLE)):
+		done["留礼"]=day
+		note="给房东留了一份莓果早餐" if i==1 else "把今晚的星星画下来送给房东"
+		thought="给房东的那份放在桌上啦。"
+	log_event(day,hour,note)
 	remaining=2.8

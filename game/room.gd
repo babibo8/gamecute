@@ -559,3 +559,31 @@ func grow_home(level,top,zone,source):
 		roof_trim=Builder.new()
 		top.add_child(roof_trim)
 		roof_trim.top(level,zone,source)
+
+# The resident's flowers and celestial ornaments stay with the frame when
+# the landlord moves the furniture. Only the original three rooms use this.
+var garland
+func dress_door(animate=false):
+	if index==0 or garland: return
+	garland=group(foreground,0,4.9,2.95)
+	for side in [-1,1]:
+		var end=group(garland,side*6.98,0,0)
+		for k in 9:
+			var x=-side*(.08+.13*sin(k*1.41))
+			var y=-.235*k
+			ball(end,x,y,0,.24,.45,.18,["367065","578659","85a64c"][k%3]).rotation.z=side*(.84 if k%2 else -.62)
+			if k%3==1:
+				if index==1: daisy(end,x-side*.1,y,.15,.207)
+				else: star(end,x-side*.1,y,.15,.19)
+		for j in 3:
+			var u=-side*(.49+.41*j)
+			var length=.51+.34*cos(j*1.3)
+			drum(end,u,-length*.5,0,.028,length,GOLD)
+			if index==1:
+				ball(end,u,-length,0,.196,.242,.205,"lffe194")
+			else:
+				star(end,u,-length,0,.22)
+			halo(end,u,-length,.15,.74)
+	if animate:
+		garland.scale.y=.01
+		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(garland,"scale:y",1.,.77)

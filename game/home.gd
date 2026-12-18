@@ -104,7 +104,7 @@ func add_pet(i):
 	return pet
 
 func arrive():
-	if tenants>=3: return
+	if tenants>=3 or guest or ui.awaiting_rent: return
 	guest=Plush.new() if not run_args.has("--portraits") else Spirit.new()
 	add_child(guest)
 	guest.position=Vector3(5.64,.026,2.81)
@@ -120,6 +120,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--welcome-test":"welcome",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -242,6 +243,7 @@ func _ready():
 	update_home()
 	for i in tenants:
 		var pet=add_pet(i)
+		rooms[i].dress_door()
 		pet.needs=cfg.get_value("needs",str(i),pet.needs)
 		if pet is Plush: pet.journal.restore(cfg,i)
 		if cfg.has_section_key("routine",str(i)):
@@ -255,6 +257,9 @@ func _ready():
 				pet.furniture=item if item in [-1,Room.Plan.TABLE,Room.Plan.BLOOM] else -1
 			else: pet.direct(int(routine.y),routine.z)
 	setup()
+	# Existing saves and full-menu test tours keep their original layout.
+	var first_run=not cfg.has_section("home") and (test.is_empty() or test=="welcome")
+	ui.configure_home(cfg.get_value("home","compact",first_run)==true and not visiting)
 	arrive()
 	frame(1.)
 	if online and not visiting:
@@ -304,7 +309,9 @@ func _process(dt):
 	if visiting:
 		for pet in pets: pet.step(dt,hour,0.)
 		if guest: guest.animate(dt)
-	elif (ui.panel in ["","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif skipping():
+		advance_to_rent()
+	elif (ui.panel in ["",ui.LISTINGS,"街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -314,7 +321,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/ecology_ui.gd")
+const HUD=preload("res://game/welcome_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -413,7 +420,7 @@ func confine():
 	pan.y=clampf(pan.y,-vertical,vertical)
 
 func _input(e):
-	if not ui or building: return
+	if not ui or building or skipping(): return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F11:
 		toggle_fullscreen()
 		return
@@ -514,7 +521,7 @@ func click_world(p):
 	var i=floori(space(p).y/H)
 	if id=="": return
 	if id=="guest" or (i>=tenants and id!="light"):
-		ui.panel="招租"
+		ui.act("招租申请")
 	elif id=="pet": interact(resident_at(space(p)),0)
 	elif id=="door":
 		ui.selected=i
@@ -587,6 +594,10 @@ func interact(i,a,furniture=-1):
 			visit.finish()
 			visit=null
 		town.order(i,a)
+	if a==0 and pet.rest>.8:
+		ui.notify(Spirit.NAMES[i]+"睡得正香，轻轻替它掖好被角。")
+		ui.feedback.append([pet,1.15])
+		return
 	if a==0:
 		pet.needs.z=minf(100,pet.needs.z+6)
 		pet.affection=1.21
@@ -614,7 +625,7 @@ func sync_light(i):
 	if awake!=room.lit: room.lights(awake)
 
 func cost():
-	return [0,450,800,0][floors]
+	return layout.Flats.COST[floors] if floors<3 else 0
 
 func income():
 	return leases.income(tenants)+layout.Flats.rent(layout.plots)
@@ -638,7 +649,7 @@ func expand():
 	await tween.finished
 	building=false
 	chimes.ding([392,523,659,784])
-	ui.notify("新房间准备好了，点击招租邀请精灵")
+	ui.floor_ready()
 
 func invite():
 	if tenants>=floors: return false
@@ -652,14 +663,22 @@ func agree(i,price,length):
 		ui.notify(Spirit.NAMES[i]+"签好租约啦，每天 %d 金币，共 %d 天"%[price,length])
 		save()
 		return true
-	guest.queue_free()
+	if guest: guest.queue_free()
 	guest=null
+	rooms[i].dress_door(true)
+	ui.construction_start=ui.tick
 	var pet=add_pet(tenants)
 	pet.position.x=5.19
-	pet.goal=4
+	if pet is Plush:
+		pet.journal.done["乔迁"]=leases.first_day[i]
+		pet.journal.log_event(day,hour,"把行李搬进了新家")
+		# Walk from the door to the flowers or telescope.
+		(pet as Plush).direct(4 if i==1 else 5,5.8,Room.Plan.TABLE)
+	else: pet.goal=4
 	pet.affection=1.
 	tenants+=1
 	board.story=-1
+	ui.awaiting_rent=ui.compact
 	chimes.ding([659,784,1047])
 	arrive()
 	ui.notify("欢迎"+Spirit.NAMES[tenants-1]+"住进 "+str(tenants)+" 楼！")
@@ -676,7 +695,39 @@ func dawn():
 	var note="清晨收租   +%d 金币"%paid
 	if net_services: note+="   设施净收 %+d"%net_services
 	if leases.pending(tenants) or layout.pending_rent(): note+="    ·    有租约到期，等你续谈"
-	ui.notify(note)
+	if ui.awaiting_rent or ui.receipt or skipping():
+		ui.show_receipt(paid,net_services)
+	else: ui.notify(note)
+
+# Run the same simulation as normal play, including midnight, leases and work.
+# Bound each frame so the window stays responsive on a large planet.
+var rent_day=0
+func skipping():
+	return rent_day>0
+
+func skip_to_rent():
+	if visiting or building or skipping(): return
+	rent_day=leases.next_day(day,hour)
+	for pet in pets:
+		if pet is Plush: pet.defer_texture=true
+	pressed=false
+	dragging=false
+
+func advance_to_rent():
+	var started=Time.get_ticks_usec()
+	while skipping():
+		# Land on midnight and 06:00 exactly, even from a fractional minute.
+		var target=24. if day<rent_day else 6.
+		advance(minf(.05,target-hour))
+		if day==rent_day and hour>=6.:
+			rent_day=0
+			for pet in pets:
+				if pet is Plush:
+					pet.defer_texture=false
+					pet.update_texture()
+			save()
+			return
+		if Time.get_ticks_usec()-started>=12000: break
 
 func advance_clock(hours):
 	var settled=false
@@ -712,10 +763,11 @@ func advance_clock(hours):
 			ui.notify("新的一天，信箱里有精灵的来信")
 	var social_news=nature.step(self)
 	if social_news!="":
-		ui.notify(social_news)
+		if not ui.quiet_visit(): ui.notify(social_news)
 		settled=true
 	if board.step(self)>0:
-		ui.notify("收到新的看房申请，点招租查看")
+		if ui.panel==ui.LISTINGS: chimes.ding([659,988])
+		else: ui.notify("收到新的看房申请，点招租查看")
 		settled=true
 	if settled or town.receipts_changed:
 		town.receipts_changed=false
@@ -747,7 +799,7 @@ func save():
 		ui.reward(current-last_xp,planet.level()>last_rank)
 		last_xp=current
 		last_rank=planet.level()
-	if not online and demo and save_path==SAVE_PATH: return OK
+	if skipping() or (not online and demo and save_path==SAVE_PATH): return OK
 	var cfg=ConfigFile.new()
 	for key in ["day","hour","coins","floors","tenants","themes"]:
 		cfg.set_value("home",key,get(key))
@@ -769,6 +821,7 @@ func save():
 	commute.refresh(self)
 	commute.write(cfg)
 	planet.write(cfg)
+	cfg.set_value("home","compact",ui.compact)
 	cfg.set_value("home","muted",chimes.muted)
 	cfg.set_value("home","economy",economy)
 	for i in floors:
@@ -780,4 +833,6 @@ func save():
 	return err
 
 func _notification(what):
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui: save()
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui:
+		rent_day=0
+		save()
