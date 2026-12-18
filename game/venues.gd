@@ -22,12 +22,14 @@ func enter_room(j):
 	var pool=off_duty(plot[1])
 	room_guest=-1
 	tourist_origin=""
-	if neighborhood().guest_room(g)==j:
-		room_guest=neighborhood().guest.who
-		tourist_origin=neighborhood().guest.origin
+	if Layout.Hotel.built(plot) and plot[3].guests:
+		var a=neighborhood().guest if neighborhood().guest_room(g)==j else plot[3].guests[0]
+		room_guest=a.who
+		tourist_origin=a.origin
 		return
 	if not pool.is_empty():
-		room_guest=plot[3] if plot.size()==4 and plot[3] in pool else pool[j%pool.size()]
+		var liked=plot[3].favorite if Layout.Hotel.built(plot) else (plot[3] if plot.size()==4 else -1)
+		room_guest=liked if liked in pool else pool[j%pool.size()]
 
 func act(id):
 	if panel!="屋内" or id=="mapBack":
@@ -43,7 +45,8 @@ func act(id):
 		room_guest=ids[posmod(ids.find(room_guest)+(1 if id=="changeGuest" else -1),ids.size())]
 		action_at=-10.
 		if kind==0:
-			g.layout.plots[indoor]=plot.slice(0,3)+[room_guest]
+			if Layout.Hotel.built(plot): plot[3].favorite=room_guest
+			else: g.layout.plots[indoor]=plot.slice(0,3)+[room_guest]
 			g.save()
 		return
 	if id not in ["hostAction","roomObject","roomGuest"] or tick-action_at<.65: return

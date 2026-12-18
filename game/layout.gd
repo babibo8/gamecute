@@ -4,6 +4,7 @@ extends RefCounted
 # Copies have their own footprint. Optional fourth field stores a guest, branch ID or apartment units.
 const Flats=preload("res://game/apartments.gd")
 const APARTMENT=Flats.KIND
+const Hotel=preload("res://game/resort.gd")
 const FARM=30
 const PARK=31
 const ESTATE_NAMES=["雪松小筑","玫瑰花廊","星钟暖房"]
@@ -91,6 +92,7 @@ func restore(cfg):
 	if not sizes is Array or sizes.size()!=3: return
 	for n in sizes:
 		if not n is int or n<1 or n>MAX_SIDE: return
+	var hotel_workers={}
 	var residents={}
 	var ids={}
 	var stops=[0,0,0]
@@ -102,6 +104,8 @@ func restore(cfg):
 		if i<4 and item[0]!=i: return
 		if item[0]==APARTMENT:
 			if item.size()!=4 or not Flats.valid(item[3],residents,cfg.has_section("postcard")): return
+		elif i>=4 and Hotel.built(item):
+			if not Hotel.valid(item[3],hotel_workers): return
 		elif item[0]==FARM:
 			if item.size()==3: item.append(new_beds())
 			if not item[3] is Array or item[3].size()!=3: return
@@ -164,6 +168,9 @@ func station(z,number=0):
 	return -1
 
 func blocked(kind,p,skip=-1,area=zone):
+	if skip>=4 and Hotel.built(plots[skip]) and plots[skip][1]!=area:
+		var hotel=plots[skip][3]
+		if hotel.guests or hotel.pals or hotel.staff.max()>=0: return "请在午夜结算后跨区搬迁酒店"
 	if kind==LIFT:
 		if skip<0 and plots.size()+3>LIMIT: return "需要为三座车站留出空间"
 		if skip>=0 and plots[skip][1]!=area: return "每条线路在各领地都有一站，请在当地移动"
@@ -247,6 +254,9 @@ func remove(index,remember=true):
 	if index<4 or index>=plots.size(): return false
 	if plots[index][0] in STORES and branches.has(plots[index][3]): return false
 	if grade(index)>0: return false
+	if Hotel.built(plots[index]):
+		var hotel=plots[index][3]
+		if hotel.level or hotel.guests or hotel.pals or hotel.staff.max()>=0: return false
 	if plots[index][0]==FARM and plots[index][3].any(func(b):return b[0]>=0): return false
 	if plots[index][0]==APARTMENT and Flats.occupied(plots[index][3]): return false
 	var before=plots.duplicate()
@@ -278,6 +288,11 @@ func grades():
 	return result
 
 func footprint(index,p,requested=-1):
+	if index>=4 and plots[index][0]==0:
+		var tier=Hotel.level(plots[index]) if requested<0 else requested
+		if tier:
+			var w=[0,250,282,318][tier]
+			return Rect2(p-Vector2(w*.5,w),Vector2(w,w))
 	var stage=grade(index) if requested<0 else requested
 	if stage==0: return bounds(plots[index][0],p)
 	var size=Vector2(282,286) if stage==1 else Vector2(334,333)
@@ -287,8 +302,10 @@ func permit(index):
 	if index<0 or index>=plots.size() or (index!=0 and plots[index][0]!=APARTMENT): return "只能升级公寓"
 	var stage=grade(index)
 	if stage==2: return "已经是最高等级"
+	return expansion_space(index,footprint(index,plots[index][2],stage+1))
+
+func expansion_space(index,box):
 	var building_plot=plots[index]
-	var box=footprint(index,building_plot[2],stage+1)
 	if not Rect2(Vector2(22,26),extent(building_plot[1])-Vector2(44,46)).encloses(box): return "靠近边界，请先向地图内搬迁"
 	for j in plots.size():
 		var other=plots[j]

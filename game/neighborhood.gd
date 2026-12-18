@@ -19,6 +19,8 @@ var pantry=[0,0,0]
 var morale=[85,85,85,85,85,85,85,85,85]
 var meet={}
 var last_date=0
+const Hotel=Map.Hotel
+var hotel_jobs={}
 var guest={}
 var last_guest=0
 var contact=""
@@ -108,7 +110,7 @@ func contract_for(who):
 	return ""
 
 func sign(t,i,who):
-	if not t.level[i] or contract_for(who)!="" or morale[who]<30: return false
+	if hotel_jobs.has(who) or not t.level[i] or contract_for(who)!="" or morale[who]<30: return false
 	var s=site(t,i)
 	if s.contract>=0: return false
 	s.contract=who
@@ -135,13 +137,14 @@ func new_day(g):
 		var k=contract_for(who)
 		if k=="" or sites[k].rest==g.day-1:
 			morale[who]=mini(100,morale[who]+(32 if k!="" else 8))
-	guest.clear()
+	Hotel.checkout(g)
+	guest={}
 
 func trip_member(who):
 	return not meet.is_empty() and who in meet.ids
 
 func unavailable(who,day):
-	if trip_member(who): return true
+	if trip_member(who) or hotel_jobs.has(who): return true
 	var k=contract_for(who)
 	return k!="" and sites[k].rest==day
 
@@ -281,29 +284,62 @@ func gift(g):
 	log_event(g,"给同桌的两位朋友送了一碟草莓")
 	return true
 
-func guest_room(g):
-	if not guest: return -1
+func bind_hotels(g):
+	hotel_jobs.clear()
+	var legacy=-1
+	var latest={}
 	for j in range(4,g.layout.plots.size()):
 		var p=g.layout.plots[j]
-		if p[0]==0 and p.size()==3 and p[1]==guest.zone: return j
+		if Hotel.built(p):
+			for role in 3:
+				var id=p[3].staff[role]
+				if id>=0: hotel_jobs[id]=role
+			for a in p[3].guests:
+				if not latest or a==guest: latest=a
+		elif p[0]==0 and p.size()==3 and guest and p[1]==guest.zone: legacy=j
+	if not latest and guest and legacy>=0:
+		# The old single booking was paid on arrival.
+		latest=guest
+		latest.kind=0
+		latest.cost=36
+		var h=Hotel.register(g,legacy)
+		h.guests.append(latest)
+		h.book.append([g.day,36,0,0,1])
+		g.estate.hotel_entry(g.day,36,0)
+	guest=latest
+
+func guest_room(g):
+	if guest:
+		for j in range(4,g.layout.plots.size()):
+			var p=g.layout.plots[j]
+			if Hotel.built(p) and p[3].guests.any(func(a):return is_same(a,guest)): return j
 	return -1
 
 func lodge(g,origin):
-	if last_guest==g.day: return "今天已经接待过一位旅客"
-	if g.hour>=22: return "明早再来接站吧"
 	for j in range(4,g.layout.plots.size()):
 		var p=g.layout.plots[j]
-		if p[0]!=0 or (p.size()==4 and p[3]>=0): continue
-		last_guest=g.day
-		guest={"origin":origin,"who":(g.day+origin.length())%9,"zone":p[1],"paid":false,"shop":"","fare":0}
-		g.coins+=36
-		g.town.log_entry(g.day,origin+"游客 · 别馆住宿 +36")
-		log_event(g,origin+"的旅客住进"+Map.REGIONS[p[1]]+"别馆")
-		return ""
-	return "请在地图新建一间空闲的别馆"
+		if p[0]!=0 or (p.size()==4 and not Hotel.built(p)): continue
+		if Hotel.book(g,j,0,origin)=="": return ""
+	return "今晚已结束接待" if g.hour>=22 else "没有空位或客源，请扩建别馆或调整房价"
+
+func travellers(g,hour):
+	var party=[]
+	for j in range(4,g.layout.plots.size()):
+		var p=g.layout.plots[j]
+		if not Hotel.built(p): continue
+		var h=p[3]
+		if h.staff[0]>=0 and hour<22:
+			var open=mini(Hotel.CAP[h.level]-h.pals.size(),Hotel.demand(h,g.day,p[1]))-h.guests.size()
+			if open>0:
+				var kind=2 if open>=3 else open-1
+				if Hotel.book(g,j,kind,GUEST_STARS[(hour+j)%3])=="": g.town.receipts_changed=true
+		for a in h.guests:
+			if not a.paid: party.append(a)
+	return party
 
 func hourly(g,hour):
 	if hour<8 or hour>22: return
+	var visitors=travellers(g,hour)
 	var stores=[]
 	for p in g.layout.plots:
 		if p[0] not in Map.STORES: continue
@@ -321,12 +357,15 @@ func hourly(g,hour):
 		var t=entry[0]
 		var i=entry[1]
 		var p=entry[2]
-		if not guest.is_empty() and not guest.paid and guest.zone==p[1] and t.stock[i] and t.team.auto_sell[i]:
-			guest.paid=true
-			arrivals[key(t,i)]={"time":now(g),"who":guest.who,"sold":true,"origin":guest.origin}
-			guest.shop=t.title(i)
-			guest.fare=t.sales(i,1)
+		for traveller in visitors:
+			if not t.stock[i] or not t.team.auto_sell[i]: break
+			if traveller.paid or traveller.zone!=p[1]: continue
+			traveller.paid=true
+			arrivals[key(t,i)]={"time":now(g),"who":traveller.who,"sold":true,"origin":traveller.origin}
+			traveller.shop=t.title(i)
+			traveller.fare=t.sales(i,1)
 			g.coins+=sale(t,i,1,g.day,false)
 			site(t,i).tourist+=1
-			log_event(g,guest.origin+"的旅客在"+guest.shop+"消费 %d"%guest.fare)
+			log_event(g,traveller.origin+"的旅客在"+traveller.shop+"消费 %d"%traveller.fare)
+			break
 		g.coins+=arrive(g,t,i,p)

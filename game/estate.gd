@@ -2,6 +2,7 @@ extends RefCounted
 
 const Map=preload("res://game/layout.gd")
 var days=[]
+var lodging=[]
 var last_day=0
 var investment=0
 var receipts=0
@@ -12,7 +13,7 @@ var last_outing=0
 var daily_fish=0
 
 func write(cfg):
-	for field in ["days","last_day","investment","receipts","expenses","memories","celebrated","last_outing","daily_fish"]:
+	for field in ["days","lodging","last_day","investment","receipts","expenses","memories","celebrated","last_outing","daily_fish"]:
 		var val=get(field)
 		cfg.set_value("estate",field,val.duplicate(true) if val is Array else val)
 
@@ -26,11 +27,23 @@ func restore(cfg):
 	if rows is Array:
 		for row in rows.slice(0,7):
 			if row is Array and row.size()==5 and row.all(func(a):return a is int and a>=0): days.append(row)
+	var hotels=cfg.get_value("estate","lodging",[])
+	if hotels is Array:
+		for row in hotels.slice(0,7):
+			if row is Array and row.size()==3 and row.all(func(v):return v is int and v>=0): lodging.append(row)
 	var album=cfg.get_value("estate","memories",[])
 	if album is Array:
 		for row in album.slice(0,24):
 			if row is Array and row.size()==4 and row[0] is int and row[1] in range(9) and row[2] in range(9) and row[3] is String:
 				memories.append(row)
+
+# Keep receipts even when an empty starter lodge is removed from the map.
+func hotel_entry(day,income,wages):
+	if not lodging or lodging[0][0]!=day:
+		lodging.push_front([day,0,0])
+		if lodging.size()>7: lodging.pop_back()
+	lodging[0][1]+=income
+	lodging[0][2]+=wages
 
 func occupancy(g,j,due=false):
 	var n=0

@@ -84,10 +84,10 @@ func workplace(who):
 	return []
 
 func busy(who):
-	return not workplace(who).is_empty()
+	return village.hotel_jobs.has(who) or not workplace(who).is_empty()
 
 func workers():
-	var result=[]
+	var result=village.hotel_jobs.keys()
 	for desk in desks.values(): result.append_array(desk.worker)
 	return result
 

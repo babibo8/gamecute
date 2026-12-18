@@ -180,7 +180,7 @@ func weekly_report():
 	var income=g.income()
 	folio("经营周报","下次收租预计净收 %d    ·    现有 %d 金币"%[income+projected[0]-projected[1],g.coins])
 	for k in 7:
-		word(184+153*k,218,149,["日期","租金","设施补助","维护费用","门店净利","公寓升级","经营净收"][k],18,BROWN)
+		word(184+153*k,218,149,["日期","租金","设施补助","维护费用","商店与酒店","公寓升级","经营净收"][k],18,BROWN)
 	var total=0
 	var invested=0
 	for j in mini(7,g.day):
@@ -190,6 +190,8 @@ func weekly_report():
 			if r[0]==d: row=r
 		var report=g.town.report_all(-1,d)
 		var profit=g.town.Payroll.profit(report)
+		for entry in e.lodging:
+			if entry[0]==d: profit+=entry[1]-entry[2]
 		var net=row[1]+row[2]-row[3]+profit
 		total+=net
 		invested+=row[4]
@@ -199,7 +201,7 @@ func weekly_report():
 		for k in 7:
 			word(184+k*153,y,149,data[k],19,TEAL if k==6 and net>=0 else (CORAL if k and data[k]<0 else INK))
 	word(194,637,1056,"近七天经营净收  %d     ·     整栋升级支出  %d     ·     扣除升级后  %d"%[total,invested,total-invested],21,TEAL)
-	word(196,690,1050,"累计设施净收 %d   /   累计整栋升级 %d      ·      周报不含加盖、门店建设和其他个人消费。"%[e.receipts-e.expenses,e.investment],17,BROWN)
+	word(196,690,1050,"累计设施净收 %d   /   累计整栋升级 %d      ·      酒店只计房费减工资，建设与个人消费另计。"%[e.receipts-e.expenses,e.investment],17,BROWN)
 
 func album_page():
 	var a=circle_id
@@ -391,6 +393,7 @@ func watch_step():
 	var next="散步"
 	if g.commute.trips.has(watch_id): next="出行"
 	elif bank.village.trip_member(watch_id) and bank.village.meet.sat: next="聚餐"
+	elif bank.village.hotel_jobs.has(watch_id): next="酒店值班"
 	elif job: next="上班"
 	elif p: next="在家"
 	if next==watch_scene:
@@ -405,6 +408,14 @@ func watch_step():
 	release_suite()
 	tracker=-1
 	match next:
+		"酒店值班":
+			for j in range(4,g.layout.plots.size()):
+				var hotel=g.layout.plots[j]
+				if Layout.Hotel.built(hotel) and watch_id in hotel[3].staff:
+					open_world()
+					region(hotel[1])
+					enter_room(j)
+					break
 		"上班":
 			district=job[0]
 			shop_plot=find_outlet(job[0],job[1])

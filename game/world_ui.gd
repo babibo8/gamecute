@@ -7,6 +7,7 @@ const BOUTIQUES=preload("res://assets/world/boutiques.png")
 const HOUSES=preload("res://assets/world/cottages.png")
 const GARDEN=preload("res://assets/world/garden.png")
 const ISLANDS=preload("res://assets/world/islands.png")
+const RESORTS=preload("res://assets/resort/resorts.png")
 const CATEGORIES=["建筑","庭院","海底","云端","铺路","商店农场"]
 const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
@@ -295,6 +296,7 @@ func dab(pos):
 				return
 			if not g.layout.remove(j,false):
 				if g.layout.grade(j): notify("已升级的公寓可以搬迁，不能收起")
+				elif g.layout.plots[j][0]==0: notify("升级、有住客或值班员工的酒店不能收起")
 				elif g.layout.plots[j][0]==Layout.FARM: notify("请先收获农场的作物")
 				else: notify("这栋公寓还有租客，租约到期退房后才能收起")
 		elif j>=0: notify("主建筑可以搬家，不能收起")
@@ -493,7 +495,10 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 	var size=dimensions*ratio*scale_fix
 	var origin=Vector2(p.x-size.x*.5,box.end.y-size.y*.966)
 	if kind in [5,7,10,11,12,17,20]: origin.y+=size.y*.065
-	if stage:
+	if index>=4 and kind==0 and Layout.Hotel.level(g.layout.plots[index]):
+		var col=Layout.Hotel.level(g.layout.plots[index])-1
+		draw_resort(col,g.layout.zone,box,tint)
+	elif stage:
 		draw_texture_rect_region(MANORS,box.grow(7),Rect2((stage-1)*627+2,0,623,599),tint)
 	else: draw_icon(kind,Rect2(origin,size),tint)
 	if kind==6 or kind==18:
@@ -515,6 +520,11 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 			var span=font.get_string_size(name,0,-1,17).x+34
 			rect(p.x-span*.5,p.y+1,span,32,16,FACE,GOLD,1.8,5)
 			word(p.x-span*.5,p.y+17,span,name,17)
+
+func draw_resort(col,z,box,tint=Color.WHITE):
+	var top=[0,416,805][z]
+	var end=[415,804,1253][z]
+	draw_texture_rect_region(RESORTS,box,Rect2(418*col+2,top,414,end-top),tint)
 
 func draw_walker(i,p):
 	var t=fposmod(tick+i*3.,13.)
@@ -552,7 +562,11 @@ func building_name(index):
 		var label="精灵公寓 %d 号楼"%number
 		if not g.visiting and Layout.Flats.due(units): label+=" · 待续租"
 		return label
-	if index>=4 and k==0: return "精灵别馆"
+	if index>=4 and k==0:
+		var plot=g.layout.plots[index]
+		var tier=Layout.Hotel.level(plot)
+		if tier: return Layout.Hotel.TITLE[plot[1]][tier]
+		return "精灵别馆"
 	if index>=4 and k in Layout.STORES: return Layout.LABELS[k]+" · %d号店"%g.layout.plots[index][3]
 	return Layout.LABELS[k]
 

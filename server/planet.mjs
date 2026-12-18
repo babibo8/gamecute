@@ -50,6 +50,9 @@ function commerce(save,sites) {
     }
   }
   const working=new Set()
+  for (const p of save.world.plots) {
+    if (p[0]===0 && record(p[3])) for (const who of p[3].staff) if (who!==-1) working.add(who)
+  }
   function assign(id) {
     requireThat(integer(id,-1,8) && !working.has(id))
     if (id!==-1) working.add(id)
@@ -145,6 +148,7 @@ export function inspect(save) {
   const stops=[0,0,0]
   const residents=new Set()
   const sites=new Map()
+  const hospitality=new Set()
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
@@ -172,6 +176,28 @@ export function inspect(save) {
         return [style,who,...unit.slice(6)]
       })
       return [kind,zone,...xy,units]
+    }
+    if (i>=4 && kind===0 && record(row[3])) {
+      const inn=row[3]
+      requireThat(integer(inn.level,0,3) && integer(inn.price,24,84) && integer(inn.rep,0,100))
+      requireThat(integer(inn.favorite,-1,8) && typeof inn.review==='string' && [...inn.review].length<=80)
+      requireThat(ints(inn.staff,3,-1,8))
+      for (const who of inn.staff) {
+        if (who<0) continue
+        requireThat(!hospitality.has(who))
+        hospitality.add(who)
+      }
+      requireThat(Array.isArray(inn.book) && inn.book.length<=7 &&
+        inn.book.every(r=>ints(r,5,0,1000000) && integer(r[0],1,h.day) && r[4]<=[1,3,6,12][inn.level]))
+      requireThat(Array.isArray(inn.pals) && inn.pals.length<=9 && inn.pals.every(n=>integer(n,0,8)) &&
+        new Set(inn.pals).size===inn.pals.length)
+      requireThat(Array.isArray(inn.guests) && inn.guests.length+inn.pals.length<=[1,3,6,12][inn.level])
+      for (const a of inn.guests) {
+        requireThat(record(a) && integer(a.who,0,8) && a.zone===zone && integer(a.kind,0,3) &&
+          integer(a.cost,0,99) && typeof a.origin==='string' && [...a.origin].length<=10 &&
+          typeof a.shop==='string' && [...a.shop].length<=40 && integer(a.fare,0,196) && a.paid===(a.fare>0))
+      }
+      return [kind,zone,...xy,{level:inn.level}]
     }
     if (kind===30) {
       requireThat(row.length===4 && list(row[3],3,bed=>Array.isArray(bed) && bed.length===2 &&
@@ -218,6 +244,8 @@ export function inspect(save) {
     requireThat(record(estate) && ints(estate.celebrated,9,0,h.day))
     for (const key of ['investment','receipts','expenses']) requireThat(integer(estate[key],0,1e12))
     for (const key of ['last_day','last_outing','daily_fish']) requireThat(integer(estate[key],0,h.day))
+    if (estate.lodging!==undefined) requireThat(Array.isArray(estate.lodging) && estate.lodging.length<=7 &&
+      estate.lodging.every(row=>ints(row,3,0,1e12) && integer(row[0],1,h.day)))
     requireThat(Array.isArray(estate.days) && estate.days.length<=7 &&
       estate.days.every(row=>ints(row,5,0,1e12) && integer(row[0],1,h.day)))
     requireThat(Array.isArray(estate.memories) && estate.memories.length<=24 &&

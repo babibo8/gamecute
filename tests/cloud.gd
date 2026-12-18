@@ -63,6 +63,10 @@ func run(home):
 		check(await other.flush(),"other sync "+other.problem)
 		g.planet.name="枫糖星"
 		g.layout.expand()
+		var inn_id=g.layout.plots.size()
+		check(g.layout.put(0,Vector2(2340,630)),"resort plot")
+		g.hour=17.
+		check(g.layout.Hotel.upgrade(g,inn_id)=="" and g.layout.Hotel.book(g,inn_id,1,"莓果星")=="","cloud group")
 		check(g.layout.put(1,Vector2(2050,1170)) and g.layout.put(0,Vector2(2550,1170)),"expanded build")
 		g.layout.plots[-1].append(1)
 		check(g.layout.put(26,Vector2(1700,1170)),"build rental")
@@ -122,7 +126,9 @@ func run(home):
 		check(not res.has("error"),"other accepted")
 		res=await other.call_api("visit",{"name":"maple"})
 		var guest=ui.Postcard.validate(res.view)
-		check(guest and guest.get_value("world","plots").slice(0,-1)==g.layout.plots.slice(0,-1) and guest.get_value("world","plots")[-1][3]==[[0,2,g.layout.plots[-1][3][0][6]]] and guest.get_value("world","sides")==[2,1,1],"expanded friend")
+		var shared=g.layout.plots.slice(0,-1,1,true)
+		shared[-4][3]=g.layout.Hotel.preview(1)
+		check(guest and guest.get_value("world","plots").slice(0,-1)==shared and guest.get_value("world","plots")[-1][3]==[[0,2,g.layout.plots[-1][3][0][6]]] and guest.get_value("world","sides")==[2,1,1],"expanded friend")
 		check(res.view.floors.size()==2 and not res.view.has("coins") and not res.view.has("leases") and not res.view.has("household"),"guest view")
 		await button("tab3")
 		await wait_ui()
@@ -161,6 +167,7 @@ func run(home):
 	check(g.layout.home_level==1 and g.estate.investment==420,"cloud property")
 	check(g.town.outlet(g.layout.plots[-4]).category==3 and g.town.money.training[3][3]==12.25 and g.commute.trips.has(2),"occupation, cafe and route")
 	var loaded=g.town.money.village
+	check(loaded.guest_room(g)==g.layout.plots.size()-5 and g.layout.plots[-5][3].guests.size()==2 and loaded.guest.origin=="莓果星","cloud hotel recovery")
 	var local=loaded.site(g.town.outlet(g.layout.plots[-4]),0)
 	check(loaded.contact=="牛奶星" and loaded.fields[1][0]==2 and local.decor==[[1,166,635]] and local.contract==5 and local.price==2,"friend travel, farm and shop cloud round trip")
 	var restored=g.town.outlet(g.layout.plots[-3])

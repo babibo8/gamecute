@@ -6,6 +6,7 @@ const TABS=["店务","排班","农场","聚餐","旅行"]
 const VILLAGE="小镇生活"
 var village_page=0
 var village_from=""
+var resort_index=0
 var offer_id=0
 var seed=0
 var decor_draft=[]
@@ -104,12 +105,29 @@ func act(id):
 		shop_plot=-1
 		act("outlets")
 		return
+	elif id in ["prevResort","nextResort","openResort"]:
+		var group=resort_list()
+		if not group: return
+		if id!="openResort":
+			resort_index=posmod(resort_index+(-1 if id=="prevResort" else 1),group.size())
+		else:
+			var j=group[resort_index%group.size()]
+			g.ui.open_world()
+			g.ui.region(g.layout.plots[j][1])
+			g.ui.center_plot(j)
+			g.ui.remember_view(j)
+			g.ui.enter_room(j)
+			g.ui.act("innDesk")
+		return
 	elif id=="arriveStar":
 		result=v.lodge(g,v.contact if v.contact!="" else v.GUEST_STARS[g.day%3])
 	elif id=="visitGuest" and v.guest_room(g)>=0:
+		var j=v.guest_room(g)
 		g.ui.open_world()
 		g.ui.region(v.guest.zone)
-		g.ui.enter_room(v.guest_room(g))
+		g.ui.center_plot(j)
+		g.ui.remember_view(j)
+		g.ui.enter_room(j)
 		return
 	elif id=="seeTea" and v.meet:
 		if v.meet.sat:
@@ -285,6 +303,12 @@ func invitation(t,i,ready):
 	elif ready and t.menu(i) in [0,3,4]: button("invitePair",712,564,411,61,"请两位伙伴来吃饭",TEAL,WHITE)
 	else: word(602,599,641,"请选择开业的烘焙屋、咖啡馆或面馆",20,TEAL)
 
+func resort_list():
+	var group=[]
+	for j in range(4,g.layout.plots.size()):
+		if g.layout.plots[j][0]==0: group.append(j)
+	return group
+
 func tourism():
 	var v=neighborhood()
 	var origin=v.contact if v.contact!="" else v.GUEST_STARS[g.day%3]
@@ -294,11 +318,28 @@ func tourism():
 	word(168,582 if a else 609,409,"来自 "+(a.origin if a else origin),21)
 	if not a: button("arriveStar",221,635,302,45,"邀请住进别馆",TEAL,WHITE,18)
 	else:
-		word(163,618,418,"住宿 +36    ·    消费 %d"%a.fare,17,TEAL)
-		if v.guest_room(g)>=0: button("visitGuest",217,641,311,41,"去别馆探望",TEAL,WHITE,17)
+		word(163,618,418,"住宿 +%d    ·    消费 %d"%[a.cost,a.fare],17,TEAL)
+		if v.guest_room(g)>=0:
+			button("visitGuest",181,641,185,41,"去别馆探望",TEAL,WHITE,17)
+			button("arriveStar",378,641,181,41,"再接一位",HONEY,INK,17)
 	word(636,362,630,"旅行手记",26)
-	word(636,408,630,"每日一位，需空别馆。参观好友后会收到那颗星球的来客。",16,BROWN)
-	for j in mini(5,v.journal.size()):
+	var rooms=0
+	var count=0
+	for j in range(4,g.layout.plots.size()):
+		var p=g.layout.plots[j]
+		if p[0]!=0: continue
+		rooms+=Town.Map.Hotel.CAP[Town.Map.Hotel.level(p)]
+		if Town.Map.Hotel.built(p): count+=p[3].guests.size()
+	word(636,408,630,"已入住 %d / %d 位  ·  进别馆可升级、接团或招聘前台"%[count,rooms],17,BROWN)
+	var inns=resort_list()
+	if inns:
+		var choice=resort_index%inns.size()
+		var house=g.layout.plots[inns[choice]]
+		var title=Town.Map.Hotel.TITLE[house[1]][Town.Map.Hotel.level(house)]
+		button("prevResort",640,628,60,54,"‹",HONEY)
+		button("openResort",714,628,464,54,"%d / %d    %s   ·   经营"%[choice+1,inns.size(),title],TEAL,WHITE,19)
+		button("nextResort",1191,628,60,54,"›",HONEY)
+	for j in mini(4,v.journal.size()):
 		word(638,466+48*j,629,v.journal[j],17,INK,HORIZONTAL_ALIGNMENT_LEFT)
 
 func tea_room():

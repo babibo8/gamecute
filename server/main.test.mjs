@@ -197,3 +197,20 @@ test('visits show apartment grades without private accounts, memories or plantin
   s.world.plots[5][3][0][0]=4
   assert.throws(()=>inspect(s),/invalid_save/)
 })
+
+test('hotel grades are public, guest lists, staff, invitations and receipts remain private',()=>{
+  const state=structuredClone(save)
+  const hotel={level:1,price:42,rep:82,staff:[1,-1,-1],pals:[0],book:[[1,42,24,360,1]],favorite:-1,review:'窗外风景很美',
+    guests:[{origin:'牛奶星',who:2,zone:0,kind:0,cost:42,paid:false,fare:0,shop:''}]}
+  state.world.plots.push([0,0,[440,420],hotel])
+  const {view}=inspect(state)
+  assert.deepEqual(view.plots[4],[0,0,440,420,{level:1}])
+  assert.doesNotMatch(JSON.stringify(view),/牛奶星|guest|staff|pals|review|price|book|rep/)
+  for (const invalid of [{level:0},{price:120},{staff:[1,2,1]},{pals:[2,2]},{guests:[{...hotel.guests[0],fare:71}]},{book:[[1,45,-9,0,1]]}]) {
+    state.world.plots[4][3]={...hotel,...invalid}
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+  state.world.plots[4][3]=hotel
+  state.world.plots.push([0,1,[940,430],{...hotel,guests:[],pals:[]}])
+  assert.throws(()=>inspect(state),/invalid_save/)
+})
