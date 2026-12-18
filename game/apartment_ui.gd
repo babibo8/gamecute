@@ -144,6 +144,7 @@ func build_cutaway():
 		room.decorate(row[0],row[0])
 		room.plan.spots=Flats.furniture(row)
 		room.arrange(room.plan.spots)
+		if row[1]>=0: room.dress_chair(g.town.money.chairs[row[1]])
 	suite=stories[level_index]
 	crown=stories[0].roof(z)
 	crown.position.y=Suite.HEIGHT*units.size()
@@ -190,6 +191,10 @@ func _process(dt):
 		room.daylight=g.rooms[0].daylight
 		var who=g.layout.plots[indoor][3][i][Flats.TENANT]
 		var resident=g.household.tenants.get(who)
+		if resident and room.upholstery!=g.town.money.chairs[who]:
+			room.plan.spots=resident.spots.duplicate()
+			room.arrange(room.plan.spots)
+		room.dress_chair(g.town.money.chairs[who] if who>=0 else 0)
 		var tuck=0.
 		if resident and resident.bed and resident.seat>.57 and not resident.away:
 			tuck=smoothstep(.57,1.,resident.seat)

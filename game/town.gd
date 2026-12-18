@@ -1,16 +1,17 @@
 extends RefCounted
 
 # All timers are in game hours. Each resident brings one trade to the village.
+const Map=preload("res://game/layout.gd")
 const Payroll=preload("res://game/payroll.gd")
 var team=Payroll.new()
 var receipts_changed=false
-const SHOPS=["草莓烘焙屋","山谷花铺","星光书屋"]
+const SHOPS=["草莓烘焙屋","山谷花铺","星光书屋","松果咖啡馆","暖暖面馆","橡木家具店"]
 const PLACES=["莓果镇","风铃谷","月见湖"]
-const GOODS=["草莓塔","雏菊束","星图册"]
+const GOODS=["草莓塔","雏菊束","星图册","榛果拿铁","汤面","软绒扶手椅"]
 const JOBS=[1,4,5]
 const GIFTS=["小莓夜灯","雏菊花车","星月挂饰"]
-const COSTS=[160,230,320]
-const PRICES=[48,65,85]
+const COSTS=[160,230,320,210,260,360]
+const PRICES=[48,65,85,26,38,112]
 const MAX_LEVEL=3
 const CAP=12
 const REQUESTS=[[1,3,4,5,2],[4,5,1,3,2],[5,2,3,4,1]]
@@ -49,12 +50,24 @@ var money=Economy.new()
 var branches={}
 var branch_id=0
 var trade=-1
+# Branches have one active register. The first three registers on the
+# root Town still belong to the original tenant shops.
+var category=-1
+
+func menu(i):
+	return category if branch_id else i
+
+func material(i):
+	return Payroll.MATERIAL[menu(i)]
+
+func rate(i,who):
+	return Payroll.WAGE[who]+money.grade(who,menu(i))
 
 func _init():
 	money.desks[0]=team
 
 func title(i):
-	return SHOPS[i]+(" · %d号店"%branch_id if branch_id else " · 总店")
+	return SHOPS[menu(i)]+(" · %d号店"%branch_id if branch_id else " · 总店")
 
 func outlet(plot):
 	return self if plot.size()==3 else branches.get(plot[3])
@@ -62,7 +75,8 @@ func outlet(plot):
 func prepare_branch(plot):
 	var local=get_script().new()
 	local.branch_id=plot[3]
-	local.trade=plot[0]-1
+	local.category=Map.STORES.find(plot[0])
+	local.trade=local.category%3
 	local.money=money
 	local.bond=bond
 	local.ledger=ledger
@@ -78,14 +92,14 @@ func has_store():
 func report_all(i,day=0):
 	var row=team.report(i,day)
 	for local in branches.values():
-		if i>=0 and i!=local.trade: continue
+		if i>=0 and i!=local.category: continue
 		var extra=local.team.report(local.trade,day)
 		for key in row.size(): row[key]+=extra[key]
 	return row
 
 func pack_branch():
 	var i=trade
-	var data={"id":branch_id,"trade":i,"daily":daily[i],"local_units":local_units[i],"local_sales":local_sales[i],"since":team.since,"totals":team.report(i),"days":[]}
+	var data={"id":branch_id,"trade":category,"daily":daily[i],"local_units":local_units[i],"local_sales":local_sales[i],"since":team.since,"totals":team.report(i),"days":[]}
 	for key in STOCK_FIELDS: data[key]=get(key)[i]
 	for key in ["worker","hours","prep","auto_sell"]: data[key]=team.get(key)[i]
 	for day in team.days: data.days.append([day,team.report(i,day)])
@@ -93,7 +107,7 @@ func pack_branch():
 
 func load_branch(row):
 	var i=trade
-	if row.get("trade")!=i or not row.get("level") in [1,2,3]: return false
+	if row.get("trade")!=category or not row.get("level") in [1,2,3]: return false
 	for key in STOCK_FIELDS:
 		var value=row.get(key)
 		if not (value is int or (key=="remaining" and value is float)) or value<0 or value>1e12: return false
@@ -129,7 +143,7 @@ func bind_layout(layout,cfg):
 			if row is Dictionary and row.get("id") is int: saved[row.id]=row
 	for j in range(4,layout.plots.size()):
 		var plot=layout.plots[j]
-		if plot[0] not in [1,2,3]: continue
+		if plot[0] not in Map.STORES: continue
 		var local=prepare_branch(plot)
 		if saved.has(plot[3]):
 			if local.load_branch(saved[plot[3]]): register(local)
@@ -140,7 +154,7 @@ func bind_layout(layout,cfg):
 
 func restock(i,count,coins,day):
 	if not level[i] or count<=0 or stock[i]+count>CAP: return 0
-	var cost=count*Payroll.MATERIAL[i]
+	var cost=count*material(i)
 	if coins<cost: return 0
 	stock[i]+=count
 	prepaid[i]+=count
@@ -149,7 +163,7 @@ func restock(i,count,coins,day):
 	return cost
 
 func materials(i,count):
-	return maxi(0,count-prepaid[i])*Payroll.MATERIAL[i]
+	return maxi(0,count-prepaid[i])*material(i)
 
 func consume(i,count):
 	var cost=materials(i,count)
@@ -203,18 +217,18 @@ func claim(i,day):
 	return pay
 
 func price(i):
-	return COSTS[i]*(level[i]+1)
+	return COSTS[menu(i)]*(level[i]+1)
 
 func upgrade(i,coins,tenants,day=1):
-	if i>=tenants or level[i]>=MAX_LEVEL or batch[i]>0 or coins<price(i): return 0
+	if (menu(i)<3 and i>=tenants) or level[i]>=MAX_LEVEL or batch[i]>0 or coins<price(i): return 0
 	var cost=price(i)
 	team.record(i,day,Payroll.BUILD,cost)
 	level[i]+=1
 	return cost
 
 func hire(i,who,duration,coins,day,automatic=true):
-	if i<0 or i>=3 or level[i]==0 or money.busy(who): return 0
-	var wage=team.hire(i,who,duration,coins,day,automatic)
+	if who<0 or who>=9 or i<0 or i>=3 or level[i]==0 or money.busy(who): return 0
+	var wage=team.hire(i,who,duration,coins,day,automatic,rate(i,who))
 	if wage>0:
 		money.earned[who]+=wage
 		money.record(day,who,title(i),wage)
@@ -225,7 +239,7 @@ func quantity(i):
 	return mini(stock[i],level[i]+1)
 
 func sales(i,n):
-	return n*(PRICES[i]+(level[i]-1)*18+mini(bond[i],5)*3)
+	return n*(PRICES[menu(i)]+(level[i]-1)*18+mini(bond[i],5)*3)
 
 func start(i):
 	if not level[i] or team.worker[i]<0 or batch[i]>0 or stock[i]<=0: return false
@@ -297,22 +311,24 @@ func advance(hours,day=1):
 				receipts_changed=true
 			if team.auto_sell[i] and batch[i]==0 and stock[i]>0:
 				if team.hours[i]+.000001>=.75+.25*quantity(i): start(i)
-			if team.prep[i]<=0.: team.prep[i]=team.interval(i)
+			if team.prep[i]<=0.: team.prep[i]=team.interval(i,money.grade(team.worker[i],menu(i)))
 			var dt=minf(left,minf(team.hours[i],team.prep[i]))
 			if remaining[i]>0.: dt=minf(dt,remaining[i])
 			left-=dt
+			money.learn(team.worker[i],menu(i),dt)
 			team.hours[i]-=dt
 			team.prep[i]-=dt
 			remaining[i]=maxf(0.,remaining[i]-dt)
 			if team.prep[i]<.000001:
 				stock[i]=mini(CAP,stock[i]+1)
-				team.prep[i]=team.interval(i)
+				team.prep[i]=team.interval(i,money.grade(team.worker[i],menu(i)))
 			if team.auto_sell[i] and batch[i]>0 and remaining[i]<.000001:
 				remaining[i]=0.
 				payout+=collect(i,day)
 				receipts_changed=true
 			if team.hours[i]<.000001:
 				var name=Payroll.PEOPLE.NAMES[team.worker[i]]
+				money.returns[team.worker[i]]=[branch_id,i,-1]
 				team.release(i)
 				log_entry(day,name+"结束了"+title(i)+"的班次")
 				receipts_changed=true

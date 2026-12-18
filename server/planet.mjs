@@ -16,7 +16,10 @@ const points = {floor:50, lease:45, wish:25, shop:40, sold:4, friend:12, travel:
 // Store IDs belong to the map. Shift details, wallets and receipts stay private.
 function commerce(save,sites) {
   const c=save.commerce
-  if (c===undefined) return [0,0]
+  if (c===undefined) {
+    requireThat(save.careers===undefined)
+    return [0,0]
+  }
   requireThat(record(c) && Array.isArray(c.branches) && c.branches.length<=sites.size)
   requireThat(ints(c.prepaid,3,0,12) && c.prepaid.every((n,i)=>n<=save.town.stock[i]))
   requireThat(ints(c.earned,9,0,1e12) && ints(c.spent,9,0,1e12) && ints(c.last_day,9,0,save.home.day))
@@ -28,6 +31,24 @@ function commerce(save,sites) {
   requireThat(list(c.daily,3,v=>typeof v==='boolean') && ints(c.local_units,3,0,1e9) && ints(c.local_sales,3,0,1e12))
   requireThat(c.local_units.every((n,i)=>n<=save.town.sold[i]))
   let purchases=sum(c.local_sales)
+  if (save.careers!==undefined) {
+    const jobs=save.careers
+    requireThat(record(jobs) && list(jobs.training,9,skills=>list(skills,6,v=>range(v,0,1e8))))
+    requireThat(ints(jobs.chairs,9,0,3) && ints(jobs.last_item,9,-1,5))
+    requireThat(ints(jobs.rent_paid,9,0,1e12) && ints(jobs.aid,9,0,1e12))
+    requireThat(jobs.rent_paid.every((n,i)=>n+c.spent[i]<=c.earned[i]))
+    requireThat(Array.isArray(jobs.routes) && jobs.routes.length<=9)
+    const seen=new Set()
+    for (const row of jobs.routes) {
+      requireThat(Array.isArray(row) && row.length===4 && integer(row[0],0,8) && !seen.has(row[0]))
+      seen.add(row[0])
+      const leg=row[1]
+      requireThat(Array.isArray(leg) && [2,3].includes(leg.length) && integer(leg[0]) && integer(leg[1],0,2))
+      requireThat(leg[0]===0 || sites.get(leg[0])%3===leg[1])
+      requireThat(leg.length===2 || integer(leg[2],-1,5))
+      requireThat(typeof row[2]==='boolean' && range(row[3],0,1) && row[3]<1)
+    }
+  }
   const working=new Set()
   function assign(id) {
     requireThat(integer(id,-1,8) && !working.has(id))
@@ -41,7 +62,7 @@ function commerce(save,sites) {
     sites.delete(s.id)
     requireThat(integer(s.level,1,3) && integer(s.stock,0,12) && integer(s.prepaid,0,s.stock))
     requireThat(integer(s.sold,0,1e9) && integer(s.batch,0,s.level+1) && integer(s.served,0,s.batch))
-    requireThat(integer(s.tips,0,96) && integer(s.quoted,0,544) && integer(s.supplies,0,108) &&
+    requireThat(integer(s.tips,0,96) && integer(s.quoted,0,652) && integer(s.supplies,0,152) &&
       range(s.remaining,0,1.75) && integer(s.since,0,save.home.day))
     requireThat(typeof s.daily==='boolean' && integer(s.local_units,0,s.sold) && integer(s.local_sales,0,1e12))
     purchases+=s.local_sales
@@ -87,7 +108,7 @@ export function inspect(save) {
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
-    requireThat(integer(kind,0,26) && integer(zone,0,2) && (i===kind || i>=4))
+    requireThat(integer(kind,0,29) && integer(zone,0,2) && (i===kind || i>=4))
     requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
     if (kind===25) stops[zone]++
     if (kind===26) {
@@ -112,9 +133,10 @@ export function inspect(save) {
       })
       return [kind,zone,...xy,units]
     }
-    if (i>=4 && kind>=1 && kind<=3 && row.length===4) {
+    if (kind>=27) requireThat(row.length===4)
+    if (i>=4 && ((kind>=1 && kind<=3) || kind>=27) && row.length===4) {
       requireThat(integer(row[3],1) && !sites.has(row[3]))
-      sites.set(row[3],kind-1)
+      sites.set(row[3],kind>=27?kind-24:kind-1)
       return [kind,zone,...xy,row[3]]
     }
     if (row.length===4) {

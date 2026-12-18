@@ -93,7 +93,7 @@ func run(home):
 	g.advance_clock(15.)
 	check(g.hour==8. and g.day==2 and a.team.worker[0]==-1 and b.team.worker[0]>=0 and b.team.hours[0]==8.,"daily shift across midnight")
 	var worker=b.team.worker[0]
-	var pay=8*t.Payroll.WAGE[worker]
+	var pay=8*b.rate(0,worker)
 	check(b.team.report(0,2)[3]==pay and t.money.earned[worker]>=pay,"one new wage")
 	var saved_cash=g.coins
 	check(not t.money.morning(g) and saved_cash==g.coins,"active shift protected")

@@ -4,7 +4,7 @@ const PEOPLE=preload("res://game/travellers.gd")
 const SHIFT=[4,8]
 const WAGE=[8,7,9,7,9,8,8,9,7]
 const TRADE=[0,1,2,1,2,0,0,2,1]
-const MATERIAL=[14,20,27]
+const MATERIAL=[14,20,27,8,12,38]
 # A receipt is recognised when cash is collected. Columns are gross sales,
 # tips, supplies, wages, fit-out and units. Setup is separate from operations.
 enum { SALES, TIPS, COST, PAY, BUILD, UNITS }
@@ -72,9 +72,9 @@ func report(i,day=0):
 static func profit(row):
 	return row[SALES]+row[TIPS]-row[COST]-row[PAY]
 
-func hire(i,who,duration,coins,day,automatic):
+func hire(i,who,duration,coins,day,automatic,rate=0):
 	if worker[i]>=0 or who<0 or who>=WAGE.size() or who in worker or duration not in SHIFT: return 0
-	var wage=duration*WAGE[who]
+	var wage=duration*(rate if rate else WAGE[who])
 	if coins<wage: return 0
 	worker[i]=who
 	hours[i]=float(duration)
@@ -83,8 +83,8 @@ func hire(i,who,duration,coins,day,automatic):
 	record(i,day,PAY,wage)
 	return wage
 
-func interval(i):
-	return .75 if worker[i]>=0 and TRADE[worker[i]]==i else 1.
+func interval(i,grade=0):
+	return (.75 if worker[i]>=0 and TRADE[worker[i]]==i else 1.)-.05*grade
 
 func release(i):
 	worker[i]=-1

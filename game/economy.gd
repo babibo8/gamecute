@@ -9,8 +9,72 @@ var spent=[0,0,0,0,0,0,0,0,0]
 var last_day=[0,0,0,0,0,0,0,0,0]
 var recent=[]
 
+const Map=preload("res://game/layout.gd")
+const VOCATIONS=["烘焙师","花艺师","图书员","咖啡师","面点师","木匠"]
+const RANKS=["学徒","熟手","能手","大师"]
+const HOURS=[0,8,24,48]
+const LIKES=[3,1,5,4,2,0,3,2,1]
+const GOALS=["买一张阅读椅","攒钱买一束雏菊","为小窝添一把椅子","想尝一碗热汤面","攒钱读新星图","想吃一块草莓塔","想喝一杯拿铁","想收藏一本星图","想把花带回家"]
+const WANTS=[5,1,5,4,2,0,3,2,1]
+var training=[]
+var rent_paid=[0,0,0,0,0,0,0,0,0]
+var aid=rent_paid.duplicate()
+var chairs=rent_paid.duplicate()
+var last_item=[-1,-1,-1,-1,-1,-1,-1,-1,-1]
+var departures={}
+var returns={}
+var activity={}
+
+func _init():
+	for who in 9: training.append([0.,0.,0.,0.,0.,0.])
+
+func grade(who,job):
+	var level=0
+	while level<3 and training[who][job]+.000001>=HOURS[level+1]: level+=1
+	return level
+
+func learn(who,job,dt):
+	training[who][job]=minf(1e8,training[who][job]+dt)
+
+func pay_rent(who,amount,day):
+	# The settlement covers the remainder. Preserve working capital for food.
+	var paid=mini(balance(who),ceili(amount*.3))
+	rent_paid[who]+=paid
+	aid[who]+=amount-paid
+	record(day,who,"房租 · 补贴 %d"%(amount-paid),-paid)
+
+func desired(who):
+	if WANTS[who]==5 and chairs[who]: return 3
+	return WANTS[who]
+
+func home_region(g,who):
+	var resident=g.household.tenants.get(who)
+	return resident.block_zone if resident else g.friends.location[who]
+
+# A candidate applies to one vacancy. Rank matching trades and short trips
+# above unfamiliar work, with a rotating tie-breaker between similar outlets.
+func application(g,who):
+	if busy(who): return -1
+	var zone=home_region(g,who)
+	var best=-1
+	var score=-INF
+	for j in g.layout.plots.size():
+		var plot=g.layout.plots[j]
+		var job=Map.STORES.find(plot[0])
+		if job<0: continue
+		var t=g.town.outlet(plot)
+		var slot=job%3
+		if not t or not t.level[slot] or t.team.worker[slot]>=0: continue
+		if zone!=plot[1] and g.layout.station(zone)<0: continue
+		var weight=20*int(zone==plot[1])+32*int(LIKES[who]==job)+12*int(Pay.TRADE[who]==slot)
+		weight+=grade(who,job)*4+(j+who+g.day)%5
+		if weight>score:
+			best=j
+			score=weight
+	return best
+
 func balance(who):
-	return earned[who]-spent[who]
+	return earned[who]-spent[who]-rent_paid[who]
 
 func workplace(who):
 	for id in desks:
@@ -31,6 +95,8 @@ func record(day,who,store,amount):
 	if recent.size()>12: recent.pop_back()
 
 func write(cfg):
+	for key in ["training","rent_paid","aid","chairs","last_item"]:
+		cfg.set_value("careers",key,get(key).duplicate(true))
 	for key in ["earned","spent","last_day","recent"]:
 		cfg.set_value("commerce",key,get(key).duplicate(true))
 
@@ -40,6 +106,20 @@ func restore(cfg):
 		if row is Array and row.size()==9 and row.all(func(x): return x is int and x>=0):
 			set(key,row.duplicate())
 	for i in 9: spent[i]=mini(spent[i],earned[i])
+	for key in ["training","rent_paid","aid","chairs","last_item"]:
+		var rows=cfg.get_value("careers",key,[])
+		if not rows is Array or rows.size()!=9: continue
+		for i in 9:
+			var n=rows[i]
+			if key=="training":
+				if n is Array and n.size()==6 and n.all(func(v): return (v is float or v is int) and v>=0 and v<=1e8):
+					training[i]=n.duplicate()
+			elif n is int:
+				match key:
+					"rent_paid": rent_paid[i]=clampi(n,0,earned[i]-spent[i])
+					"aid": aid[i]=maxi(0,n)
+					"chairs": chairs[i]=clampi(n,0,3)
+					"last_item": last_item[i]=clampi(n,-1,5)
 	var events=cfg.get_value("commerce","recent",[])
 	if events is Array:
 		for row in events.slice(0,12):
@@ -54,9 +134,9 @@ func shop(g,hour):
 	var choices=[]
 	for j in g.layout.plots.size():
 		var plot=g.layout.plots[j]
-		if plot[0] not in [1,2,3]: continue
+		if plot[0] not in Map.STORES: continue
 		var t=g.town.outlet(plot)
-		var i=plot[0]-1
+		var i=Map.STORES.find(plot[0])%3
 		if t and t.team.worker[i]>=0 and t.team.auto_sell[i] and t.stock[i]>0:
 			choices.append([t,i,plot[1]])
 	if choices.is_empty(): return 0
@@ -65,22 +145,43 @@ func shop(g,hour):
 		if last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
 		var resident=g.household.tenants.get(who)
 		if resident and (resident.busy or resident.goal==g.household.NAP): continue
-		var region=resident.block_zone if resident else g.friends.location[who]
+		var region=home_region(g,who)
+		var needs=g.household.progress.get(who)
+		var hungry=needs and needs.full<55
+		var tired=needs and needs.energy<45
+		var connected=g.layout.station(region)>=0
 		var best=null
-		var score=-1
+		var score=-INF
+		var savings_target=INF
 		for option in choices:
 			var t=option[0]
 			var i=option[1]
-			if not t.stock[i] or balance(who)<t.sales(i,1): continue
-			if option[2]!=region and g.layout.station(region)<0: continue
-			var weight=4*int(region==option[2])+2*int(Pay.TRADE[who]==i)
-			if resident and resident.data.full<55 and i==0: weight+=6
+			if not t.stock[i] or (option[2]!=region and not connected): continue
+			var job=t.menu(i)
+			if job==5:
+				if chairs[who]: continue
+				savings_target=minf(savings_target,t.sales(i,1))
+			if balance(who)<t.sales(i,1): continue
+			var weight=4*int(region==option[2])+2*int(Pay.TRADE[who]==i)+8*int(desired(who)==job)
+			if hungry and job in [0,4]: weight+=20
+			if tired and job==3: weight+=16
+			if job==last_item[who]: weight-=3
 			if weight>score:
 				best=option
 				score=weight
+		if desired(who)==5 and not hungry and not tired and savings_target<INF and balance(who)<savings_target: continue
 		if not best: continue
 		var store=best[0]
 		var trade=best[1]
+		var item=store.menu(trade)
+		last_item[who]=item
+		if item==5:
+			chairs[who]=1+who%3
+			if resident:
+				var row=resident.block[resident.level]
+				Map.Flats.install_chair(row)
+				resident.spots=Map.Flats.furniture(row)
+		returns[who]=[store.branch_id,trade,item]
 		var price=store.sales(trade,1)
 		var cost=store.consume(trade,1)
 		store.sold[trade]+=1
@@ -94,43 +195,59 @@ func shop(g,hour):
 		payout+=price-cost
 		var title=store.title(trade)
 		record(g.day,who,title,-price)
-		var msg="在%s买了%s  −%d"%[title,store.GOODS[trade],price]
+		var msg="在%s买了%s  −%d"%[title,store.GOODS[item],price]
 		g.town.log_entry(g.day,Pay.PEOPLE.NAMES[who]+"消费  +%d"%(price-cost))
-		if resident:
-			if trade==0: resident.data.full=minf(100.,resident.data.full+22.)
-			resident.data.mood=minf(100.,resident.data.mood+12.)
-			g.household.note(resident,g,msg)
+		if needs:
+			if item in [0,4]: needs.full=minf(100.,needs.full+(35. if item==4 else 22.))
+			if item==3: needs.energy=minf(100.,needs.energy+24.)
+			needs.mood=minf(100.,needs.mood+12.)
+			g.household.note({"data":needs},g,msg)
 		g.ui.notify(Pay.PEOPLE.NAMES[who]+msg)
 	return payout
 
 # Optional morning shift. Never replace an active worker or settle an
 # outstanding manual order on behalf of the player.
-func morning(g):
+func morning(g,preview=false,arrivals_only=false):
+	if preview: departures.clear()
+	var planned=departures.duplicate()
+	var funds=g.coins
 	var count=0
 	var wages=0
 	for plot in g.layout.plots:
-		if plot[0] not in [1,2,3]: continue
+		if plot[0] not in Map.STORES: continue
 		var store=g.town.outlet(plot)
-		var i=plot[0]-1
+		var i=Map.STORES.find(plot[0])%3
 		if not store or not store.daily[i] or not store.level[i]: continue
 		if store.team.worker[i]>=0 or store.batch[i]: continue
 		var best=-1
 		var best_score=-1e20
 		for who in 9:
-			if busy(who) or Pay.WAGE[who]*8>g.coins: continue
+			if busy(who) or store.rate(i,who)*8>funds: continue
+			if preview and (departures.has(who) or returns.has(who)): continue
+			if arrivals_only and not planned.has(who): continue
+			if not preview and planned.has(who) and planned[who]!=[store.branch_id,i]: continue
 			var resident=g.household.tenants.get(who)
 			if resident and resident.busy: continue
 			var zone=resident.block_zone if resident else g.friends.location[who]
 			# Prefer local specialists, then rotate to those with fewer wages.
+			if zone!=plot[1] and g.layout.station(zone)<0: continue
 			var score=80*int(zone==plot[1])+64*int(Pay.TRADE[who]==i)-earned[who]
+			if LIKES[who]==store.menu(i): score+=32
+			if planned.has(who) and not preview: score+=1e14
 			if score>best_score:
 				best=who
 				best_score=score
 		if best<0: continue
+		if preview:
+			departures[best]=[store.branch_id,i]
+			funds-=store.rate(i,best)*8
+			continue
 		var wage=store.hire(i,best,8,g.coins,g.day,true)
 		if wage:
 			g.coins-=wage
+			funds-=wage
 			count+=1
 			wages+=wage
+	if not preview: departures.clear()
 	if count: g.ui.notify("早班开工啦   ·   %d 家店发放工资 %d 金币"%[count,wages])
 	return count>0

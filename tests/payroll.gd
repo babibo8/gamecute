@@ -42,7 +42,7 @@ func _init():
 	for d in range(3,11):
 		t.hire(1,0,4,90,d,false)
 		t.advance(4.,d)
-	check(t.team.days.size()==7 and t.team.report(-1,3)==Book.EMPTY and t.team.report(-1)[Book.PAY]==416,"rolling week and lifetime")
+	check(t.team.days.size()==7 and t.team.report(-1,3)==Book.EMPTY and t.team.report(-1)[Book.PAY]==464 and t.money.grade(0,1)==2,"rolling week and lifetime")
 	var old=ConfigFile.new()
 	old.set_value("town","level",[1,0,0])
 	old.set_value("town","batch",[1,0,0])
@@ -64,7 +64,7 @@ func notify(_message):
 func month(steps,reload_midday):
 	var model=preload("res://game/layout.gd")
 	var g={"town":Town.new(),"layout":model.new(),"day":1,"coins":3000,
-		"ui":self,"friends":Book.PEOPLE.new(),"household":{"tenants":{}}}
+		"ui":self,"friends":Book.PEOPLE.new(),"household":{"tenants":{},"progress":{}}}
 	g.town.bind_layout(g.layout,ConfigFile.new())
 	for i in 3:
 		g.layout.zone=i
@@ -76,6 +76,7 @@ func month(steps,reload_midday):
 			g.coins-=outlet.upgrade(i,g.coins,3)
 			g.coins-=outlet.restock(i,4,g.coins,1)
 			outlet.daily[i]=true
+	check(g.layout.put(model.LIFT,Vector2(2330,1350)),"connected labour market")
 	for day in range(1,31):
 		g.day=day
 		check(g.town.money.morning(g),"daily hiring")

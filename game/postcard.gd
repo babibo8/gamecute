@@ -126,7 +126,7 @@ static func validate(d,private_save=false):
 				units.append(unit)
 			plot.append(units)
 		elif item.size()==5:
-			if plot[0] in [1,2,3]:
+			if plot[0] in Map.STORES:
 				if not whole(item[4],1,100000000): return null
 			elif not whole(item[4],0,8): return null
 			plot.append(int(item[4]))

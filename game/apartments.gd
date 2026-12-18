@@ -74,7 +74,7 @@ static func sign(plots,room,level,who,price,days,bond,day,hour):
 
 # A preview never changes the next collection date. Saves and repeated
 # calls to dawn on the same date cannot trigger a second payment.
-static func rent(plots,day=-1):
+static func rent(plots,day=-1,bank=null):
 	var amount=0
 	for plot in plots:
 		if plot[0]!=KIND: continue
@@ -82,6 +82,7 @@ static func rent(plots,day=-1):
 			if row[LEFT]<=0: continue
 			if day>=0:
 				if row[NEXT]>day: continue
+				if bank: bank.pay_rent(row[TENANT],row[RATE],day)
 				row[NEXT]=day+1
 				row[LEFT]-=1
 			amount+=row[RATE]
@@ -92,3 +93,15 @@ static func occupied(units):
 
 static func due(units):
 	return units.any(func(row): return row[TENANT]>=0 and row[LEFT]==0)
+
+# A purchased chair can occupy a spare footprint, never displace furniture.
+static func install_chair(row):
+	var spots=furniture(row)
+	if spots[Plan.CHAIR]!=null: return true
+	for depth in [.18,.42,.76,-.21,-.65,-1.25]:
+		for step in 96:
+			var point=Vector2(-5.95+.1*step,depth)
+			if Plan.problem(spots,Plan.CHAIR,point)!="": continue
+			spots[Plan.CHAIR]=point
+			return furnish(row,spots)
+	return false

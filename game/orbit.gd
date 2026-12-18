@@ -119,9 +119,12 @@ func create(g):
 	for i in 3:
 		var shore=site([-54,55,168][i],[8,19,27][i])
 		island(shore,1.49,1.027)
-		if g.town.level[i]:
+		var store_level=g.town.level[i]
+		for outlet in g.town.branches.values():
+			if outlet.trade==i: store_level=maxi(store_level,outlet.level[i])
+		if store_level:
 			var shop=group(shore)
-			shop.scale=Vector3.ONE*(.55+.052*g.town.level[i])
+			shop.scale=Vector3.ONE*(.55+.052*store_level)
 			house(shop,1,["ea6272","5eb081","7c61aa"][i])
 		else: pine(shore,.04,0,1.22)
 		pine(shore,-.408,.041,.83)

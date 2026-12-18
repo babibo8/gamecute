@@ -74,9 +74,11 @@ func draw_room():
 	var plot=g.layout.plots[indoor]
 	var k=plot[0]
 	var z=plot[1]
-	if k in [1,2,3]:
+	if k in Layout.STORES:
 		# Only used by read-only visitors. No payroll, order or cash widgets.
-		scene(k-1,0,false,false)
+		shop_plot=indoor
+		district=Layout.STORES.find(k)%3
+		scene(district,0,false,false)
 		return
 	draw_texture_rect(ROOMS[k],Rect2(Vector2.ZERO,Layout.BASE),false)
 	var time=tick-action_at

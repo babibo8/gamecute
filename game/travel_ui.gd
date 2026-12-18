@@ -25,6 +25,7 @@ var landing_time=0.
 var landing_point=Vector2.ZERO
 
 func open_world():
+	tracker=-1
 	super.open_world()
 	end_chat(3.6)
 	overlay=""
@@ -73,6 +74,18 @@ func act(id):
 		return
 	var z=g.layout.zone
 	match id:
+		"readCareer":
+			overlay=""
+			profile_id=passenger
+			overview_from="世界地图"
+			overview_page=0
+			flow_page=0
+			panel="职业手帐"
+		"trackTrip":
+			overlay=""
+			tracker=passenger
+			end_chat(3.)
+		"stopTracking": tracker=-1
 		"friends":
 			var group=local_group()
 			choose_friend(group[0] if group else 0)
@@ -193,6 +206,18 @@ func begin_chat(a,b):
 func social_step(dt):
 	if meetup and not meetup.valid(self): end_chat(4.)
 	if panel!="世界地图" or overlay!="" or editing or tool>=0: return
+	if tracker>=0:
+		if not g.commute.trips.has(tracker):
+			notify(FRIENDS.NAMES[tracker]+"到了")
+			tracker=-1
+			return
+		var frame=g.commute.sample(tracker)
+		if g.layout.zone!=frame.zone: region(frame.zone)
+		var ease=1.-exp(-dt*6.)
+		magnify=lerpf(magnify,2.24,ease)
+		focus=focus.lerp(frame.pos-Vector2(0,80),ease)
+		limit_view()
+		return
 	if camera_time>0.:
 		camera_time=maxf(0.,camera_time-dt)
 		var u=smoothstep(0.,.75,.75-camera_time)
@@ -220,7 +245,9 @@ func _process(dt):
 		if ride_time>=duration: finish_ride()
 
 func world_input(e):
-	if (e is InputEventMouseButton and e.pressed) or e is InputEventMagnifyGesture: camera_time=0.
+	if (e is InputEventMouseButton and e.pressed) or e is InputEventMagnifyGesture:
+		camera_time=0.
+		if overlay=="": tracker=-1
 	if overlay!="":
 		var key=e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
 		var down=e is InputEventMouseButton and e.pressed
@@ -257,7 +284,7 @@ var anchors={}
 
 func plan_trails(z):
 	var layout=g.layout
-	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.money.workers()])
+	var key=hash([z,layout.sides[z],layout.plots,g.friends.location,g.town.money.workers(),g.commute.trips.keys()])
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
@@ -307,6 +334,11 @@ func draw_locals():
 		var motion=Crew.patrol(i,t,size)
 		p.x+=motion[1]
 		var social=meetup!=null and i in meetup.ids
+		var pastime=g.town.money.activity.get(i,g.household.IDLE)
+		if not social and pastime!=g.household.IDLE:
+			p=anchors[i]
+			var tex=Crew.frame(i,"nap",roundi(10.+3.*sin(t*2.))) if pastime==g.household.NAP else Crew.cycle(i,"book" if pastime==g.household.BOOK else "sip",t/3.2)
+			motion=[tex,0.,false,0.]
 		if social:
 			motion=meetup.actor(i,p,tick)
 			p=motion[1]
@@ -336,6 +368,8 @@ func draw_locals():
 			for k in 3:
 				var u=fposmod(t*.55+k*.33,1.)
 				draw_arc(center+Vector2(.38+sin(k+u*5)*.07,-u*.72)*s,2.+u*4,0,TAU,16,Color(1.,1.,1.,1.-u),1.5,true)
+		if not social and pastime==g.household.NAP and not lit:
+			word(center.x+size*.2,center.y-s*.34-6.*sin(t*1.9),37,"Z",18,WHITE)
 		if arrival or (lit and not social):
 			paint_actor(Crew.perform(i,(tick-landing_time)*.9 if arrival else t*.81,true),center,s)
 		else: paint_actor(motion[0],center+Vector2(motion[3]*s,0),s,motion[2])
@@ -343,6 +377,7 @@ func draw_locals():
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
 			word(center.x-w*.5,center.y+s*.46+15,w,FRIENDS.NAMES[i],16,WHITE)
+	draw_commuters()
 	if meetup: meetup.draw(self)
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 
@@ -360,6 +395,8 @@ func dialog():
 	button("lift",179,23,145,47,"乘坐电梯" if installed else "安装电梯",Color("b45638") if not installed else SHADES[g.layout.zone],WHITE,19)
 	if meetup: button("watchChat",338,737,166,46,"看看小伙伴",TEAL,WHITE,18)
 	button("friends",175,737,150,46,"精灵手册",FACE,INK,18)
+	if tracker>=0 and g.commute.trips.has(tracker):
+		button("stopTracking",515,730,405,53,"跟随 "+FRIENDS.NAMES[tracker]+"    ·    点击停止跟随",TEAL,WHITE,18)
 	if overlay=="":
 		return
 	buttons.clear()
@@ -390,8 +427,9 @@ func album():
 		rect(x,y,156,152,20,Color(["e4f0d7","d7f2f5","f1e3fc"][row]) if lit else Color("fffbef"),SHADES[row] if lit else Color("efd5ae"),3 if lit else 1.5)
 		paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+78,y+53),94.)
 		word(x,y+111,156,FRIENDS.NAMES[j],19)
-		word(x,y+135,156,"值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]],14,SHADES[f.location[j]])
-	word(775,157,429,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],27)
+		word(x,y+135,156,"在路上" if g.commute.trips.has(j) else ("值班中" if g.town.money.busy(j) else Layout.REGIONS[f.location[j]]),14,SHADES[f.location[j]])
+	button("readCareer",775,123,122,42,"职业手帐",TEAL,WHITE,17)
+	word(893,151,283,FRIENDS.NAMES[i]+"   ·   "+FRIENDS.SPECIES[i],22)
 	word(755,196,472,["森林","海洋","云端"][floori(i/3.)]+"精灵     ♥  亲密度 "+str(f.affection[i]),18,accent)
 	shadow_at(Vector2(992,430),95)
 	var size=262. if i in [3,4,5] else 238.
@@ -425,8 +463,10 @@ func album():
 		if meetup and i in meetup.ids: label="去看看它们"
 		button("playTogether",999,549,207,42,label,TEAL,WHITE,17)
 	else: word(760,572,466,hint,17,BROWN)
-	if workplace>=0:
-		button("findStaff",818,606,350,56,"去"+Town.SHOPS[workplace]+("%d号店"%job[1] if job[1] else "")+"看它值班",accent,WHITE,19)
+	if g.commute.trips.has(i):
+		button("trackTrip",818,606,350,56,"跟随它   ·   "+g.commute.sample(i).action,accent,WHITE,19)
+	elif workplace>=0:
+		button("findStaff",818,606,350,56,"去"+work_title(job)+"看它值班",accent,WHITE,19)
 	elif here:
 		button("petFriend",778,606,207,56,FRIENDS.PET[i]+("  ♥" if f.last_pet[i]!=g.day else ""),Color("f5d5a6"),INK,20)
 		button("inviteRide",999,606,207,56,"一起乘电梯" if g.layout.station(z)>=0 else "去安装电梯",accent,WHITE,20)
@@ -522,3 +562,37 @@ func ride_scene():
 	var text=Layout.REGIONS[source]+("    ↑    " if up else "    ↓    ")+Layout.REGIONS[destination]
 	word(484,757,472,text,23)
 	button("skipRide",1262,732,148,48,"直接到站",FACE,INK,19)
+
+func draw_commuters():
+	draw_set_transform(Vector2.ZERO)
+	for who in g.commute.trips:
+		var frame=g.commute.sample(who)
+		if frame.zone!=g.layout.zone: continue
+		var size=frame.size*magnify
+		var point=screen_point(frame.pos)
+		var center=point-Vector2(0,size*(Crew.FEET[who]-.5))
+		if who>=3: center.y-=size*(.28+.047*sin(4.*tick+who))
+		var shadow=point+Vector2(0,1.)
+		shadow_at(shadow,size*.31)
+		if frame.ride:
+			center.y-=size*(.41+1.22*smoothstep(.12,.88,frame.lift))
+			draw_line(center-Vector2(0,size*.48),center-Vector2(0,size*1.15),GOLD,3.)
+			rect(center.x-size*.51,center.y-size*.54,size*1.02,size*1.07,size*.17,Color("75462d"),GOLD,2.4,5)
+			rect(center.x-size*.44,center.y-size*.44,size*.88,size*.87,size*.12,Color("ffedc7"))
+			paint_actor(Crew.resting(who,tick),center,size*.94)
+		else:
+			var offset=Crew.PIVOT_X[who]*size*(1 if frame.left else -1)
+			if frame.collecting: paint_actor(Crew.resting(who,tick),center,size)
+			else: paint_actor(Crew.frame(who,"move",frame.frame),center+Vector2(offset,0),size,frame.left)
+			if frame.goods>=0:
+				var pack=center+Vector2(-.24 if frame.left else .24,.14+.021*sin(PI*frame.frame/6.))*size
+				var side=Vector2.ONE*size*.32
+				var icon=WARES if frame.goods>=3 else GOODS_ATLAS
+				draw_texture_rect_region(icon,Rect2(pack-side*.5,side),Rect2(418*(who%3)+4,418*(frame.goods%3)+3,410,410))
+		friend_boxes[who]=Rect2(center-Vector2.ONE*size*.52,Vector2.ONE*size*1.04)
+		if magnify<.65: continue
+		var name=FRIENDS.NAMES[who]+" · "+frame.action
+		var w=font.get_string_size(name,0,-1,16).x+27.
+		var y=center.y-size*.57-34.
+		rect(center.x-w*.5,y,w,30,15,SHADES[frame.zone],FACE,1.5,4)
+		word(center.x-w*.5,y+15,w,name,16,WHITE)

@@ -2,15 +2,16 @@ extends "res://game/shop_ui.gd"
 
 const Layout=preload("res://game/layout.gd")
 const LAND=[preload("res://assets/world/forest.png"),preload("res://assets/world/sea.png"),preload("res://assets/world/sky.png")]
+const BOUTIQUES=preload("res://assets/world/boutiques.png")
 const HOUSES=preload("res://assets/world/cottages.png")
 const GARDEN=preload("res://assets/world/garden.png")
 const ISLANDS=preload("res://assets/world/islands.png")
-const CATEGORIES=["建筑","庭院","海底","云端","铺路"]
-const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24]]
+const CATEGORIES=["建筑","庭院","海底","云端","铺路","新商店"]
+const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
-const ERASE=27
+const ERASE=10000
 var editing=false
 var folded=false
 var shelf=0
@@ -288,7 +289,7 @@ func dab(pos):
 		var j=hit_map(pos)
 		if j>=4:
 			if g.layout.plots[j][0]==Layout.LIFT: notify("已收起三座车站，可以撤销")
-			if g.layout.plots[j][0] in [1,2,3] and g.town.outlet(g.layout.plots[j]):
+			if g.layout.plots[j][0] in Layout.STORES and g.town.outlet(g.layout.plots[j]):
 				notify("已开业的分店可以搬迁，不能收起")
 				return
 			if not g.layout.remove(j,false): notify("这栋公寓还有租客，租约到期退房后才能收起")
@@ -314,10 +315,10 @@ func visit_item(j):
 	elif k in [0,16,18,21,Layout.APARTMENT]:
 		remember_view(j)
 		enter_room(j)
-	elif k<4:
+	elif k in Layout.STORES:
 		remember_view(j)
 		shop_plot=j
-		district=k-1
+		district=Layout.STORES.find(k)%3
 		map_shop=true
 		panel="店内"
 		cheer_until=0.
@@ -402,6 +403,9 @@ func world_input(e):
 		drag_id=-1
 
 func art(kind):
+	if kind>=27:
+		var n=kind-27
+		return [BOUTIQUES,Rect2((n%2)*627,(n>>1)*627,627,627)]
 	if kind==Layout.APARTMENT: kind=0
 	if kind==Layout.LIFT: return [CABIN,Rect2(132,0,933,1312)]
 	if kind<4: return [HOUSES,Rect2((kind%2)*627,(kind>>1)*627,627,627)]
@@ -486,8 +490,14 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 		for j in 5: dot(center.x,center.y,(13-j*2)*(1.+.07*sin(tick*3.)),Color(1.,.78,.24,.07))
 	if not editing and Layout.building(kind) and not selected:
 		var name=building_name(index)
-		var store_at=g.town.outlet(g.layout.plots[index]) if kind in [1,2,3] else null
-		var ready=store_at and store_at.batch[kind-1]>0 and store_at.remaining[kind-1]<=0.
+		var store_at=g.town.outlet(g.layout.plots[index]) if kind in Layout.STORES else null
+		var slot=Layout.STORES.find(kind)%3
+		var ready=store_at and store_at.batch[slot]>0 and store_at.remaining[slot]<=0.
+		if store_at and store_at.team.worker[slot]>=0:
+			for j in 3:
+				var t=fposmod(tick*.32+j*.333,1.)
+				var puff=p+Vector2(w*(.18+.04*sin(TAU*t)), -box.size.y+14.-t*45.)
+				dot(puff.x,puff.y,3.+t*9.,Color(1.,.94,.83,.42*sin(PI*t)))
 		if ready: name="可收款"
 		if show_labels or ready or kind==Layout.APARTMENT or box.has_point(map_point(world_cursor)):
 			var span=font.get_string_size(name,0,-1,17).x+34
@@ -531,7 +541,7 @@ func building_name(index):
 		if not g.visiting and Layout.Flats.due(units): label+=" · 待续租"
 		return label
 	if index>=4 and k==0: return "精灵别馆"
-	if index>=4 and k<4: return Layout.LABELS[k]+" · %d号店"%g.layout.plots[index][3]
+	if index>=4 and k in Layout.STORES: return Layout.LABELS[k]+" · %d号店"%g.layout.plots[index][3]
 	return Layout.LABELS[k]
 
 func enter_room(j):
@@ -646,7 +656,7 @@ func dialog():
 		if tool==ERASE: hint="拖过摆件或小路即可收起，电梯会三站一起收起"
 		elif stroke_tool(): hint="按住拖动铺路"
 		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
-		if tool in [0,1,2,3]:
+		if tool==0 or tool in Layout.STORES:
 			if moving>=0: hint="搬迁原建筑    ·    在空地上点击放下"
 			else: hint="新建精灵别馆    ·    可连续放置，右键取消" if tool==0 else "新建分店    ·    独立开业、招聘、进货与结算"
 		if tool==Layout.APARTMENT and moving<0: hint="新建精灵公寓    ·    可连续放置，完成布置后进楼招租"
@@ -663,7 +673,7 @@ func dialog():
 func tray(accent):
 	rect(72,633,1296,161,26,FACE,GOLD,2,7)
 	for j in CATEGORIES.size():
-		button("tray"+str(j),98+j*115,644,104,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
+		button("tray"+str(j),89+j*103,644,96,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
 	if shelf==0:
 		button("newCopy",714,644,151,36,"＋ 新建",accent if not relocate else Color("f4dfc0"),WHITE if not relocate else INK,17)
 		button("moveMain",874,644,163,36,"搬迁主建筑",accent if relocate else Color("f4dfc0"),WHITE if relocate else INK,17)

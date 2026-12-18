@@ -9,7 +9,7 @@ var shop_plot=-1
 var new_outlet
 
 func active_shop(i):
-	if shop_plot>=4 and shop_plot<g.layout.plots.size() and g.layout.plots[shop_plot][0]==i+1:
+	if shop_plot>=4 and shop_plot<g.layout.plots.size() and g.layout.plots[shop_plot][0] in [i+1,i+27]:
 		return shop_plot
 	return i+1
 
@@ -115,7 +115,7 @@ func accounts():
 		var units=t.sold[i]
 		var shops=int(t.level[i]>0)
 		for local in t.branches.values():
-			if local.trade==i:
+			if local.category==i:
 				units+=local.sold[i]
 				shops+=1
 		word(486,y,184,"%d 店 · 售出 %d 份"%[shops,units] if shops else "未开店",18)
@@ -258,7 +258,7 @@ func act(id):
 			t.log_entry(g.day,t.title(i)+"    −%d"%cost)
 			notify("店面准备好了，招一位精灵来值班吧" if t.level[i]==1 else "扩店完成，售价和容量都提高啦")
 		"sell":
-			if i>=g.tenants or not t.level[i] or t.batch[i]: return
+			if (t.menu(i)<3 and i>=g.tenants) or not t.level[i] or t.batch[i]: return
 			if t.stock[i]==0:
 				if t.branch_id: notify("可以立即进货，也可以等待店员备货")
 				elif t.cooldown[i]<=0: send_to(i,Town.JOBS[i])
@@ -266,7 +266,7 @@ func act(id):
 				return
 			if not t.start(i): return
 			if not g.speed: g.speed=1
-			notify(Town.GOODS[i]+"已经摆上柜台")
+			notify(Town.GOODS[t.menu(i)]+"已经摆上柜台")
 		"take":
 			var pay=t.collect(i,g.day)
 			if not pay: return

@@ -14,12 +14,12 @@ static func destination(g,i):
 	var plots=g.layout.plots
 	if g.outing and g.outing.store==i:
 		for j in plots.size():
-			if plots[j][0]==i+1 and g.town.outlet(plots[j])==g.outing.place: return j
+			if plots[j][0] in [i+1,i+27] and g.town.outlet(plots[j])==g.outing.place: return j
 	var home=plots[0][1]
 	var best=-1
 	for j in plots.size():
 		var plot=plots[j]
-		if plot[0]!=i+1: continue
+		if plot[0] not in [i+1,i+27]: continue
 		var t=g.town.outlet(plot)
 		if not t or t.team.worker[i]<0 or not t.team.auto_sell[i]: continue
 		if t.batch[i]<=t.served[i] or t.remaining[i]<=.61 or t.team.hours[i]<=.61: continue
@@ -51,10 +51,10 @@ func finish():
 func purchase(g):
 	var i=actor.idx
 	actor.journal.done["逛店"]=g.day
-	actor.journal.log_event(g.day,g.hour,"去"+g.town.SHOPS[store]+"买了"+g.town.GOODS[store])
+	actor.journal.log_event(g.day,g.hour,"去"+place.title(store)+"买了"+g.town.GOODS[place.menu(store)])
 	actor.needs.z=minf(100.,actor.needs.z+9.)
-	if store==0: actor.needs.x=minf(100.,actor.needs.x+14.)
-	g.ui.notify(actor.NAMES[i]+"带着"+g.town.GOODS[store]+"回家了")
+	if place.menu(store) in [0,4]: actor.needs.x=minf(100.,actor.needs.x+14.)
+	g.ui.notify(actor.NAMES[i]+"带着"+g.town.GOODS[place.menu(store)]+"回家了")
 	finish()
 
 func step(g,hours):
@@ -71,7 +71,7 @@ func step(g,hours):
 		if actor.at_seat():
 			inside=true
 			actor.hide()
-			g.ui.notify(actor.NAMES[actor.idx]+"去"+t.SHOPS[store]+"了")
+			g.ui.notify(actor.NAMES[actor.idx]+"去"+t.title(store)+"了")
 		return false
 	elapsed+=hours
 	if elapsed>=.34:

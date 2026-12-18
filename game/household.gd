@@ -63,15 +63,17 @@ func sync(g):
 					"floor":level,"level":level,"pause":0.,"fade":1.}
 			p.block=plot[3]
 			p.block_zone=plot[1]
+			if fresh and not g.visiting and g.town.money.chairs[who]: Flats.install_chair(row)
 			p.spots=Flats.furniture(row)
 			p.level=level
-			var on_shift=g.town.money.busy(who) and not g.visiting
+			var on_shift=(g.town.money.busy(who) or g.commute.trips.has(who)) and not g.visiting
 			if p.away and not on_shift:
 				p.x=5.46
 				p.seat=0.
 				direct(p,IDLE,.6,5.46)
-				note(p,g,"下班回家了")
+				note(p,g,"回到家啦")
 			p.away=on_shift
+			p.travelling=g.commute.trips.has(who)
 			if not p.busy:
 				p.floor=level
 				if fresh:
@@ -252,9 +254,32 @@ func advance(g,hours):
 	var seconds=hours*22.
 	refresh-=seconds
 	if refresh<=0.: sync(g)
+	for who in 9:
+		if tenants.has(who): continue
+		var d=state(who)
+		var working=g.town.money.busy(who)
+		var asleep=not working and (g.hour<WAKE[who] or g.hour>=BEDTIME[who])
+		d.energy=clampf(d.energy+hours*(10. if asleep else (-6. if working else -3.)),0.,100.)
+		d.full=maxf(0.,d.full-hours*(4.5 if working else 3.))
+		var activity=IDLE
+		if asleep: activity=NAP
+		elif not working:
+			var meal=g.day*3+(0 if g.hour<11.75 else (1 if g.hour<17.5 else 2))
+			if d.full<45. and d.meal!=meal:
+				activity=SIP
+				d.meal=meal
+				d.full=minf(100.,d.full+32.)
+				note({"data":d},g,"在散步时喝热奶")
+			elif (int(g.hour)+who)%5==0: activity=BOOK
+			elif d.energy<20.: activity=NAP
+		if activity==NAP and not asleep: d.energy=minf(100.,d.energy+hours*8.)
+		d.mood=clampf(d.mood+hours*(6. if activity==BOOK else (-1.7 if working else .2)),0.,100.)
+		if activity==SIP: d.sip_until=g.hour+.24
+		if not asleep and g.hour<d.get("sip_until",0.) and d.sip_until-g.hour<=.24: activity=SIP
+		g.town.money.activity[who]=activity
 	if tenants.is_empty(): return
 	for p in tenants.values():
-		if p.away!=g.town.money.busy(p.id):
+		if p.travelling!=g.commute.trips.has(p.id) or p.away!=(g.town.money.busy(p.id) or p.travelling):
 			sync(g)
 			break
 	for p in tenants.values():
@@ -274,7 +299,7 @@ func advance(g,hours):
 			if meeting(pair,g,seconds/steps): meetings.erase(pair)
 
 func label(p):
-	if p.away: return "上班中"
+	if p.away: return "出门了" if p.travelling else "上班中"
 	if p.floor!=p.level: return "串门中"
 	if p.busy:
 		for pair in meetings:

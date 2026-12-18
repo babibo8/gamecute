@@ -120,6 +120,15 @@ func cabinet(rack):
 	for j in 3:
 		sprig(rack,1.21-j*.27,3.73,.38,.72+j*.13,2.2+j*.41)
 
+var upholstery=0
+var cushions=[]
+func dress_chair(style):
+	if style==upholstery: return
+	upholstery=style
+	var colors=[["fb34c42","fef9964","fc45842","g68ab8e"],["fbd3549","fffaca3","fce4453","gffe6ac"],
+		["f54764d","fc7db8d","f82a66d","gffe3ac"],["f6b61a8","fd1c3fa","f9389cc","gfff0d5"]][style]
+	for pair in cushions: pair[0].material_override=mat(colors[pair[1]])
+
 func chair():
 	var a=group(self)
 	shadow(a,0,.04,0,2.45,1.69)
@@ -127,13 +136,17 @@ func chair():
 		for t in [-1,1]:
 			box(a,s*.586,.223,t*.434,.193,.443,.18,OAK,.067).rotation.z=s*.14
 	box(a,0,.492,0,1.461,.386,1.149,"a24332",.182)
-	box(a,0,.994,-.495,1.661,1.52,.46,"fb34c42",.218).rotation.x=-.137
-	box(a,0,.755,.019,1.366,.352,1.161,"fef9964",.172)
+	var back=box(a,0,.994,-.495,1.661,1.52,.46,"fb34c42",.218)
+	back.rotation.x=-.137
+	cushions.append([back,0])
+	cushions.append([box(a,0,.755,.019,1.366,.352,1.161,"fef9964",.172),1])
 	for side in [-1,1]:
-		box(a,side*.721,.833,.036,.369,.595,1.314,"fc45842",.18)
+		cushions.append([box(a,side*.721,.833,.036,.369,.595,1.314,"fc45842",.18),2])
 		ball(a,side*.721,.868,.685,.226,.228,.083,"ffd39d")
 		for j in 2: ball(a,side*.361,1.311+.251*j,-.232,.095,.096,.059,"f4a66b")
-	box(a,-.242,1.24,.01,.831,.731,.331,"g68ab8e",.155).rotation.z=.24
+	var pillow=box(a,-.242,1.24,.01,.831,.731,.331,"g68ab8e",.155)
+	pillow.rotation.z=.24
+	cushions.append([pillow,3])
 	daisy(a,-.242,1.244,.183,.17)
 	return a
 

@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var layout=preload("res://game/layout.gd").new()
+var commute=preload("res://game/commute.gd").new()
 var household=preload("res://game/household.gd").new()
 var ties=preload("res://game/friendship.gd").new()
 var friends=preload("res://game/travellers.gd").new()
@@ -116,6 +117,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--careers-test":"careers",
 	"--markets-test":"markets",
 	"--land-test":"land","--apartments-test":"apartments","--cutaway-test":"cutaway","--household-test":"household","--household-tour":"household_tour",
 	"--planet-test":"stars","--cloud-test":"cloud",
@@ -202,6 +204,7 @@ func _ready():
 	ties.restore(cfg)
 	household.restore(cfg)
 	household.sync(self)
+	commute.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
 	last_xp=planet.xp()
@@ -610,7 +613,7 @@ func agree(i,price,length):
 	return true
 
 func dawn():
-	var paid=leases.collect(day,tenants)+layout.Flats.rent(layout.plots,day)
+	var paid=leases.collect(day,tenants)+layout.Flats.rent(layout.plots,day,town.money)
 	if paid>0:
 		town.log_entry(day,"公寓租金    +%d"%paid)
 		coins+=paid
@@ -624,15 +627,17 @@ func advance_clock(hours):
 	while left>0.:
 		var before=hour
 		var elapsed=minf(left,floor(before)+1.-before)
+		commute.advance(self,elapsed)
 		coins+=town.advance(elapsed,day)
 		hour+=elapsed
 		left-=elapsed
 		if floor(hour)>floor(before):
-			if hour==8. and town.money.morning(self): settled=true
+			if hour==8. and town.money.morning(self,false,true): settled=true
 			var paid=town.money.shop(self,int(hour))
 			if paid>0:
 				coins+=paid
 				settled=true
+		commute.dispatch(self,int(hour) if floor(hour)>floor(before) else -1)
 		if before<6. and hour>=6.:
 			dawn()
 			settled=true
@@ -689,6 +694,8 @@ func save():
 	friends.write(cfg)
 	ties.write(cfg)
 	household.write(cfg)
+	commute.refresh(self)
+	commute.write(cfg)
 	planet.write(cfg)
 	cfg.set_value("home","muted",chimes.muted)
 	cfg.set_value("home","economy",economy)

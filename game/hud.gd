@@ -152,7 +152,7 @@ func _draw():
 			var going=g.outing.actor
 			var where=g.screen(going,2.6)
 			if where.y>148 and where.y<685:
-				button("findTenant",clampf(where.x-121.,28.,1171.),where.y-28,241,43,going.NAMES[going.idx]+"在"+g.town.SHOPS[g.outing.store]+"  ›",TEAL,WHITE,17)
+				button("findTenant",clampf(where.x-121.,28.,1171.),where.y-28,241,43,going.NAMES[going.idx]+"在"+g.outing.place.title(g.outing.store)+"  ›",TEAL,WHITE,17)
 		for pet in g.pets:
 			if "journal" in pet and pet.journal.remaining>0. and pet.action!=2 and not g.visit and not g.dragging and pet.affection<=0.:
 				var tip_pos=g.screen(pet,3.06+pet.seated*.57)

@@ -4,18 +4,19 @@ extends RefCounted
 # Copies have their own footprint. Optional fourth field stores a guest, branch ID or apartment units.
 const Flats=preload("res://game/apartments.gd")
 const APARTMENT=Flats.KIND
+const STORES=[1,2,3,27,28,29]
 const REGIONS=["雪松森林","珊瑚海","云上花园"]
 const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
 	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
 	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
-	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓"]
+	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店"]
 # Width and height of the painted silhouette, in map coordinates.
 const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
 	Vector2(43,81),Vector2(81,62),Vector2(164,123),Vector2(182,138),
 	Vector2(103,106),Vector2(96,88),Vector2(85,92),Vector2(191,192),Vector2(150,91),
 	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
-	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284)]
+	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284),Vector2(218,225),Vector2(222,230),Vector2(222,216)]
 const ROAD=22
 const LIFT=25
 const LIMIT=1260
@@ -91,7 +92,7 @@ func restore(cfg):
 		if i<4 and item[0]!=i: return
 		if item[0]==APARTMENT:
 			if item.size()!=4 or not Flats.valid(item[3],residents,cfg.has_section("postcard")): return
-		elif i>=4 and item[0] in [1,2,3] and item.size()==4:
+		elif i>=4 and item[0] in STORES and item.size()==4:
 			if not item[3] is int or item[3]<1 or item[3]>100000000 or ids.has(item[3]): return
 			ids[item[3]]=true
 		elif item.size()==4 and (i<4 or item[0]!=0 or not item[3] is int or item[3]<0 or item[3]>=9): return
@@ -107,7 +108,7 @@ func restore(cfg):
 	next_branch=1
 	for id in ids: next_branch=maxi(next_branch,id+1)
 	for j in range(4,plots.size()):
-		if plots[j][0] in [1,2,3] and plots[j].size()==3:
+		if plots[j][0] in STORES and plots[j].size()==3:
 			plots[j].append(next_branch)
 			next_branch+=1
 	zone=clampi(int(cfg.get_value("world","zone",0)),0,2)
@@ -115,7 +116,7 @@ func restore(cfg):
 	redo_stack.clear()
 
 static func building(kind):
-	return kind<4 or kind in [16,18,21,LIFT,APARTMENT]
+	return kind in STORES or kind==0 or kind in [16,18,21,LIFT,APARTMENT]
 
 static func bounds(kind,p):
 	var size=SIZE[kind]
@@ -199,7 +200,7 @@ func put(kind,p,index=-1,remember=true):
 	var before=plots.duplicate()
 	var item=[kind,zone,p]
 	if index>=0 and plots[index].size()==4: item.append(plots[index][3])
-	if kind in [1,2,3] and index<0:
+	if kind in STORES and index<0:
 		item.append(next_branch)
 		next_branch+=1
 	if kind==APARTMENT and index<0: item.append([Flats.empty(zone)])
@@ -218,7 +219,7 @@ func put(kind,p,index=-1,remember=true):
 
 func remove(index,remember=true):
 	if index<4 or index>=plots.size(): return false
-	if plots[index][0] in [1,2,3] and branches.has(plots[index][3]): return false
+	if plots[index][0] in STORES and branches.has(plots[index][3]): return false
 	if plots[index][0]==APARTMENT and Flats.occupied(plots[index][3]): return false
 	var before=plots.duplicate()
 	if plots[index][0]==LIFT:

@@ -138,3 +138,28 @@ test('branch receipts affect rankings but remain private, employees work one shi
   state.world.plots.push([2,1,[550,570],7])
   assert.throws(()=>inspect(state),/invalid_save/)
 })
+
+
+test('new stores and private career records survive a visit without leaking finances or routes',()=>{
+  const state=structuredClone(save)
+  const zeros=Array(9).fill(0)
+  state.world.plots.push([27,2,[420,440],7])
+  const jobs=state.careers={
+    training:Array.from({length:9},()=>Array(6).fill(0)),
+    rent_paid:[12,...zeros.slice(1)],aid:[28,...zeros.slice(1)],
+    chairs:zeros,last_item:Array(9).fill(-1),routes:[[0,[7,0],false,.5]]
+  }
+  jobs.training[0][3]=8.5
+  assert.throws(()=>inspect(state),/invalid_save/)
+  state.payroll.worker=[-1,-1,-1]
+  state.commerce={earned:[32,...zeros.slice(1)],spent:zeros,last_day:zeros,daily:[false,false,false],
+    local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  const {view}=inspect(state)
+  assert.deepEqual(view.plots.at(-1),[27,2,420,440,7])
+  assert.doesNotMatch(JSON.stringify(view),/careers|training|routes|rent_paid|aid|chairs|last_item/)
+  for(const patch of [{rent_paid:[33,...zeros.slice(1)]},{training:[[]]},
+    {routes:[[0,[7,1],false,.4]]},{routes:[[0,[7,0],true,1]]},{routes:[...jobs.routes,...jobs.routes]}]) {
+    state.careers={...jobs,...patch}
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+})
