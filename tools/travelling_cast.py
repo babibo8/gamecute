@@ -4,6 +4,7 @@ from math import sin, cos, pi, tau
 from pathlib import Path
 import bpy
 import meadow
+import wildlife
 import crafts
 import nest
 import hospitality
@@ -19,7 +20,7 @@ LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12, **crafts.LEN
 
 def body(r,i,actor):
     extra=actor>=9
-    color=meadow.COAT[actor-9] if extra else FUR[i]
+    color=wildlife.COAT[(actor-15)//3] if actor>=15 else meadow.COAT[actor-9] if extra else FUR[i]
     paws=meadow.INK if actor==9 else '754029' if actor==10 else color
     r.coat=color
     r.ear=lambda side:None
@@ -34,6 +35,7 @@ def body(r,i,actor):
     # Dye the muzzle and forehead before emitting the same vertex colours on hair.
     def tint(x,y,z,c):
         front=ramp(z*4)
+        if actor>=15: return wildlife.dye(actor,x,y,z,c)
         if extra: return meadow.markings(actor,x,y,z,c)
         if i in [0,2,7,8]:
             d=(x/.34)**2+((y+.19)/.205)**2
@@ -54,7 +56,8 @@ def body(r,i,actor):
             foot='fc9327' if i in (6,7) else paws
             o(side+'Foot',(0,0,0),(.234,.17,.29),foot,fur=.023)
     if i in (3,4,5):
-        if extra: meadow.water(r,actor,color)
+        if actor>=15: wildlife.details(r,actor,color)
+        elif extra: meadow.water(r,actor,color)
         else: ocean(r,i)
     else:
         o('Core',(0,.716,0),(.595,.62,.54),color,fur=.024,taper=-.14,n=48,m=32)
@@ -64,7 +67,8 @@ def body(r,i,actor):
             o(side+'Arm',(0,-.215,.055),(.174,.346,.19),paws,fur=.024)
             for j in [-1,0,1]:
                 o(side+'Arm',(.064*j,-.41,.19),(.055,.061,.042),paws,fur=.013)
-        if extra and i<3: meadow.land(r,actor)
+        if actor>=15: wildlife.details(r,actor,color)
+        elif extra and i<3: meadow.land(r,actor)
         elif extra: meadow.sky(r,actor,color)
         elif i<3: forest(r,i)
         else: cloud(r,i)
@@ -111,10 +115,12 @@ def forest(r,i):
 
 def bake(scene,cam,args,obj,light,Studio,emit):
     actor=args.traveller
-    i=meadow.RIG[actor-9] if actor>=9 else actor
+    wild=actor>=15
+    species,age=divmod(actor-15,3)
+    i=wildlife.RIG[species] if wild else meadow.RIG[actor-9] if actor>=9 else actor
     r=Studio(0)
     r.grooms=defaultdict(list)
-    r.rng=np.random.default_rng(912+actor)
+    r.rng=np.random.default_rng(912+actor-age if wild else 912+actor)
     body(r,i,actor)
     paw=meadow.INK if actor==9 else '754029' if actor==10 else r.coat
     # The forepaw tucks inside the sleeve in the relaxed pose.
@@ -126,6 +132,7 @@ def bake(scene,cam,args,obj,light,Studio,emit):
     root=obj('Body pivot')
     marine=i in (3,4,5)
     head=obj('Neck',parent=root,pos=(0,1.715,.038))
+    if wild: head.scale=(1.105-.0525*age,)*3
     pivots={'Core':root,'Head':head,'Eyes':head,'Cheer':head,'Doze':head}
     joints={}
     def joint(name,parent,xyz):
@@ -158,12 +165,17 @@ def bake(scene,cam,args,obj,light,Studio,emit):
         cam.data.ortho_scale=4.32 if clip in ('roll','tuck') else SCALE[i]
         cam.location.x=-.19 if clip=='roll' else 0.
         cam.location.z=(1.43 if clip in ('roll','tuck') else cy)+.92
+        if wild: cam.data.ortho_scale=wildlife.SCALE[species]
         n=LENGTH[clip]
         for j in args.pick if args.pick is not None else range(n):
             file=Path(args.out)/str(actor)/clip/f'{j:02}.png'
             if file.exists() and not args.force: continue
             file.parent.mkdir(parents=True,exist_ok=True)
             pose(i,root,head,joints,clip,j,n,bench)
+            if wild:
+                head.location.z-=.094*(2-age)
+                if clip=='move' and species==1:
+                    root.location.z+=.111*(1.-cos(tau*j/n))
             # Hair curves are siblings of their fabric mesh. Hide them together,
             # even when all prop sets are rendered in one invocation.
             for name in r.grooms:
