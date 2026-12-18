@@ -265,6 +265,10 @@ def pose(i,root,head,joints,clip,j,n,bench):
             foot.location.z=.189+.045*k*wave
             foot.location.y=-.115
             foot.rotation_euler.x=.35*k*wave
+            if clip in ('sit','taste'):
+                foot.location.y=-.512
+                foot.location.z=.314+.034*sin(t*tau+k*.5)
+                foot.rotation_euler.x=.87
             if walk:
                 # Swing through, then plant and travel back at a constant rate.
                 phase=(j/n+(.5 if k==1 else 0.))%1.
