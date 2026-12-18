@@ -1,0 +1,90 @@
+"""Hotel props share the pose sample with the paws, including wheel contacts."""
+from math import pi, tau, sin, cos
+import bpy
+from mathutils import Vector
+import numpy as np
+from crafts import box
+from sculpt import vec
+
+LENGTH = dict(roll=16, checkin=12, tuck=12)
+GOLD='ffbc4d'
+
+class Hotel:
+    def __init__(self,r,i,clips,obj,pivots):
+        self.parts={}
+        def node(name):
+            self.parts[name]=pivots[name]=obj(name+' anchor')
+        if 'roll' in clips:
+            node('case')
+            hue=['a94727','387d77','b04254'][i%3]
+            box(r,'case',(0,.46,0),(.408,.335,.22),hue)
+            box(r,'case',(0,.536,0),(.413,.029,.225),'602b22')
+            for side in (-1,1):
+                box(r,'case',(.258*side,.461,0),(.039,.338,.226),'6a3021')
+                box(r,'case',(.258*side,.534,.222),(.068,.089,.022),GOLD)
+                box(r,'case',(.258*side,.548,.245),(.032,.052,.016),'71361e')
+                wheel='roller'+str(side)
+                node(wheel)
+                r.oval(wheel,(0,0,0),(.101,.101,.067),'4d2622')
+                r.oval(wheel,(0,0,.057),(.063,.063,.02),GOLD)
+                r.oval(wheel,(.035,0,.078),(.016,.016,.014),'734130')
+            r.oval('case',(0,.336,.22),(.115,.115,.021),'ffdf97')
+            r.oval('case',(0,.309,.243),(.045,.035,.017),hue)
+            for x in (-.053,0,.053): r.oval('case',(x,.37-.3*abs(x),.244),(.021,.023,.017),hue)
+            node('handle')
+            box(r,'handle',(.5,0,0),(.5,.026,.026),GOLD)
+        if 'checkin' in clips:
+            node('key')
+            a=np.linspace(0,tau,42)
+            r.tube('key',vec(.16*np.sin(a),.16*np.cos(a),a*0),.041,GOLD)
+            box(r,'key',(.3,0,0),(.18,.03,.03),GOLD)
+            for x in (.371,.452): box(r,'key',(x,-.05,0),(.025,.07,.03),GOLD)
+            r.oval('key',(-.146,-.02,0),(.094,.106,.045),'b83439')
+        if 'tuck' in clips:
+            node('quilt')
+            box(r,'quilt',(.638,0,0),(.644,.57,.78),['388c83','d95953','8565bc'][i%3])
+            box(r,'quilt',(.043,0,0),(.113,.593,.808),'fff2d6')
+            for x in [.19,1.1]:
+                box(r,'quilt',(x,0,0),(.022,.58,.789),'ffc962')
+            for j in range(3):
+                for k in range(3):
+                    r.oval('quilt',(.38+j*.26,.248*(k-1),.775),(.059,.066,.022),'ffe1ab')
+    def pose(self,i,clip,a,t,head,root):
+        wanted={'roll':['case','roller1','roller-1','handle'],'checkin':['key'],'tuck':['quilt']}.get(clip,[])
+        for key in self.parts: bpy.data.objects[key].hide_render=key not in wanted
+        if clip=='roll':
+            marine=i in (3,4,5)
+            root.location.x=.12
+            head.rotation_euler.z=-.24+.059*sin(a)
+            grip=Vector((-.747,.157 if not marine else -.087,.982 if marine else .782))
+            hand=root.location+root.rotation_euler.to_matrix()@grip
+            case=Vector((-1.14,-.687,0.))
+            self.parts['case'].location=case
+            for side in (-1,1):
+                wheel=self.parts['roller'+str(side)]
+                wheel.location=case+Vector((.277*side,-.132,.098))
+                wheel.rotation_euler.y=a*1.5
+            rod=self.parts['handle']
+            rod.location=case+Vector((.208,0,.726))
+            d=hand-rod.location
+            rod.rotation_euler=Vector((1,0,0)).rotation_difference(d).to_euler()
+            rod.scale.x=d.length
+            return [grip,None],1.
+        if clip=='checkin':
+            lift=.5-.5*cos(tau*t)
+            head.rotation_euler=(.12+.11*lift,-.09*lift,.15*lift)
+            grip=Vector((.445+.24*lift,-.597,.76+.246*lift))
+            key=self.parts['key']
+            key.location=grip+Vector((.018,-.147,.0))
+            key.rotation_euler=(0,.79-.49*lift,.04)
+            return [Vector((-.427,-.492,.674)),grip],1.-sin(pi*t)**32
+        if clip=='tuck':
+            breath=.5-.5*cos(a)
+            root.rotation_euler=(.03,-1.43,.1)
+            root.location=(1.006,.02,1.06)
+            head.rotation_euler=(.036,.13+.023*breath,-.058)
+            head.location.z-=.155
+            bed=self.parts['quilt']
+            bed.location=(.21,-.49,1.18+.033*breath)
+            return [Vector((k*.409,-.706,1.077)) for k in (-1,1)],0.
+        return None,1.

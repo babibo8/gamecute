@@ -5,6 +5,7 @@ from pathlib import Path
 import bpy
 import crafts
 import nest
+import hospitality
 import numpy as np
 from mathutils import Vector
 from sculpt import vec, mix, ramp, rings
@@ -12,7 +13,7 @@ from sculpt import vec, mix, ramp, rings
 FUR = ['b56b3d','ffe0b3','d97731','ffadae','7eb9ec','fff5ed','ffd151','fff1e5','89d8af']
 CREAM, GOLD = 'fff1da','ffbf46'
 PARTS = [(-1,'L'),(1,'R')]
-LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12, **crafts.LENGTH, **nest.LENGTH)
+LENGTH = dict(idle=10, blink=3, cheer=17, work=21, turn=5, move=12, **crafts.LENGTH, **nest.LENGTH, **hospitality.LENGTH)
 
 
 def body(r,i):
@@ -130,6 +131,7 @@ def bake(scene,cam,args,obj,light,Studio,emit):
         joint(s+'Foot',root,(k*.269,.189,.115))
     bench=crafts.Bench(r,i,SCALE[i],args.clips or LENGTH,obj,pivots)
     bench.evening=nest.Evening(r,i,args.clips or LENGTH,obj,pivots,root)
+    bench.hotel=hospitality.Hotel(r,i,args.clips or LENGTH,obj,pivots)
     emit(r,pivots)
     scene.render.use_persistent_data=True
     scene.cycles.use_animated_seed=False
@@ -141,6 +143,9 @@ def bake(scene,cam,args,obj,light,Studio,emit):
     light('Bounce',(-.24,-1.35,2.05),108,(1.,.694,.503),3.1)
     if args.blend: bpy.ops.wm.save_as_mainfile(filepath=str(Path(args.blend).absolute()),compress=True)
     for clip in (args.clips or LENGTH):
+        cam.data.ortho_scale=4.32 if clip in ('roll','tuck') else SCALE[i]
+        cam.location.x=-.19 if clip=='roll' else 0.
+        cam.location.z=(1.43 if clip in ('roll','tuck') else cy)+.92
         n=LENGTH[clip]
         for j in args.pick if args.pick is not None else range(n):
             file=Path(args.out)/str(i)/clip/f'{j:02}.png'
@@ -217,7 +222,7 @@ def gesture(i,k,s,joints,reach,lift,joy,flutter,lead,hands):
 
 
 def pose(i,root,head,joints,clip,j,n,bench):
-    move=clip=='move'
+    move=clip in ('move','roll')
     u=.5-.5*cos(pi*j/(n-1))
     a=tau*j/n
     walk=move and i<3
@@ -243,6 +248,10 @@ def pose(i,root,head,joints,clip,j,n,bench):
     hands=bench.pose(clip,j/n if clip in ('knead','brew','stir','polish') else t,head)
     # Close about the eye line; the lids meet in an embroidered arc.
     resting,opening=bench.evening.pose(i,clip,t,head,root)
+    if clip in hospitality.LENGTH:
+        resting,opening=bench.hotel.pose(i,clip,a,t,head,root)
+    else:
+        bench.hotel.pose(i,clip,a,t,head,root)
     if resting: hands=resting
     blinking=clip=='blink'
     aperture=(.43,.0,.62)[j] if blinking else opening
@@ -293,7 +302,10 @@ def pose(i,root,head,joints,clip,j,n,bench):
         if s+'Wing' in joints:
             wing=joints[s+'Wing']
             wing.rotation_euler=(.14,k*(-.26+.52*wave+.283*idle+joy*(.12+.56*flutter)),-k*(.22+.23*joy))
-        gesture(i,k,s,joints,reach,lift,joy,flutter,lead,hands)
+        if clip=='roll' and k>0:
+            gesture(i,k,s,joints,0.,0.,0.,0.,False,None)
+        else:
+            gesture(i,k,s,joints,reach,lift,joy,flutter,lead,hands)
     if 'Tail' in joints:
         tail=joints['Tail']
         tail.rotation_euler=(.159*wave,.206*wave-.135*idle-.25*happy,.35*wave-.16*idle+1.81*turn)
