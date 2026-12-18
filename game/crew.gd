@@ -2,7 +2,7 @@ extends RefCounted
 
 # Pre-rendered Cycles poses. Use distance to drive planted feet, and elapsed
 # time for strokes, ear movements and the anticipation of a jump.
-const COUNTS={"soak":18,"roll":16,"checkin":12,"tuck":12,"sit":12,"taste":16,"link":10,"cuddle":12,"sip":18,"book":18,"nap":14,"idle":10,"blink":3,"cheer":17,"work":21,"turn":5,"move":12,"knead":16,"arrange":18,"shelve":18,"brew":16,"stir":16,"polish":16}
+const COUNTS={"lantern":20,"soak":18,"roll":16,"checkin":12,"tuck":12,"sit":12,"taste":16,"link":10,"cuddle":12,"sip":18,"book":18,"nap":14,"idle":10,"blink":3,"cheer":17,"work":21,"turn":5,"move":12,"knead":16,"arrange":18,"shelve":18,"brew":16,"stir":16,"polish":16}
 const TEMPO=[.92,1.02,1.19,1.05,.79,.97,1.29,.94,1.12]
 const FEET=[.908,.886,.852,.733,.728,.74,.87,.87,.867]
 # Compensate the camera framing used for wide tails, keeping the root on
@@ -28,7 +28,7 @@ static func craft(i,job,remaining):
 static func frame(i,clip,index):
 	var key="%d/%s"%[i,clip]
 	if not cache.has(key):
-		if clip in CRAFTS or clip in ["soak","roll","checkin","tuck","book","nap","sip","sit","taste","link","cuddle"]:
+		if clip in CRAFTS or clip in ["lantern","soak","roll","checkin","tuck","book","nap","sip","sit","taste","link","cuddle"]:
 			if loaded_crafts.size()>=12: cache.erase(loaded_crafts.pop_front())
 			loaded_crafts.append(key)
 		var sequence=[]

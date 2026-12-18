@@ -97,7 +97,7 @@ func check_cast(actors=range(9)):
 		for clip in ui.Crew.COUNTS:
 			for k in ui.Crew.COUNTS[clip]:
 				var frame=ui.Crew.frame(actor,clip,k)
-				var size=384 if clip in ["soak","sit","link","taste","cuddle","roll","tuck","checkin"] else 352
+				var size=384 if clip in ["lantern","soak","sit","link","taste","cuddle","roll","tuck","checkin"] else 352
 				check(frame and frame.get_width()==size and frame.get_height()==size,"frame %d/%s/%d"%[actor,clip,k])
 		var store=actor%3
 		g.town=g.Town.new()

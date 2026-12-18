@@ -6,7 +6,7 @@ import numpy as np
 from crafts import box
 from sculpt import vec
 
-LENGTH = dict(soak=18, roll=16, checkin=12, tuck=12)
+LENGTH = dict(lantern=20, soak=18, roll=16, checkin=12, tuck=12)
 GOLD='ffbc4d'
 
 class Hotel:
@@ -14,6 +14,17 @@ class Hotel:
         self.parts={}
         def node(name):
             self.parts[name]=pivots[name]=obj(name+' anchor')
+        if 'lantern' in clips:
+            node('lantern')
+            a=np.linspace(0,tau,36)
+            r.tube('lantern',vec(.139*np.sin(a),.143*np.cos(a)-.142,a*0),.022,GOLD)
+            r.oval('lantern',(0,-.474,0),(.256,.233,.235),'ff522b',fur=.009)
+            for y in (-.275,-.678):
+                r.oval('lantern',(0,y,0),(.165,.048,.152),GOLD)
+            for x in (-.152,0.,.152):
+                r.oval('lantern',(x,-.47,.153-.37*abs(x)),(.073,.193,.095),'ffae31')
+            r.oval('lantern',(0,-.473,.246),(.083,.095,.022),'fff3a8')
+            r.oval('lantern',(0,-.776,0),(.047,.093,.042),'d82b2b')
         if 'roll' in clips:
             node('case')
             hue=['a94727','387d77','b04254'][i%3]
@@ -63,8 +74,17 @@ class Hotel:
                     point=cloth(x,1.12+.412*k)
                     r.oval('quilt',point,(.046,.046,.039),'ffe1ab')
     def pose(self,i,clip,a,t,head,root):
-        wanted={'roll':['case','roller1','roller-1','handle'],'checkin':['key'],'tuck':['quilt']}.get(clip,[])
+        wanted={'lantern':['lantern'],'roll':['case','roller1','roller-1','handle'],'checkin':['key'],'tuck':['quilt']}.get(clip,[])
         for key in self.parts: bpy.data.objects[key].hide_render=key not in wanted
+        if clip=='lantern':
+            # One beat for the shoulder, the lantern pendulum follows the wrist.
+            rise=.5-.5*cos(a)
+            head.rotation_euler=(.16-.125*rise,.139*sin(a-.5),.18+.094*rise)
+            grip=Vector((.677+.106*sin(a),-.635,1.028+.214*rise))
+            lamp=self.parts['lantern']
+            lamp.location=grip+Vector((.02,-.096,0))
+            lamp.rotation_euler=(0,.226*sin(a-.75),0.)
+            return [Vector((-.503,-.539,.88+.072*sin(a))),grip],max(0.,min(1.,(cos(a)+.882)*6.))
         if clip=='soak':
             # Sink gently into the water, with a half-beat delay in the head.
             relax=.5-.5*cos(a)
