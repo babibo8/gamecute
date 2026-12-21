@@ -294,7 +294,12 @@ func _draw():
 		var hi=target("item"+str(k),x,699,115,83)
 		rect(x,699,115,83,16,TEAL if active else (Color("ffdda3") if hi else Color("f7e2c2")))
 		var fg=WHITE if active else INK
-		draw_texture_rect_region(ICONS,Rect2(x+28,700,59,59),Rect2(k*192,0,192,192))
+		if floor_room.painted.has(k):
+			var piece=floor_room.painted[k]
+			var dim=floor_room.dimensions(k)
+			dim*=59./maxf(dim.x,dim.y)
+			draw_texture_rect_region(piece.texture,Rect2(Vector2(x+57,730)-dim*.5,dim),piece.region_rect)
+		else: draw_texture_rect_region(ICONS,Rect2(x+28,700,59,59),Rect2(k*192,0,192,192))
 		word(x,767,115,Plan.NAMES[k],17,fg)
 		if draft[k]==null:
 			dot(x+96,716,11,CORAL if k<4 else WHITE)

@@ -173,10 +173,7 @@ func build_cutaway():
 		room.clock_source=g
 		room.position.y=j*Suite.HEIGHT
 		room.build(row[Flats.STYLE],row[Flats.STYLE],z)
-		room.windowsill.texture=LAND[z]
-		var pane=LAND[z].get_size()
-		room.windowsill.region_rect=Rect2(0,0,pane.y*.89,pane.y)
-		room.windowsill.pixel_size=3.08/pane.y
+		room.window_scene(LAND[z])
 		room.daylight=g.rooms[0].daylight
 		room.decorate(row[0],row[0])
 		room.plan.spots=Flats.furniture(row)

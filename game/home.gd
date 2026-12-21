@@ -128,7 +128,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community","--chapters-test":"chapters","--cedar-test":"cedar",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community","--chapters-test":"chapters","--cedar-test":"cedar", "--loft-test":"loft",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -307,7 +307,7 @@ func update_home():
 	for i in rooms.size(): rooms[i].grow_home(layout.home_level,roof if i==0 else null,0,self)
 
 func framing():
-	return maxf([11.34,13.85,16.7][layout.home_level],7.04*floors+3.29+4.46*int(layout.home_level==2))
+	return maxf([11.98,13.85,16.7][layout.home_level],7.04*floors+3.29+4.46*int(layout.home_level==2))
 
 func frame(dt):
 	var h=framing()
@@ -317,7 +317,7 @@ func frame(dt):
 		if visit and visit.includes(follow): focus_x=rooms[visit.host.idx].plan.together()
 		pan=Vector2(focus_x,pet.position.y+1.07-H*floors*.5+.72*pet.rest-1.82*int(layout.home_level==2))
 		confine()
-	var target=Vector3(0,H*floors*.5+.46+1.82*int(layout.home_level==2),0)+Vector3(pan.x,pan.y,0)
+	var target=Vector3(0,H*floors*.5+.74+1.82*int(layout.home_level==2),0)+Vector3(pan.x,pan.y,0)
 	var blend=1.-exp(-dt*9.)
 	camera.size=lerpf(camera.size,h/zoom,blend)
 	camera.position=camera.position.lerp(target+camera.basis.z*29.,blend)
@@ -392,7 +392,7 @@ func hit(p):
 	var x=v.x
 	var y=v.y-i*H
 	if resident_at(v)>=0: return "pet"
-	if y>3.76 and (absf(x+5.12)<.84 or absf(x-4.33)<.84): return "light"
+	if y>3.51 and (absf(absf(x)-6.12)<.67 or absf(x+5.12)<.84 or absf(x-4.33)<.84): return "light"
 	return rooms[i].activity_at(x,y)
 
 func furnishing_changed(i):
