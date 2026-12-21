@@ -30,9 +30,9 @@ var gift_index=0
 func bar():
 	super.bar()
 	if g.visiting or g.building or watch_id>=0: return
-	if compact and not g.social.posts and not g.social.letters: return
+	if compact and not shortcuts: return
 	var n=g.social.unseen+g.social.pending(g.day)
-	button("moments",26,414 if g.trains.unlocked(g) else 354,174,49,"朋友圈"+("   %d"%n if n else "   ›"),BERRY,WHITE,19)
+	button("moments",26,(474 if g.trains.unlocked(g) else 354) if compact else (414 if g.trains.unlocked(g) else 354),174,49,"朋友圈"+("   %d"%n if n else "   ›"),BERRY,WHITE,19)
 
 func letter():
 	super.letter()

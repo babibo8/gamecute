@@ -22,7 +22,7 @@ func run(home):
 	g.set_process_input(false)
 	g.save_path=g.galaxy.root+"_welcome.cfg"
 	await snap("start")
-	check(ui.compact and ui.buttons.size()==7 and ui.buttons.has("story"),"quiet start")
+	check(ui.compact and ui.buttons.size()==8 and ui.buttons.has("world") and ui.buttons.has("story"),"quiet start")
 	await tap(g.screen(g.guest,1.))
 	check(ui.panel==ui.PLAN,"tap guest")
 	await button("close")

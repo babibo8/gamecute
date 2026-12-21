@@ -25,8 +25,8 @@ var city_clock=0.
 
 func bar():
 	super.bar()
-	if not g.visiting and not g.building and watch_id<0 and (not compact or g.tenants>=3):
-		button("cityOpen",26,295 if g.trains.unlocked(g) else 235,174,48,"城市旅游  ›",HUE[(g.day-1)%3],WHITE,19)
+	if not g.visiting and not g.building and watch_id<0 and (not compact or shortcuts):
+		button("cityOpen",26,(354 if g.trains.unlocked(g) else 295) if compact else (295 if g.trains.unlocked(g) else 235),174,48,"城市旅游  ›",HUE[(g.day-1)%3],WHITE,19)
 
 func dialog():
 	super.dialog()

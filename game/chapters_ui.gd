@@ -46,6 +46,12 @@ func open_chapter(n):
 	street_reply=""
 
 func act(id):
+	if not g.visiting and id=="lifeFromMap":
+		overlay=""
+		street_open(5)
+		choose_hero(passenger)
+		open_chapter(1 if g.ties.circle(passenger) else 0)
+		return
 	if not g.visiting and watch_id<0 and panel==STREET:
 		if id=="chatFind" and selected_chat and selected_chat[3] in [Community.CHAPTER,Community.REVIEW]:
 			street_open(5)

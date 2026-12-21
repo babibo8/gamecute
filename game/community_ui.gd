@@ -39,7 +39,7 @@ func bar():
 	if g.visiting or g.building or watch_id>=0: return
 	var n=g.community.unread()
 	if compact and not g.community.messages: return
-	button("streetPhone",26,474 if compact else 535,174,49,"精灵手机"+("  ·  %d"%n if n else "  ›"),MOSS,WHITE,18)
+	button("streetPhone",26,535 if not compact or shortcuts else 299,174,49,"精灵手机"+("  ·  %d"%n if n else "  ›"),MOSS,WHITE,18)
 
 func dialog():
 	super.dialog()

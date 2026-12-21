@@ -2,6 +2,7 @@ extends "res://game/ecology_ui.gd"
 
 const PLAN="加盖方案"
 var compact=false
+var shortcuts=false
 var awaiting_rent=false
 var receipt=[]
 var show_terms_after_build=false
@@ -53,6 +54,10 @@ func bar():
 		word(1138,51,94,str(g.coins),23)
 		button("toggleHome",1256,25,156,50,"全部功能",FACE,INK,19)
 		if not g.building:
+			button("world",898,25,170,49,"世界地图  ›",TEAL,WHITE,19)
+			if g.tenants>=3 or g.social.posts or g.social.letters or g.trains.unlocked(g):
+				var count=g.social.unseen+g.social.pending(g.day)+g.journey.unread()
+				button("shortcutToggle",26,238,174,48,"收起动态" if shortcuts else "邻里动态"+("  ·  %d"%count if count else "  ›"),TEAL,WHITE,18)
 			draw_next_step()
 			button("view",29,722,127,46,"近看" if g.zoom<1.01 else "全景",FACE,INK,18)
 			button("hide",1287,722,125,46,"沉浸",FACE,INK,18)
@@ -87,7 +92,7 @@ func draw_next_step():
 	elif i<3:
 		portrait=true
 		title=g.Spirit.NAMES[i]+"想住进"+("二楼" if i==1 else "三楼")
-		desc="想住 %d 天，愿意每天付 %d 金币"%[Lease.PREFERRED[i],Lease.BASE[i]]
+		desc="住 %d 天 · 日租 %d · 点门口的精灵洽谈"%[Lease.PREFERRED[i],Lease.BASE[i]]
 		action="看看加盖方案" if i==g.floors else "商量租约"
 	elif g.layout.home_level or g.layout.plots.any(func(plot):return Flats.residential(plot)):
 		var vacant=0
@@ -96,7 +101,7 @@ func draw_next_step():
 				for unit in plot[3]:
 					if unit[1]<0: vacant+=1
 		title="还有 %d 间空房"%vacant if vacant else "所有房间都住满啦"
-		desc="发公告，让精灵来申请入住。" if vacant else "可以去街区看看大家的生活。"
+		desc="发公告，让精灵来申请入住。" if vacant else "点地图上的精灵，去它家里坐坐。"
 		command="招租" if vacant else "街区"
 		action="查看公告" if vacant else "去街区"
 	else:
@@ -158,6 +163,9 @@ func act(id):
 		super.act(id)
 		return
 	if g.building or g.skipping(): return
+	if id=="shortcutToggle":
+		shortcuts=not shortcuts
+		return
 	if id=="toggleHome":
 		compact=not compact
 		receipt.clear()

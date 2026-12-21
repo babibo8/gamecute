@@ -23,12 +23,12 @@ var journal_time=0.
 
 func bar():
 	super.bar()
-	if g.visiting or g.building or watch_id>=0 or not g.trains.unlocked(g): return
+	if (compact and not shortcuts) or g.visiting or g.building or watch_id>=0 or not g.trains.unlocked(g): return
 	var n=g.journey.unread()
 	var label="旅行手帐  ›"
 	if n>0: label="明信片   "+str(n)
 	if g.journey.active()>=0: label="结伴旅行中  ›"
-	button("tripJournal",26,354,174,49,label,POST_RED,WHITE,18)
+	button("tripJournal",26,414 if compact else 354,174,49,label,POST_RED,WHITE,18)
 
 func letter():
 	super.letter()

@@ -14,8 +14,8 @@ var line_confirm=false
 
 func bar():
 	super.bar()
-	if g.trains.unlocked(g) and not g.building and watch_id<0:
-		button("lineOpen",26,235,174,48,"鲸歌铁路局  ›",TEAL,WHITE,18)
+	if (not compact or shortcuts) and g.trains.unlocked(g) and not g.building and watch_id<0:
+		button("lineOpen",26,295 if compact else 235,174,48,"鲸歌铁路局  ›",TEAL,WHITE,18)
 
 func dialog():
 	super.dialog()

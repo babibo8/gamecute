@@ -87,7 +87,12 @@ func run(home):
 	check(m.plots.size()==original.size(),"undo whole stroke")
 	await button("design")
 	await shot("relocate")
+	var original_pos=m.plots[1][2]
 	await drag(Vector2(708,266),Vector2(763,241))
+	check(m.plots[1][2]==original_pos,"exploring cannot move shops")
+	await button("design")
+	await drag(Vector2(708,266),Vector2(763,241))
+	await button("design")
 	check(m.plots[1][2].is_equal_approx(Vector2(766,332)),"drag")
 	await button("closer")
 	await shot("zoom")

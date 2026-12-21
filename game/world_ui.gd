@@ -45,6 +45,7 @@ var map_camera=[]
 var navigator=Rect2()
 var destination_plot=-1
 var fresh_drop=null
+var lot_point=null
 
 func bar():
 	super.bar()
@@ -73,6 +74,7 @@ func open_world():
 	g.dragging=false
 
 func clear_tool():
+	lot_point=null
 	fresh_drop=null
 	tool=-1
 	moving=-1
@@ -137,6 +139,7 @@ func zoom_map(at_point,factor):
 	limit_view()
 
 func region(z):
+	lot_point=null
 	g.layout.zone=z
 	if tool==Layout.LIFT and moving>=0: moving=g.layout.station(z,g.layout.station_number(moving))
 	reset_map()
@@ -177,6 +180,30 @@ func act(id):
 				resume_view()
 				return
 		super.act(id)
+		return
+	if id.begins_with("lot"):
+		if lot_point==null: return
+		var point=lot_point
+		clear_tool()
+		if id=="lotBack": return
+		editing=true
+		folded=true
+		relocate=false
+		tool=int(id.trim_prefix("lot"))
+		if Layout.road(tool):
+			stroke_last=point
+			before_stroke=g.layout.plots.duplicate()
+			dab(point)
+			gesture="painting"
+			finish_stroke()
+			notify("沿地面拖动继续铺路，右键收笔")
+		else:
+			var anchor=point.snapped(Vector2(2,2))
+			if g.layout.blocked(tool,anchor)=="":
+				place_item(screen_point(anchor))
+				clear_tool()
+				notify("已放置，拖动调整位置或点撤销")
+			else: notify("这里放不下，移到空地再点一下")
 		return
 	var index=int(id.right(1))
 	match id:
@@ -324,7 +351,9 @@ func finish_stroke(cancel=false):
 	gesture=""
 
 func visit_item(j):
-	if j<0: return
+	if j<0:
+		if g.ui.overlay=="" and watch_id<0 and not g.visiting: lot_point=map_point(world_cursor)
+		return
 	var k=g.layout.plots[j][0]
 	if k in [Layout.FARM,Layout.PARK]:
 		remember_view(j)
@@ -350,6 +379,9 @@ func visit_item(j):
 	else: notify(Layout.LABELS[k]+"   ·   点击「布置」可以移动或收起")
 
 func back():
+	if lot_point!=null:
+		lot_point=null
+		return
 	finish_stroke(true)
 	if tool>=0 or gesture!="": clear_tool()
 	elif editing: editing=false
@@ -371,7 +403,7 @@ func world_input(e):
 	if e is InputEventMouseMotion:
 		if gesture=="painting": paint(p)
 		if gesture=="press" and start.distance_to(p)>5:
-			if drag_id>=0 and tool<0:
+			if editing and drag_id>=0 and tool<0:
 				select_item(drag_id)
 				grab=g.layout.plots[moving][2]-map_point(start)
 				gesture="moving"
@@ -388,6 +420,7 @@ func world_input(e):
 			MOUSE_BUTTON_WHEEL_DOWN: zoom_map(p,1./1.15)
 			MOUSE_BUTTON_LEFT:
 				if gesture!="": return
+				if not at(p).begins_with("lot"): lot_point=null
 				start=p
 				last_pos=p
 				var id=at(p)
@@ -637,6 +670,21 @@ func draw_navigator(y):
 
 const SKY_DOT=Color("5546aa")
 
+func lot_picker():
+	if lot_point==null or editing or g.ui.overlay!="" or watch_id>=0: return
+	var pt=screen_point(lot_point)
+	if not Rect2(0,0,1440,810).has_point(pt):
+		lot_point=null
+		return
+	draw_arc(pt,15,0.,TAU,30,FACE,3.,true)
+	var x=clampf(pt.x-282.,212.,660.)
+	var y=clampf(pt.y+31. if pt.y<570 else pt.y-113.,183.,600.)
+	rect(x,y,564,76,24,Color("43302af5"),GOLD,2,4)
+	var options=[Layout.APARTMENT,1,Layout.PARK,22+g.layout.zone]
+	for k in options.size():
+		button("lot"+str(options[k]),x+12+k*123,y+13,116,47,["建公寓","建烘焙屋","建花亭","铺路"][k],FACE,INK,18)
+	button("lotBack",x+505,y+13,46,47,"×",TEAL,WHITE,22)
+
 func dialog():
 	if panel!="世界地图":
 		super.dialog()
@@ -693,6 +741,7 @@ func dialog():
 		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 		render_item(tool,anchor,true,layout.blocked(tool,anchor,moving)=="",moving)
 		draw_set_transform(Vector2.ZERO)
+	lot_picker()
 	button("home",24,23,142,48,"返回公寓",FACE,INK,19)
 	rect(494,16,452,62,29,FACE,GOLD,2,6)
 	for j in 3:

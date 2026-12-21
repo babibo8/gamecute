@@ -33,6 +33,7 @@ func draw_room():
 func album():
 	super.album()
 	if not g.visiting:
+		button("lifeFromMap",203,123,175,46,"精灵人生  ›",BERRY,WHITE,18)
 		button("followDay",399,123,318,47,"跟拍"+FRIENDS.NAMES[passenger]+"的一天  ›",PINE,WHITE,18)
 
 func home_select(i):
