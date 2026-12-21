@@ -14,7 +14,13 @@ func run(home):
 	ui.open_world()
 	await capture("winter27")
 	var trips=g.commute
-	check(trips.trips.size()==3,"morning walkers")
+	var regions={}
+	for w in trips.trips:
+		var outing=trips.trips[w]
+		regions[outing.start]=true
+		if outing.peer>=0:
+			check(trips.trips.has(outing.peer) and trips.trips[outing.peer].peer==w,"paired morning walk")
+	check(regions.size()==3 and trips.trips.size()<=6,"morning walkers in each region")
 	var id=trips.trips.keys()[0]
 	var point=trips.sample(id).pos
 	var grid=trips.lattice(m,0)

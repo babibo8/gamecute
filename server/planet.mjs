@@ -225,6 +225,10 @@ function commerce(save,sites,count) {
   let purchases=sum(c.local_sales)
   if (save.careers!==undefined) {
     const jobs=save.careers
+    if(jobs?.rent_days!==undefined || jobs?.relief!==undefined) {
+      requireThat(ints(jobs.rent_days,count,0,save.home.day) && ints(jobs.relief,count,0,1e12))
+      requireThat(jobs.relief.every((n,i)=>!n || jobs.rent_days[i]>3))
+    }
     requireThat(record(jobs) && list(jobs.training,count,skills=>list(skills,6,v=>range(v,0,1e8))))
     requireThat(ints(jobs.chairs,count,0,3) && ints(jobs.last_item,count,-1,5))
     requireThat(ints(jobs.rent_paid,count,0,1e12) && ints(jobs.aid,count,0,1e12))

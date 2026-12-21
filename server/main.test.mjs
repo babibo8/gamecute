@@ -544,3 +544,24 @@ test('life chapters verify professional hours, reserved pay and dated family mil
   assert.throws(()=>inspect({...s,payroll:{worker:[0,-1,-1]}}),/invalid_save/)
   assert.throws(()=>inspect({...s,living:{...s.living,hearts:[[0,1,3,0,0,5,12,0]]}}),/invalid_save/)
 })
+
+test('garden beds round-trip while rent relief stays private and requires three prior collections',()=>{
+  const s=structuredClone(save)
+  const row=v=>[v,...Array(14).fill(0)], zero=row(0)
+  s.home.day=s.planet.date=5
+  s.travellers={location:zero,affection:zero}
+  s.friendship.width=18
+  s.payroll.worker=[-1,-1,-1]
+  s.commerce={earned:zero,spent:zero,last_day:zero,daily:[false,false,false],
+    local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  s.careers={training:Array.from({length:15},()=>[0,0,0,0,0,0]),chairs:zero,last_item:zero,
+    rent_paid:zero,aid:zero,routes:[],rent_days:row(4),relief:row(56)}
+  for(const kind of [40,41,42]) s.world.plots.push([kind,kind-40,[500,550]])
+  const card=inspect(s).view
+  assert.doesNotMatch(JSON.stringify(card),/relief|rent_days/)
+  for(const patch of [{rent_days:row(3)},{rent_days:row(6)},{relief:row(-1)},{relief:[]}]) {
+    assert.throws(()=>inspect({...s,careers:{...s.careers,...patch}}),/invalid_save/)
+  }
+  s.world.plots.at(-1)[0]=43
+  assert.throws(()=>inspect(s),/invalid_save/)
+})

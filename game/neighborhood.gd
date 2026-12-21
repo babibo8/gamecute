@@ -161,11 +161,20 @@ func traffic(g,t,i,p):
 	var roads=0
 	var homes=0
 	var rivals=0
+	var mix={}
+	var competing_stock=0
 	for q in g.layout.plots:
 		if p[1]!=q[1] or p[2].distance_squared_to(q[2])>360.*360.: continue
 		if Map.road(q[0]) and p[2].distance_to(q[2])<165.: roads+=1
 		if q[0] in [0,Map.APARTMENT,Map.LIFT]: homes+=1
-		if q[0]==p[0] and q!=p and g.town.outlet(q): rivals+=1
+		if q==p or q[0] not in Map.STORES: continue
+		var nearby=g.town.outlet(q)
+		var slot=Map.STORES.find(q[0])%3
+		if not nearby or not nearby.level[slot]: continue
+		if q[0]!=p[0]: mix[q[0]]=true
+		else:
+			rivals+=1
+			if nearby.team.worker[slot]>=0: competing_stock+=nearby.stock[slot]
 	var access=mini(20,roads*4)+mini(20,homes*10)-mini(25,rivals*10)
 	var food=t.menu(i) in [0,3,4]
 	var climate=0
@@ -178,7 +187,16 @@ func traffic(g,t,i,p):
 	var price=[18,0,-24][s.price]
 	var charm=mini(12,s.decor.size()*2)
 	var sight=g.city.attraction(g,p[1])*5
-	return [clampi(40+access+climate+peak+price+s.rep-60+charm+sight,5,150),access,climate,peak,price,charm,sight]
+	# A busy shopping street draws visitors. Competing shelf stock shares
+	# that traffic. Residents still buy from their own wallets via shop().
+	var interest=0
+	var bank=g.town.money
+	for who in Names.COUNT:
+		if bank.busy(who) or bank.last_day[who]>=g.day or bank.home_region(g,who)!=p[1]: continue
+		if bank.balance(who)>=t.sales(i,1) and bank.desired(who)==t.menu(i): interest+=1
+	var supply=t.stock[i]+competing_stock
+	var market=mini(18,mix.size()*6)+clampi(interest*5-supply*2,-22,22)
+	return [clampi(40+access+climate+peak+price+s.rep-60+charm+sight+market,5,150),access,climate,peak,price,charm,sight,market,interest,supply,mix.size()]
 
 # Extra walk-ins are separate from the reserved counter queue. Every sale
 # consumes real spare stock and is entered once into the register.

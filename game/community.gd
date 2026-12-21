@@ -83,7 +83,8 @@ func dinner(g,a,b):
 func reserve(g,i):
 	var p=g.household.tenants.get(i)
 	if not p or p.sharing: return 12
-	return ceili(p.block[p.level][Flats.RATE]*.30)+12
+	var bank=g.town.money
+	return ceili(p.block[p.level][Flats.RATE]*(.30 if bank.rent_days[i]<bank.GRACE else .70))+12
 
 func debit(g,i,price,label):
 	var bank=g.town.money

@@ -228,9 +228,9 @@ func operations(t,i):
 	var flow=v.traffic(g,t,i,g.layout.plots[active_shop(i)])
 	rect(157,336,515,362,25,Color("f6e5c9"))
 	word(180,381,462,"额外客流    %.2f 人 / 时"%(flow[0]*.01),25,TEAL)
-	var labels=["道路与邻里","天气","用餐时段","定价","布置","景点引流"]
-	for j in 6:
-		var y=425+37*j
+	var labels=["道路与邻里","天气","用餐时段","定价","布置","景点引流","商圈与供求"]
+	for j in 7:
+		var y=420+32*j
 		word(202,y,240,labels[j],19,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(476,y,145,"%+.2f"%(flow[j+1]*.01),20,TEAL if flow[j+1]>=0 else CORAL,HORIZONTAL_ALIGNMENT_RIGHT)
 	word(179,660,472,"基础 0.40   ·   口碑 %+0.2f"%((s.rep-60)*.01),17,BROWN)
@@ -238,7 +238,7 @@ func operations(t,i):
 	for j in 3:
 		button("price"+str(j),724+j*182,411,169,54,["优惠 85%","原价","精品 120%"][j],TEAL if j==s.price else PALE[1],WHITE if j==s.price else INK,18)
 	word(716,511,550,"路过 %d   ·   缺货 %d   ·   旅客消费 %d 次"%[s.visits,s.missed,s.tourist],19)
-	word(716,561,550,"委托经营时接待散客，已上架的货品保留原价",17,BROWN)
+	word(716,561,550,"有意购买 %d 人    ·    同类库存 %d    ·    周边业态 %d"%[flow[8],flow[9],flow[10]],17,BROWN)
 	button("toDecor",731,612,519,60,"自由布置店面    ›",TEAL,WHITE,22)
 
 func contracts(t,i):

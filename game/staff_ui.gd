@@ -336,7 +336,7 @@ func wallets():
 		var salary=event[3]>0
 		var rent=event[2].begins_with("房租")
 		line(820,y,1238,y,GOLD,1.)
-		word(821,y+18,296,Climate.Village.date(event[0])+"   ·   %s%s"%[FRIENDS.NAMES[event[1]],"交房租" if rent else ("领工资" if salary else "购物")],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
+		word(821,y+18,296,Climate.Village.date(event[0])+"   ·   %s%s"%[FRIENDS.NAMES[event[1]],"交房租" if rent else ("取回储蓄" if event[2]=="领取退休储蓄" else "领工资" if salary else "支出")],16,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 		word(821,y+45,308,event[2],18,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(1110,y+32,122,"%+d"%event[3],22,TEAL if salary else CORAL,HORIZONTAL_ALIGNMENT_RIGHT)
 	if bank.recent.is_empty(): word(805,417,448,"给第一位店员发工资后，明细会出现在这里",16,BROWN)
@@ -358,9 +358,9 @@ func career_card():
 	paint_actor(Crew.resting(who,tick),Vector2(383,276),217.)
 	word(196,394,375,g.household.PROFILE[who],18,BROWN)
 	word(196,438,375,"积蓄    %d 金币"%bank.balance(who),24,TEAL)
-	var rows=[["累计工资",bank.earned[who]],["购物与出游",bank.spent[who]],["自付房租",bank.rent_paid[who]],["住房补贴",bank.aid[who]]]
+	var rows=[["累计工资",bank.earned[who]],["购物与出游",bank.spent[who]],["自付房租",bank.rent_paid[who]],["住房补贴",bank.aid[who]],["累计租金减免",bank.relief[who]]]
 	for j in rows.size():
-		var y=488+39*j
+		var y=476+34*j
 		word(224,y,185,rows[j][0],18,BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 		word(405,y,130,str(rows[j][1]),19,INK,HORIZONTAL_ALIGNMENT_RIGHT)
 	var wish="已经有心爱的扶手椅啦" if bank.chairs[who] else bank.GOALS[who]

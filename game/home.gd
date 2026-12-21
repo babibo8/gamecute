@@ -675,7 +675,7 @@ func cost():
 	return layout.Flats.COST[floors] if floors<3 else 0
 
 func income():
-	return leases.income(tenants)+layout.Flats.rent(layout.plots)
+	return leases.income(tenants)+layout.Flats.rent(layout.plots,-1,town.money)
 
 func expand():
 	if building or floors>=3 or coins<cost(): return
@@ -734,10 +734,13 @@ func agree(i,price,length):
 
 func dawn():
 	var today=estate.forecast(self,true)
+	var prior_relief=town.money.relief.reduce(func(a,b):return a+b,0)
 	var paid=leases.collect(day,tenants)+layout.Flats.rent(layout.plots,day,town.money)
 	if paid>0:
 		town.log_entry(day,"公寓租金    +%d"%paid)
 		coins+=paid
+	var waived=town.money.relief.reduce(func(a,b):return a+b,0)-prior_relief
+	if waived: town.log_entry(day,"住房困难减免 %d · 已从应收中扣除"%waived)
 	var net_services=estate.settle(self,paid,today)
 	var note="清晨收租   +%d 金币"%paid
 	if net_services: note+="   设施净收 %+d"%net_services

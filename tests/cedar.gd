@@ -83,6 +83,38 @@ func run(home):
 	await press("lifeFromMap")
 	check(ui.hero_id==0 and ui.street_tab==5,"map to life")
 	await press("streetBack")
+	var store=g.town.prepare_branch(m.plots[base+1])
+	g.town.register(store)
+	g.coins-=store.upgrade(0,g.coins,g.tenants,g.day)
+	g.coins-=store.restock(0,6,g.coins,g.day)
+	check(bank.application(g,2)==base+1,"local job preference")
+	g.coins-=store.hire(0,2,4,g.coins,g.day,true)
+	bank.earned[0]=500
+	var wallet=bank.balance(0)
+	var price=store.sales(0,1)
+	var stock=store.stock[0]
+	var flow=bank.village.traffic(g,store,0,m.plots[base+1])
+	check(flow[9]==stock,"supply reflects inventory")
+	g.coins+=bank.shop(g,9)
+	check(bank.balance(0)==wallet-price and store.stock[0]==stock-1 and store.local_sales[0]==price,"exchange money for stock")
+	check(bank.shop(g,9)==0 and store.stock[0]==stock-1,"no duplicate sale")
+	var row=m.plots[base][3][0]
+	check(m.Flats.sign(m.plots,row,0,5,80,7,0,1,9.),"sign for seven days")
+	for day in [2,3,4]:
+		g.day=day
+		check(m.Flats.rent(m.plots,day,bank)==80,"protected collections")
+	g.day=5
+	check(m.Flats.rent(m.plots,-1,bank)==24 and bank.relief[5]==0,"preview after grace period")
+	check(m.Flats.rent(m.plots,5,bank)==24 and bank.relief[5]==56 and bank.balance(5)==0,"limited help, no debt")
+	check(m.Flats.rent(m.plots,5,bank)==0 and bank.rent_days[5]==4,"once per day")
+	bank.earned[5]=45
+	check(bank.rent_quote(5,80)==[33,24,23],"leave a meal allowance")
+	g.household.sync(g)
+	snapshot("market48")
+	var copy=bank.get_script().new()
+	check(cfg.load(g.save_path)==OK,"market save")
+	copy.restore(cfg)
+	check(copy.rent_days==bank.rent_days and copy.relief==bank.relief,"restore collections")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("CEDAR TEST failures=",issues)
 	g.get_tree().quit(issues)

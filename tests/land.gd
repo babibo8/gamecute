@@ -125,9 +125,11 @@ func request_visit(who=-1):
 	g.advance_clock(.18 if who<0 else 1.7)
 	await RenderingServer.frame_post_draw
 	await button("pickApplicant")
-	if who>=0 and who not in ui.flat_pool and ui.flat_pool:
-		await button("decline"+str(ui.flat_pool[0]))
-		g.advance_clock(.18)
+	# A candidate can be out walking when the notice is posted.
+	for retry in 6:
+		if who<0 or who in ui.flat_pool: break
+		if ui.flat_pool.size()==g.board.LIMIT: await button("decline"+str(ui.flat_pool[0]))
+		g.advance_clock(.52)
 		await RenderingServer.frame_post_draw
 	check(ui.flat_pool.size()>0,"received an application")
 	if ui.flat_pool: await button("applicant"+str(who if who>=0 else ui.flat_pool[0]))

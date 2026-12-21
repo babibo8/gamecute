@@ -97,10 +97,11 @@ static func rent(plots,day=-1,bank=null):
 			if row[LEFT]<=0: continue
 			if day>=0:
 				if row[NEXT]>day: continue
-				if bank: bank.pay_rent(row[TENANT],row[RATE],day)
+				if bank: amount+=bank.pay_rent(row[TENANT],row[RATE],day)
 				row[NEXT]=day+1
 				row[LEFT]-=1
-			amount+=row[RATE]
+			if not bank: amount+=row[RATE]
+			elif day<0: amount+=row[RATE]-bank.rent_quote(row[TENANT],row[RATE])[2]
 	return amount
 
 static func occupied(units):
