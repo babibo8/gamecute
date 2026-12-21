@@ -3,6 +3,7 @@ extends "res://game/circle_ui.gd"
 const Day=preload("res://game/daily.gd")
 const Original=preload("res://game/plush.gd")
 const RESIDENCE="住宅生活"
+const CEDAR_ROOM=preload("res://assets/cedar/interior.png")
 const ROOM_VIEWS=[preload("res://assets/living/suite.png"),HEARTH,preload("res://assets/living/wash.png"),TERRACE,preload("res://assets/living/nursery.png"),preload("res://assets/living/garden.png")]
 const CHORE_ART=preload("res://assets/living/chores.png")
 const CHORE_REGIONS=[Rect2(98,28,296,466),Rect2(518,25,460,472),Rect2(1008,96,512,398),Rect2(114,516,248,490),Rect2(471,573,541,400),Rect2(1024,534,479,440)]
@@ -183,7 +184,7 @@ func _draw():
 	var name=FRIENDS.name_of(i)
 	var night=1.-smoothstep(5.,8.,g.hour)+smoothstep(17.,21.,g.hour)
 	var tint=Color.WHITE.lerp(Color("a599cc"),night*.53)
-	draw_texture_rect(ROOM_VIEWS[home_area],Rect2(0,0,1440,613),false,tint)
+	draw_texture_rect(room_view(),Rect2(0,0,1440,613),false,tint)
 	room_lights(night)
 	if not away and home_area==Day.ROOM[k]:
 		home_actor(i,k,tint)
@@ -241,11 +242,31 @@ func _draw():
 		rect(462,127,516,57,23,FACE,GOLD,2)
 		word(462,156,516,home_note,21,BERRY)
 
+func cedar_home():
+	if home_area!=0 or Climate.Village.season(g.day)!=0: return false
+	if home_id>=Day.BASE: return g.layout.plots[0][1]==0
+	return g.town.money.home_region(g,home_id)==0
+
+func room_view():
+	return CEDAR_ROOM if cedar_home() else ROOM_VIEWS[home_area]
+
 func room_lights(night):
 	var t=house_time
 	if home_area in [3,5]: sparkle_party(t,2)
 	if home_area==0:
-		for point in [Vector2(181,166),Vector2(1309,283),Vector2(1092,194)]:
+		var lamps=[Vector2(181,166),Vector2(1309,283),Vector2(1092,194)]
+		if cedar_home():
+			lamps=[Vector2(116,130),Vector2(1415,212),Vector2(1164,286)]
+			var pulse=.89+.065*sin(t*7.)+.045*cos(t*13.)
+			for j in 12:
+				dot(1162,285,(38.+j*9.)*pulse,Color(1.,.49,.12,.026* pulse))
+			for j in 15:
+				var u=fposmod(t*.53+j*.239,1.)
+				dot(1164.+sin(t*.65+u*4.+j*6.9)*41.,305.-87.*u,1.8,Color(1.,.9,.38,.9*sin(PI*u)))
+			draw_set_transform(Vector2(1160,403),0.,Vector2(1.,.26))
+			for j in 8: dot(0,0,23.+j*12.,Color(1.,.64,.19,.047*pulse))
+			draw_set_transform(Vector2.ZERO)
+		for point in lamps:
 			for k in 9: dot(point.x,point.y,19.+k*12.+4.*sin(t*4.),Color(1.,.63,.18,.016+night*.021))
 		var mate=g.daily.partner(g,home_id)
 		if mate>=0:
@@ -297,7 +318,7 @@ func room_sprite(i,base,size,key,t,flip=false,shadow=true):
 		dot(pin.x,pin.y,size*.017,GOLD)
 
 func occlude(area,tint):
-	var tex=ROOM_VIEWS[home_area]
+	var tex=room_view()
 	draw_texture_rect_region(tex,area,Rect2(area.position*tex.get_size()/Vector2(1440,613),area.size*tex.get_size()/Vector2(1440,613)),tint)
 
 func home_actor(i,k,tint):
@@ -332,9 +353,11 @@ func home_actor(i,k,tint):
 		else: clip="work"
 	elif k in [Day.BED,Day.LATE,Day.RECOVER]:
 		x=268. if together else 328.
+		var cedar=cedar_home()
+		if cedar: x=114. if together else 164.
 		room_sprite(i,Vector2(x,320),196. if together else 226.,"nap",t*.33,false,false)
-		if together: room_sprite(mate,Vector2(402,320),191.,"nap",t*.3,true,false)
-		occlude(Rect2(145,264,367,123),tint)
+		if together: room_sprite(mate,Vector2(232 if cedar else 402,320),191.,"nap",t*.3,true,false)
+		occlude(Rect2(0,265,342,130) if cedar else Rect2(145,264,367,123),tint)
 		for n in 3:
 			var f=fposmod(t*.28+n*.32,1.)
 			word(388+f*50,190-f*80,32,"Z",roundi(16+f*11),Color(FACE,1.-f))

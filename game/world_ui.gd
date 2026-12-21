@@ -3,7 +3,10 @@ extends "res://game/village_ui.gd"
 const Layout=preload("res://game/layout.gd")
 const LAND=[preload("res://assets/world/forest.png"),preload("res://assets/world/sea.png"),preload("res://assets/world/sky.png")]
 const MANORS=preload("res://assets/world/estate.png")
-const BOUTIQUES=preload("res://assets/world/boutiques.png")
+const FRONTS=preload("res://assets/cedar/fronts.png")
+const LANE=preload("res://assets/cedar/lane.png")
+const PLANTS=[Rect2(26,174,475,245),Rect2(530,99,473,322),Rect2(1032,128,465,292)]
+const STREET_ART={6:Rect2(129,482,246,509),7:Rect2(514,636,458,308),32:Rect2(1030,667,488,262)}
 const HOUSES=preload("res://assets/world/cottages.png")
 const FLORAL=preload("res://assets/village/garden.png")
 const CUTS=[Rect2(25,84,382,279),Rect2(430,14,365,367),Rect2(828,58,400,319),
@@ -22,6 +25,12 @@ const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
 const ERASE=10000
+var framing=false
+var tour_stops=[]
+var tour_segment:Curve2D
+var tour_elapsed=0.
+var tour_start=Vector2.ZERO
+var tour_scale=1.
 var editing=false
 var folded=false
 var shelf=0
@@ -57,6 +66,7 @@ func bar():
 	draw_texture_rect_region(HOUSES,Rect2(355,28,43,43),Rect2(0,0,627,627))
 
 func open_world():
+	framing=false
 	panel="世界地图"
 	immersive=false
 	editing=false
@@ -143,6 +153,7 @@ func zoom_map(at_point,factor):
 	limit_view()
 
 func region(z):
+	tour_segment=null
 	first_door=-1
 	lot_point=null
 	g.layout.zone=z
@@ -151,6 +162,17 @@ func region(z):
 	g.save()
 
 func act(id):
+	if id in ["frameView","streetTour"]:
+		tour_stops.clear()
+		tour_segment=null
+		if id=="streetTour" and not begin_street_tour():
+			notify("需要两栋能步行到达的建筑")
+			return
+		framing=true
+		gesture=""
+		lot_point=null
+		buttons.clear()
+		return
 	if id=="addApartment":
 		open_world()
 		editing=true
@@ -397,6 +419,77 @@ func back():
 	elif editing: editing=false
 	else: act("home")
 
+# Each leg uses the same weighted footpath as residents. Sample nearby
+# distances to ease around bends without stepping from cell to cell.
+func begin_street_tour():
+	var m=g.layout
+	g.commute.refresh(g)
+	for plot in m.plots:
+		if plot[1]==m.zone and Layout.building(plot[0]): tour_stops.append(plot[2])
+	if tour_stops.size()<2: return false
+	tour_stops.sort_custom(func(a,b):return a.distance_squared_to(focus)<b.distance_squared_to(focus))
+	tour_start=focus
+	tour_scale=magnify
+	next_street_leg(-1.65)
+	return tour_segment!=null
+
+func next_street_leg(elapsed):
+	tour_segment=null
+	var origin=tour_stops.pop_front()
+	tour_stops.sort_custom(func(a,b):return origin.distance_squared_to(a)<origin.distance_squared_to(b))
+	for candidate in tour_stops.slice(0,6):
+		tour_segment=g.commute.path(g.layout,g.layout.zone,origin,candidate)
+		if tour_segment:
+			tour_stops.erase(candidate)
+			tour_stops.push_front(candidate)
+			tour_elapsed=elapsed
+			return
+
+func street_camera(dt):
+	if not tour_segment: return
+	tour_elapsed+=dt
+	var length=tour_segment.get_baked_length()
+	var duration=maxf(4.,length/72.)
+	var d=length*smoothstep(0.,duration,tour_elapsed)
+	var p=tour_segment.sample_baked(d)
+	var radius=minf(24.,minf(d,length-d))
+	p=(2.*p+tour_segment.sample_baked(d-radius)+tour_segment.sample_baked(d+radius))*.25
+	var u=smoothstep(-1.65,0.,tour_elapsed)
+	magnify=lerpf(tour_scale,2.13,u)
+	focus=tour_start.lerp(p-Vector2(0,87),u)
+	limit_view()
+	if tour_elapsed>duration+.82: next_street_leg(0.)
+
+func frame_input(e):
+	if e is InputEventMagnifyGesture or ((e is InputEventKey or e is InputEventMouseButton) and e.pressed): tour_segment=null
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_ESCAPE:
+			framing=false
+			gesture=""
+		elif e.keycode==KEY_F: reset_map()
+	elif e is InputEventMagnifyGesture:
+		zoom_map(e.position,e.factor)
+	elif e is InputEventMouseMotion and gesture=="pan":
+		focus-=(e.position-last_pos)/magnify
+		last_pos=e.position
+		limit_view()
+	elif e is InputEventMouseButton:
+		if e.button_index==MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				gesture="pan"
+				start=e.position
+				last_pos=start
+			elif gesture=="pan":
+				if start.distance_to(e.position)<5.: framing=false
+				gesture=""
+		elif e.pressed:
+			match e.button_index:
+				MOUSE_BUTTON_RIGHT:
+					framing=false
+					gesture=""
+				MOUSE_BUTTON_WHEEL_UP: zoom_map(e.position,1.15)
+				MOUSE_BUTTON_WHEEL_DOWN: zoom_map(e.position,1./1.15)
+
 func world_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_ESCAPE: back()
@@ -506,7 +599,11 @@ func ground_tile(kind,box):
 		var angle=TAU*j/12.
 		var p=center+Vector2(cos(angle)*box.size.x*.286,sin(angle)*box.size.y*.149)
 		dot(p.x,p.y,box.size.y*.37,Color(tint,.43))
-	for j in 12:
+	var plant=PLANTS[kind-Layout.GROUND]
+	var width=box.size.x*.72
+	var size=Vector2(width,width*plant.size.y/plant.size.x)
+	draw_texture_rect_region(LANE,Rect2(center-size*Vector2(.5,.66),size),plant)
+	for j in 5:
 		var seed_pos=box.position.x*7.+j*62.07
 		var pt=center+Vector2(sin(seed_pos)*box.size.x*.33,cos(seed_pos*4.)*box.size.y*.32)
 		line(pt.x,pt.y,pt.x+4.,pt.y-2.,Color(tint.lightened(.53),.67),2.)
@@ -529,6 +626,10 @@ func road_bed(ids):
 		bins[cell].append(p)
 
 func art(kind):
+	if kind in Layout.STORES:
+		var slot=Layout.STORES.find(kind)
+		return [FRONTS,Rect2((slot%3)*512+1,floori(slot/3.)*512+1,510,510)]
+	if STREET_ART.has(kind): return [LANE,STREET_ART[kind]]
 	if kind>=Layout.SIGHT: return [LANDMARKS,[Rect2(0,0,715,724),Rect2(720,0,732,724),Rect2(1509,0,623,724)][kind-Layout.SIGHT]]
 	if kind in [4,5] and Climate.Village.season(g.day)>0:
 		if kind==5: return [FLORAL,CUTS[1]]
@@ -538,9 +639,6 @@ func art(kind):
 		return art(4) if season==0 else [FLORAL,CUTS[season+5]]
 	if kind>=32: return [FLORAL,CUTS[kind-32]]
 	if kind in [Layout.FARM,Layout.PARK]: return [MANORS,Rect2((kind-30)*627,627,627,627)]
-	if kind>=27:
-		var n=kind-27
-		return [BOUTIQUES,Rect2((n%2)*627,(n>>1)*627,627,627)]
 	if kind==Layout.APARTMENT: kind=0
 	if kind==Layout.LIFT: return [CABIN,Rect2(132,0,933,1312)]
 	if kind<4: return [HOUSES,Rect2((kind%2)*627,(kind>>1)*627,627,627)]
@@ -620,10 +718,18 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 	if kind in [4,6,9,12,19]: scale_fix=1.1
 	var dimensions=art(kind)[1].size
 	var ratio=maxf(box.size.x/dimensions.x,box.size.y/dimensions.y)
+	if STREET_ART.has(kind): ratio=minf(box.size.x/dimensions.x,box.size.y/dimensions.y)
 	if kind in [4,5] and Climate.Village.season(g.day)>0: ratio=minf(box.size.x/dimensions.x,box.size.y/dimensions.y)
 	var size=dimensions*ratio*scale_fix
 	var origin=Vector2(p.x-size.x*.5,box.end.y-size.y*.966)
-	if kind in [5,7,10,11,12,17,20]: origin.y+=size.y*.065
+	if kind in [5,10,11,12,17,20]: origin.y+=size.y*.065
+	if kind in Layout.STORES and not selected:
+		var plant=PLANTS[g.layout.zone]
+		var width=w*.26
+		var patch=Vector2(width,width*plant.size.y/plant.size.x)
+		for side in [-1,1]:
+			var corner=p+Vector2(w*.41*side,-3.)
+			draw_texture_rect_region(LANE,Rect2(corner-patch*Vector2(.5,.91),patch),plant)
 	if index>=4 and kind==0 and Layout.Hotel.built(g.layout.plots[index]) and g.layout.plots[index][3].get("skin",0):
 		draw_skin(g.layout.plots[index][3].skin,box,tint)
 	elif index>=4 and kind==0 and Layout.Hotel.level(g.layout.plots[index]):
@@ -647,7 +753,7 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 				dot(puff.x,puff.y,3.+t*9.,Color(1.,.94,.83,.42*sin(PI*t)))
 		if stage: name+=" · Lv.%d"%(stage+1)
 		if ready: name="可收款"
-		if show_labels or ready or kind==Layout.APARTMENT or box.has_point(map_point(world_cursor)):
+		if not framing and (show_labels or ready or kind==Layout.APARTMENT or box.has_point(map_point(world_cursor))):
 			var span=font.get_string_size(name,0,-1,17).x+34
 			rect(p.x-span*.5,p.y+1,span,32,16,FACE,GOLD,1.8,5)
 			word(p.x-span*.5,p.y+17,span,name,17)
@@ -765,9 +871,13 @@ func dialog():
 	if panel!="世界地图":
 		super.dialog()
 		return
+	draw_world_scene()
+	if g.visiting or watch_id>=0: return
+	world_controls()
+
+func draw_world_scene():
 	var layout=g.layout
 	var z=layout.zone
-	var accent=SHADES[z]
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 	landscape(z)
 	var night=1.-smoothstep(5.,8.,g.hour)+smoothstep(17.,20.,g.hour)
@@ -788,14 +898,18 @@ func dialog():
 			var item=layout.plots[j]
 			var pos=item[2]
 			if item[0] in [6,18,35] and night>0:
-				var bulb=pos-Vector2(0,Layout.SIZE[item[0]].y*.71)
+				var bulb=pos-Vector2(12,79) if item[0]==6 else pos-Vector2(0,Layout.SIZE[item[0]].y*.71)
 				for r in 10: dot(bulb.x,bulb.y,12.+r*8.,Color(1.,.67,.17,night*.085))
 				dot(bulb.x,bulb.y,6.,Color(1.,.98,.7,night))
 			if night>0 and Layout.building(item[0]):
-				for r in 6: dot(pos.x,pos.y-45.,18.+r*10.,Color(1.,.61,.18,night*.058))
-			if z==0 and Climate.Village.season(g.day)==0 and item[0] in [7,32,33,34]:
+				var warm=night*(.91+.09*sin(tick*1.7+pos.x))
+				for r in 9: dot(pos.x,pos.y-58.,18.+r*10.,Color(1.,.61,.18,warm*.044))
+				draw_set_transform(screen_point(pos+Vector2(0,6)),0.,Vector2(1.,.23)*magnify)
+				for r in 8: dot(0,0,12.+r*8.,Color(1.,.65,.24,warm*.065))
+				draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
+			if z==0 and Climate.Village.season(g.day)==0 and item[0] in [33,34]:
 				var width=Layout.SIZE[item[0]].x
-				for k in 13: dot(pos.x+width*(k-6)*.072,pos.y-5.-sin(k*7.)*2.,5.+sin(k*3.),Color("fffafa"))
+				for k in 13: dot(pos.x+width*(k-6)*.066,pos.y-5.-sin(k*7.)*1.4,3.+sin(k*3.),Color("fffafa"))
 	if not editing and tool<0:
 		for i in g.tenants:
 			if not g.visiting and (g.daily.action(i+15) or g.hour<6 or g.hour>=22): continue
@@ -809,6 +923,7 @@ func dialog():
 			draw_walker(i,feet)
 		draw_locals()
 	draw_set_transform(Vector2.ZERO)
+	if not editing: street_light(z,night)
 	if z==0: snowfall(0,0,1440,810,128)
 	else:
 		for j in 57:
@@ -817,7 +932,41 @@ func dialog():
 				draw_arc(pos,1.9+j%6,0.,TAU,15,Color(1.,1.,1.,.44),1.2,true)
 				dot(pos.x-1,pos.y-1,1,WHITE)
 			else: dot(pos.x,pos.y,1.65+sin(j+tick),Color(1.,1.,.86,.86))
-	if g.visiting or watch_id>=0: return
+
+# Use a screen-space gradient so exposure stays constant as the camera moves.
+func street_light(z,night):
+	var rain=z==0 and Climate.Village.weather(g.day) in [4,7]
+	var sunset=1.-smoothstep(0.,1.85,absf(g.hour-18.3))
+	var daylight=1.-night
+	var tint=Color("6885b2") if rain else [Color("ffc581"),Color("61fff3"),Color("ffdfeb")][z]
+	var strength=.22 if rain else .11*daylight+.26*sunset
+	var top=Color(tint,strength)
+	var clear=Color(tint,0.)
+	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(1440,0),Vector2(1440,635),Vector2(0,520)]),PackedColorArray([top,top,clear,clear]))
+	if rain:
+		for j in 34:
+			var u=fposmod(tick*.84+j*.7563,1.)
+			var p=Vector2(fposmod(j*367.2,1440.),253.+fposmod(j*96.79,551.))
+			draw_set_transform(p,0.,Vector2(1.,.31))
+			draw_arc(Vector2.ZERO,1.+u*16.,0.,TAU,20,Color(.88,.96,1.,.56*(1.-u)),1.9,true)
+		draw_set_transform(Vector2.ZERO)
+	elif daylight+sunset>.04:
+		for j in 5:
+			var x=188.+j*307.+sin(tick*.14+j)*52.-focus.x*.025
+			var drift=172.+48.*sin(tick*.32+j) if z==1 else -242.
+			var w=54.+44.*sin(j*11.8)
+			var beam=Color(tint,(.11 if z==1 else .068)*(daylight+sunset))
+			draw_polygon(PackedVector2Array([Vector2(x,0),Vector2(x+w,0),Vector2(x+w*2.+drift,624),Vector2(x+drift,624)]),PackedColorArray([beam,beam,clear,clear]))
+	if framing:
+		for j in 18:
+			var u=fposmod(tick*.046+j*.139,1.)
+			var px=720.+(662.+sin(tick*.3+j)*49.)*(-1 if j%2 else 1)
+			dot(px,810.-810.*u,6.+j%4*4.,Color(tint,.18*sin(u*PI)))
+
+func world_controls():
+	var layout=g.layout
+	var z=layout.zone
+	var accent=SHADES[z]
 	if fresh_drop==null and tool>=0 and not stroke_tool() and world_cursor.y>83 and (world_cursor.y<632 or folded or gesture=="moving"):
 		var anchor=ghost_pos(world_cursor)
 		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
@@ -837,6 +986,9 @@ func dialog():
 	if not editing:
 		button("manage",1141,22,124,48,"店铺经营",FACE,INK,18)
 		button("design",1277,22,139,48,"布置世界",accent,WHITE,20)
+		if g.ui.overlay=="" and tracker<0 and tool<0 and not g.ui.riding:
+			button("frameView",336,737,74,46,"取景",FACE,INK,18)
+			button("streetTour",418,737,86,46,"沿街游",TEAL,WHITE,18)
 		button("labels",25,737,137,46,"隐藏地名" if show_labels else "显示地名",FACE,INK,18)
 	else:
 		button("undo",1072,23,91,45,"撤销",FACE,INK,18)

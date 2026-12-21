@@ -250,7 +250,9 @@ func social_step(dt):
 func _process(dt):
 	super._process(dt)
 	if g.speed: street_time+=dt*[0.,1.,1.5,2.][g.speed]
-	if not g.visiting: social_step(dt)
+	if not g.visiting:
+		if framing and panel=="世界地图": street_camera(dt)
+		social_step(dt)
 	if overlay=="ride":
 		ride_time+=dt
 		if ride_time>=duration: finish_ride()
@@ -451,7 +453,7 @@ func draw_locals():
 		var s=size*magnify
 		var radius=maxf(14.,s*.47)
 		friend_boxes[i]=Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.)
-		var lit=friend_boxes[i].has_point(world_cursor) and overlay==""
+		var lit=not framing and friend_boxes[i].has_point(world_cursor) and overlay==""
 		var shadow=screen_point(ground+Vector2(0,size*(Crew.FEET[i]-.5) if habitat==0 else size*.79))
 		draw_set_transform(shadow,0.,Vector2(1.,.21)*magnify)
 		for k in 7: dot(0.,0.,size*(.34-k*.03),Color(.18,.07,.05,.065 if habitat==0 else .033*(1.-depth)))
@@ -477,7 +479,7 @@ func draw_locals():
 			draw_texture_rect(motion[0],Rect2(Vector2((motion[3]-.5)*s,-.5*s),Vector2(-s if motion[2] else s,s)),false,tint)
 			draw_set_transform(Vector2.ZERO)
 			if depth>.05: Habitat.traces(self,center,s,t,habitat,depth,motion[2])
-		if (show_labels and magnify>=.7) or lit or arrival:
+		if not framing and ((show_labels and magnify>=.7) or lit or arrival):
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
 			word(center.x-w*.5,center.y+s*.46+15,w,FRIENDS.NAMES[i],16,WHITE)
@@ -499,7 +501,7 @@ func dialog():
 	if g.visiting or editing or gesture=="moving" or watch_id>=0: return
 	var installed=g.layout.station(g.layout.zone)>=0
 	button("lift",179,23,145,47,"乘坐电梯" if installed else "安装电梯",Color("b45638") if not installed else SHADES[g.layout.zone],WHITE,19)
-	if meetup: button("watchChat",338,737,166,46,"看看小伙伴",TEAL,WHITE,18)
+	if meetup: button("watchChat",338,680,166,46,"看看小伙伴",TEAL,WHITE,18)
 	button("friends",175,737,150,46,"精灵手册",FACE,INK,18)
 	if tracker>=0 and g.commute.trips.has(tracker):
 		button("stopTracking",515,730,405,53,"跟随 "+FRIENDS.NAMES[tracker]+"    ·    点击停止跟随",TEAL,WHITE,18)
@@ -763,7 +765,7 @@ func draw_commuters():
 				var icon=WARES if frame.goods>=3 else GOODS_ATLAS
 				draw_texture_rect_region(icon,Rect2(pack-side*.5,side),Rect2(418*(who%3)+4,418*(frame.goods%3)+3,410,410))
 		friend_boxes[who]=Rect2(center-Vector2.ONE*size*.52,Vector2.ONE*size*1.04)
-		if magnify<.65 or (magnify<1.1 and tracker!=who and not frame.collecting and not friend_boxes[who].has_point(world_cursor)): continue
+		if framing or magnify<.65 or (magnify<1.1 and tracker!=who and not frame.collecting and not friend_boxes[who].has_point(world_cursor)): continue
 		var name=FRIENDS.NAMES[who]+" · "+frame.action
 		var w=font.get_string_size(name,0,-1,16).x+27.
 		var y=center.y-size*(.83 if frame.zone==0 and v.weather(g.day) in [4,7] else .57)-34.

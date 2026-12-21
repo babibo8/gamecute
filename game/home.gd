@@ -458,6 +458,9 @@ func _input(e):
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
 		return
+	if ui.framing and ui.panel=="世界地图":
+		ui.frame_input(e)
+		return
 	if ui.panel==ui.STREET:
 		ui.street_input(e)
 		return

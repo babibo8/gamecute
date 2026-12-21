@@ -22,6 +22,7 @@ const GOALS=["买一张阅读椅","攒钱买一束雏菊","为小窝添一把椅
 const WANTS=[5,1,5,4,2,0,3,2,1,4,1,0,2,3,5]
 var training=[]
 const GRACE=3
+const MEAL_ALLOWANCE=38 # One bowl of noodles at the base price.
 var rent_days=People.filled(0)
 var relief=People.filled(0)
 var rent_paid=People.filled(0)
@@ -50,7 +51,7 @@ func learn(who,job,dt):
 func rent_quote(who,amount):
 	var cap=ceili(amount*.3)
 	var grace=rent_days[who]<GRACE
-	var paid=mini(balance(who),cap) if grace else clampi(balance(who)-12,0,amount)
+	var paid=mini(balance(who),cap) if grace else clampi(balance(who)-MEAL_ALLOWANCE,0,amount)
 	var grant=amount-paid if grace else mini(cap,amount-paid)
 	return [paid,grant,amount-paid-grant]
 

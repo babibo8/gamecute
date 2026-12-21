@@ -286,6 +286,11 @@ func stall_sales(k):
 	return n
 
 func _draw():
+	if framing and panel=="世界地图":
+		friend_boxes.clear()
+		draw_world_scene()
+		buttons.clear()
+		return
 	if panel!=STREET:
 		super._draw()
 		return

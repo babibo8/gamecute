@@ -307,7 +307,7 @@ func chapter_scene(a,b,r,t):
 	var wed=g.ties.wed_day(a,b)
 	var engaged=pair and g.social.story(g,a,b)[5]>0
 	var clock=house_time
-	var where=[ROOM_VIEWS[0],VOW_GARDEN,VOW_GARDEN,ROOM_VIEWS[4],ROOM_VIEWS[0],ROOM_VIEWS[3]][chapter]
+	var where=[INTERIOR[vocation],VOW_GARDEN,VOW_GARDEN,ROOM_VIEWS[4],ROOM_VIEWS[0],ROOM_VIEWS[3]][chapter]
 	draw_texture_rect(where,Rect2(0,-31,1440,612),false)
 	var caption=""
 	match chapter:

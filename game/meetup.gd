@@ -144,7 +144,7 @@ func draw(ui):
 		var size=clampf(29.*ui.magnify,30.,68.)*smoothstep(1.85,2.16,t)*(1.-smoothstep(4.,4.58,t))
 		var pos=a.lerp(b,u)+Vector2(0.,6.-sin(PI*u)*40.*ui.magnify)
 		ui.product(kind,1,pos,size)
-	if t>.19 and t<7.8:
+	if not ui.framing and t>.19 and t<7.8:
 		var line=conversation[side]
 		if t>6.35 and gained: line="♥  友情 +1"
 		var w=ui.font.get_string_size(line,0,-1,18).x+35.

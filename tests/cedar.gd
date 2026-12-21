@@ -19,6 +19,22 @@ func run(home):
 	var bank=g.town.money
 	await press("world")
 	await snap("cedar_forest")
+	check(not ui.buttons.streetTour.intersects(ui.buttons.streetSpeed),"speed and tour controls separated")
+	await press("frameView")
+	await snap("cedar_morning")
+	check(ui.framing and ui.buttons.is_empty(),"clean camera")
+	await click_at(Vector2(312,552))
+	check(not ui.framing and not ui.editing and ui.lot_point==null,"leave without placing")
+	await press("streetTour")
+	check(ui.framing and ui.tour_segment!=null,"auto street camera")
+	ui.street_camera(2.5)
+	check(ui.magnify>2. and ui.focus.distance_to(ui.CENTER)>20.,"camera approaches street")
+	await snap("cedar_tour")
+	ui.street_camera(120.)
+	check(ui.tour_segment!=null,"continue to next storefront")
+	await click_at(Vector2(520,396))
+	check(not ui.framing and ui.tour_segment==null,"cancel tour")
+	ui.reset_map()
 	m.expand()
 	ui.focus=Vector2(2040,550)
 	var base=m.plots.size()
@@ -107,14 +123,45 @@ func run(home):
 	check(m.Flats.rent(m.plots,-1,bank)==24 and bank.relief[5]==0,"preview after grace period")
 	check(m.Flats.rent(m.plots,5,bank)==24 and bank.relief[5]==56 and bank.balance(5)==0,"limited help, no debt")
 	check(m.Flats.rent(m.plots,5,bank)==0 and bank.rent_days[5]==4,"once per day")
-	bank.earned[5]=45
-	check(bank.rent_quote(5,80)==[33,24,23],"leave a meal allowance")
+	bank.earned[5]=71
+	check(bank.MEAL_ALLOWANCE==store.PRICES[4] and bank.rent_quote(5,80)==[33,24,23],"leave a meal allowance")
 	g.household.sync(g)
 	snapshot("market48")
 	var copy=bank.get_script().new()
 	check(cfg.load(g.save_path)==OK,"market save")
 	copy.restore(cfg)
 	check(copy.rent_days==bank.rent_days and copy.relief==bank.relief,"restore collections")
+	ui.open_world()
+	ui.magnify=1.
+	ui.focus=ui.CENTER
+	g.hour=18.8
+	await press("frameView")
+	await snap("cedar_dusk")
+	mouse(Vector2(620,457),true)
+	move(Vector2(500,428))
+	mouse(Vector2(500,428),false)
+	check(ui.focus.x>ui.CENTER.x and ui.framing,"pan with HUD off")
+	for z in [1,2]:
+		ui.region(z)
+		await snap(["","cedar_sea","cedar_sky"][z])
+	await click_at(Vector2(623,432))
+	ui.region(0)
+	ui.home_open(15)
+	ui.home_transition=-5.
+	check(ui.room_view()==ui.CEDAR_ROOM,"forest cabin")
+	await snap("cedar_room")
+	await press("homeExit")
+	g.day=15
+	g.hour=10.2
+	ui.open_world()
+	ui.center_plot(0)
+	await press("frameView")
+	await snap("cedar_rain")
+	var escape=InputEventKey.new()
+	escape.pressed=true
+	escape.keycode=KEY_ESCAPE
+	g._input(escape)
+	check(not ui.framing and ui.panel=="世界地图","Esc returns to map")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("CEDAR TEST failures=",issues)
 	g.get_tree().quit(issues)

@@ -111,7 +111,7 @@ func draw_locals():
 		var a=tick*.7+TAU*j/5.
 		var v=center+Vector2(cos(a),.78*sin(a))*s*.47
 		word(v.x-14,v.y,28,"✦",18,Color(1.,.91,.54,.75+.25*sin(a*3.)))
-	if center.y>100 and center.y<701:
+	if not framing and center.y>100 and center.y<701:
 		var y=center.y+s*.39
 		rect(center.x-72,y,144,33,16,WILD_TINT[k],WHITE,1.6,3)
 		word(center.x-72,y+16,144,e.NAMES[k] if e.found[k] else "✦   当季稀有",17,WHITE)
