@@ -170,6 +170,7 @@ func place(dt):
 	var inside=1.-smoothstep(0.,1.,across_door)
 	pivot.position.z-=across_door*2.84
 	ground.visible=ground.visible and inside>.45
+	image.material_override.set_shader_parameter("rim",0. if visitor else get_parent().rooms[floor_index].exposure*(1.-.58*get_parent().rooms[floor_index].daylight))
 	image.modulate=Color(.93,.953,1.).lerp(Color.WHITE,light_level)*Color(light_level,light_level,light_level,appear*inside)
 	for i in drip.size():
 		var pour=fposmod(phase/PERIOD[4],1.)

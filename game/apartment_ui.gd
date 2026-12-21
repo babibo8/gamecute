@@ -174,7 +174,7 @@ func build_cutaway():
 		room.position.y=j*Suite.HEIGHT
 		room.build(row[Flats.STYLE],row[Flats.STYLE],z)
 		room.window_scene(LAND[z])
-		room.daylight=g.rooms[0].daylight
+		room.illuminate(Climate.light(g.day,g.hour,tick,z),g.economy)
 		room.decorate(row[0],row[0])
 		room.plan.spots=Flats.furniture(row)
 		room.arrange(room.plan.spots)
@@ -219,14 +219,18 @@ func _process(dt):
 		release_suite()
 		return
 	place_lens(1.-exp(-dt*14.))
-	suite_sun.light_energy=.28+g.rooms[0].daylight*.82
+	var light=Climate.light(g.day,g.hour,tick,g.layout.zone)
+	suite_sun.light_energy=.41+light.beam*.75+light.gold*.18
+	suite_sun.rotation=g.sun.rotation
+	suite_sun.light_color=light.key
+	backdrop.modulate=light.sky
 	if suite_edit:
 		suite.bedding(null,0.,0.,0.)
 		return
 	for i in stories.size():
 		var room=stories[i]
 		if g.layout.zone==0: room.climate(g.day)
-		room.daylight=g.rooms[0].daylight
+		room.illuminate(light,g.economy)
 		var who=g.layout.plots[indoor][3][suite_base+i][Flats.TENANT]
 		var resident=g.household.tenants.get(who)
 		if resident and room.upholstery!=g.town.money.chairs[who]:

@@ -1,6 +1,10 @@
 shader_type canvas_item;
 #include "res://game/detail.gdshaderinc"
 
+uniform sampler2D panorama : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 left_pane;
+uniform vec4 right_pane;
+uniform vec4 outdoors;
 varying vec4 tint;
 void vertex() {
 	tint = COLOR;
@@ -29,9 +33,24 @@ vec4 terrain(sampler2D tex, vec2 uv, float side) {
 
 void fragment() {
 	// Preserve Godot's native text and shape rendering.
-	if (UV.x >= 8.0 && UV.y >= 4.0) {
+	if (UV.x < -2.5) {
+		vec2 p = UV + vec2(4.,0.);
+		vec4 counter = detailed(TEXTURE, p);
+		vec4 bounds = p.x < .5 ? left_pane : right_pane;
+		vec2 win = (p-bounds.xy)/max(vec2(.001),bounds.zw-bounds.xy);
+		float glass = smoothstep(.005,.105,counter.b-counter.r);
+		glass *= smoothstep(.0,.06,min(min(win.x,win.y),min(1.-win.x,1.-win.y)));
+		vec3 view = texture(panorama,vec2(.06,.07)+p*vec2(.86,.87)).rgb;
+		view *= mix(vec3(.43,.5,.76),vec3(1.),outdoors.x);
+		view += outdoors.y*vec3(.38,.146,.054);
+		float seed = fract(sin(floor(win.x*22.))*44.678);
+		float drop = smoothstep(.7,1.,fract(win.y*2.+seed-TIME*(.51+.6*seed)));
+		drop *= 1.-smoothstep(.01,.09,abs(fract((win.x-win.y*.056*outdoors.w)*22.)-.5));
+		view = view*mix(vec3(1.),vec3(.74,.81,.95),outdoors.z)+vec3(drop*outdoors.z*.36);
+		COLOR = vec4(mix(counter.rgb*tint.rgb,view,.86*glass),1.);
+	} else if (UV.x >= 8.0 && UV.y >= 4.0) {
 		float side = floor(UV.x * 0.25);
-		COLOR = terrain(TEXTURE, UV - vec2(4.0 * side, 4.0), side);
+		COLOR = terrain(TEXTURE, UV - vec2(4.0 * side, 4.0), side) * tint;
 	} else if (textureQueryLevels(TEXTURE) > 1) {
 		COLOR = detailed(TEXTURE, UV) * tint;
 	}

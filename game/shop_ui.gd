@@ -177,10 +177,39 @@ func plate(center,lift):
 	draw_set_transform(Vector2.ZERO)
 	shadow_at(center+Vector2(0,1),32.)
 
+# Window bounds on each illustrated counter. Preserve the curtains,
+# mullions and warm reflections. Use the actual branch's landscape.
+const PANES=[
+	[Vector4(.087,.035,.203,.347),Vector4(.80,.035,.918,.284)],
+	[Vector4(.001,.005,.133,.43),Vector4(.876,.005,.999,.43)],
+	[Vector4(.028,.052,.147,.368),Vector4(.855,.052,.973,.368)],
+	[Vector4(.092,.04,.204,.305),Vector4(.805,.04,.909,.24)],
+	[Vector4(.051,.116,.191,.391),Vector4(.834,.116,.937,.391)],
+	[Vector4(.085,.055,.185,.35),Vector4.ZERO]]
+
+func behind_counter(photo,menu,z):
+	var light=Climate.light(g.day,g.hour,tick,z)
+	var tone=Color.WHITE.lerp(Color("e8dcf3"),light.night*.62)
+	if not material or g.economy:
+		draw_texture_rect(photo,Rect2(0,0,1440,810),false,tone)
+		return
+	material.set_shader_parameter("panorama",g.ui.terrain_for(z))
+	material.set_shader_parameter("left_pane",PANES[menu][0])
+	material.set_shader_parameter("right_pane",PANES[menu][1])
+	material.set_shader_parameter("outdoors",Vector4(light.sun,light.gold,light.rain,light.wind))
+	var corners=PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN])
+	var points=PackedVector2Array()
+	var coords=PackedVector2Array()
+	for corner in corners:
+		points.append(corner*Vector2(1440,810))
+		coords.append(corner-Vector2(4,0))
+	draw_colored_polygon(points,tone,coords,photo)
+
 func scene(i,who,happy,serving):
 	var top=COUNTER_Y[store().menu(i)]
 	var photo=INTERIOR[store().menu(i)]
-	draw_texture_rect(photo,Rect2(0,0,1440,810),false)
+	var z=g.layout.plots[active_shop(i)][1]
+	behind_counter(photo,store().menu(i),z)
 	for j in 48:
 		var x=fposmod(79.87*j+12*sin(tick+j),1440.)
 		var y=500.-fposmod(tick*(7+j%14)+j*81.51,500.)
@@ -207,7 +236,7 @@ func scene(i,who,happy,serving):
 		merchant(i,Vector2(716,top+42),351.,happy,true)
 	var v=top/810.
 	draw_texture_rect_region(photo,Rect2(0,top,1440,810-top),
-			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()))
+			Rect2(0,v*photo.get_height(),photo.get_width(),(1.-v)*photo.get_height()),Color.WHITE.lerp(Color("e8dcf3"),Climate.light(g.day,g.hour,tick,z).night*.62))
 	tray_diameter=[60.,48.,51.][i] if staff>=0 and FRIENDS.HOME[staff]==1 else 63.
 	if crafting:
 		# A rounded lip masks the counter cut. The three prop sets already

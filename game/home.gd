@@ -290,6 +290,7 @@ func _ready():
 	ui.configure_home(cfg.get_value("home","compact",first_run)==true and not visiting)
 	arrive()
 	frame(1.)
+	set_light()
 	if online and not visiting:
 		if net.state==null: save()
 		if net.note!="":
@@ -346,15 +347,27 @@ func _process(dt):
 	elif skipping():
 		advance_to_rent()
 	elif (ui.panel in ["",ui.RESIDENCE,ui.STREET,ui.LISTINGS,"旅行手帐","旅游城","铁路局","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
-	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
-	for room in rooms: room.daylight=daylight
-	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
-	sun.light_energy=.52+daylight*.65
-	camera.environment.ambient_light_energy=.373+daylight*.175
+	set_light()
 	save_clock+=dt
 	if save_clock>=10.:
 		save_clock=0.
 		save()
+const SkyLight=preload("res://game/seasons.gd")
+func set_light():
+	var light=SkyLight.light(day,hour,ui.tick)
+	for room in rooms: room.illuminate(light,economy)
+	bg.modulate=light.sky
+	sun.rotation_degrees=Vector3(-29.-light.sun*24.,light.angle*47.,0.)
+	sun.light_color=light.key
+	sun.light_energy=.41+light.beam*.75+light.gold*.18
+	sun.shadow_opacity=.34+.24*light.beam
+	var env=camera.environment
+	env.ambient_light_color=Color("c2ceff").lerp(Color("ffebd5"),light.sun)
+	env.ambient_light_energy=.39+light.sun*.17
+	env.glow_hdr_threshold=1.22-.28*light.night
+	env.glow_intensity=.36+.16*light.night
+	env.tonemap_exposure=.75+.045*light.night
+
 const HUD=preload("res://game/chapters_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false

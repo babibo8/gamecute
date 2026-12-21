@@ -24,6 +24,17 @@ func click(point):
 func pixels():
 	return window.get_texture().get_image()
 
+func check_frames(pet):
+	var old=pet.image.pixel_size*pet.image.texture.get_height()
+	for clip in pet.COUNTS:
+		pet.play_frame(clip,0)
+		var height=792 if clip in ["idle","blink","tilt"] else 528
+		for actor in 3:
+			for frame in g.Plush.sequence(actor,clip):
+				check(frame.get_height()==height,"frame height "+frame.resource_path)
+		check(is_equal_approx(old,pet.image.pixel_size*pet.image.texture.get_height()),"scale "+clip)
+	pet.play_frame("idle",0)
+
 func run(home):
 	g=home
 	ui=g.ui
@@ -36,6 +47,20 @@ func run(home):
 	g._process(0.)
 	check(window.content_scale_mode==Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,"native canvas")
 	check(not g.economy,"default quality")
+	if DisplayServer.get_name()=="headless":
+		# No swapchain or OS window. Never try a readback from the dummy driver.
+		print("SKIP GPU readback, fading and window resizing (headless)")
+		check_frames(g.pets[0])
+		for low in [true,false]:
+			g.apply_quality(low)
+			g.set_light()
+			check(g.economy==low and g.rooms[0].pool.visible!=low,"projected light budget")
+			check(g.camera.environment.glow_enabled!=low,"bloom budget")
+			check(g.camera.environment.ssao_enabled!=low,"contact shadow budget")
+			check(window.msaa_3d==(Viewport.MSAA_2X if low else Viewport.MSAA_4X),"edge sampling")
+		print("QUALITY RESOURCE TEST failures=",issues)
+		g.get_tree().quit(int(issues>0))
+		return
 	var guest=g.screen(g.guest,1.2)
 	var resident=g.screen(g.pets[0],1.2)
 	for size in [Vector2i(1280,720),Vector2i(1280,800),Vector2i(1600,900),Vector2i(1440,810)]:
@@ -93,15 +118,7 @@ func run(home):
 	check(opaque!=clear and clear==hidden,"visitor fade")
 	pet.image.visible=true
 	pet.image.modulate.a=1.
-	var old=pet.image.pixel_size*pet.image.texture.get_height()
-	for clip in pet.COUNTS:
-		pet.play_frame(clip,0)
-		var height=792 if clip in ["idle","blink","tilt"] else 528
-		for actor in 3:
-			for frame in g.Plush.sequence(actor,clip):
-				check(frame.get_height()==height,"frame height "+frame.resource_path)
-		check(is_equal_approx(old,pet.image.pixel_size*pet.image.texture.get_height()),"scale "+clip)
-	pet.play_frame("idle",0)
+	check_frames(pet)
 	ui.act("world")
 	await settle()
 	await g.capture("new_map")

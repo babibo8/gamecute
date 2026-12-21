@@ -11,6 +11,7 @@ func run(home):
 	g.speed=0
 	check_steps()
 	await check_rows()
+	await check_skies()
 	if FileAccess.file_exists(g.save_path): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("HEARTH TEST failures=",issues)
 	g.get_tree().quit(issues)
@@ -99,3 +100,45 @@ func check_rows():
 	ui.visit_item(1)
 	await snap("counter")
 	ui.act("mapBack")
+
+func check_skies():
+	var sky=ui.Climate
+	var room=g.rooms[0]
+	var wet=sky.light(15,12.,4.)
+	var clear=sky.light(16,12.,4.)
+	check(wet.rain>.6 and wet.beam<clear.beam and clear.rain==0.,"rain softens sun")
+	check(sky.light(15,12.,4.,1).rain==0. and sky.light(15,12.,4.,2).rain==0.,"no rain underwater or above clouds")
+	for day in [1,2,8,9,15,16,22,23]:
+		for hour in [0.,5.,6.4,12.,18.,20.,23.99]:
+			var light=sky.light(day,hour,5.)
+			check(light.sun>=0. and light.sun<=1. and light.gold<=1. and light.gold>=0.,"exposure bounds")
+			g.day=day
+			g.hour=hour
+			g.frame(.1)
+			g.set_light()
+			check(room.last_climate==light.kind and is_equal_approx(room.daylight,light.sun),"shared season")
+			check(is_equal_approx(room.pool.material_override.get_shader_parameter("azimuth"),light.angle),"moving shadow")
+			check(room.flakes[0].visible==(light.kind in [0,2,4,6,7]),"window particles")
+	for z in 3:
+		ui.region(z)
+		ui.framing=true
+		ui.focus=Vector2(729,377)
+		ui.magnify=1.31
+		g.hour=18.1
+		g.day=15
+		await snap("showers"+str(z))
+		if z==0:
+			g.day=8
+			g.hour=6.8
+			await snap("blossom")
+			g.day=1
+			g.hour=19.53
+			await snap("bluehour")
+	ui.framing=false
+	ui.region(0)
+	g.economy=true
+	g.set_light()
+	check(not room.pool.visible,"economy skips projected lights")
+	g.economy=false
+	g.set_light()
+	check(room.pool.visible,"detail restores projection")

@@ -98,14 +98,49 @@ func paneling():
 		flake.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		flakes.append(flake)
 
+var pool=MeshInstance3D.new()
+var weather_wind=0.
+var region_id=0
+
+func window_pool():
+	var patch=QuadMesh.new()
+	patch.size=Vector2(7.9,4.26)
+	pool.mesh=patch
+	pool.material_override=ShaderMaterial.new()
+	pool.material_override.shader=preload("res://game/window_pool.gdshader")
+	pool.material_override.set_shader_parameter("phase",index*1.65)
+	pool.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pool.rotation.x=-PI*.5
+	pool.position=Vector3(-1.87,.092,.09)
+	add_child(pool)
+
+func illuminate(light,economy):
+	daylight=light.sun
+	weather_wind=light.wind
+	pool.visible=not economy
+	if gable:
+		gable.modulate=light.sky.lerp(Color.WHITE,.36)*[Color.WHITE,Color("affaff"),Color("dec2ff")][region_id]
+	for shader in [pool.material_override,mural.material_override]:
+		shader.set_shader_parameter("evening",light.gold)
+		shader.set_shader_parameter("damp",light.rain)
+	pool.material_override.set_shader_parameter("sunlight",light.sun)
+	pool.material_override.set_shader_parameter("azimuth",light.angle)
+	mural.material_override.set_shader_parameter("wind",light.wind)
+
 func build(i,theme,zone=0):
 	index=i
+	region_id=zone
+	window_pool()
 	plan.spots=Plan.DEFAULTS[i].duplicate()
 	box(self,0,-.297,0,14.64,.551,5.69,DARK,.125)
 	for k in 11:
 		box(self,0,-.085,(k-5)*.501,14.19,.172,.49,[WOOD,"wb96a40","wca8551"][k%3],.027)
 	box(self,0,-.267,2.765,14.82,.438,.32,WOOD,.09)
 	paneling()
+	if zone!=0:
+		for flake in flakes:
+			flake.material_override=mat("la8f8ff" if zone==1 else "lfff8ce")
+			flake.scale*=.84
 	for s in [-1,1]:
 		box(self,s*7.04,2.66,0,.214,5.38,5.31,WOOD)
 		box(self,s*6.99,2.57,2.53,.375,5.42,.413,OAK,.116)
@@ -148,9 +183,11 @@ func _process(dt):
 	clock+=dt
 	set_time(daylight,clock)
 	for i in flakes.size():
-		var fall=clock*(.26+.045*(i%5))+i*1.139
-		flakes[i].position.y=1.04-fposmod(fall,2.06)
-		flakes[i].position.x=.87*sin(i*71.)+.081*sin(2.*fall+i)
+		var rain=last_climate in [4,7]
+		var fall=clock*(.26+.045*(i%5))*(7. if rain else 1.)+i*1.139+index*.537
+		flakes[i].position.y=(1.04-fposmod(fall,2.06))*(-1. if region_id==1 else 1.)
+		flakes[i].position.x=.77*sin(i*71.)+(.24*weather_wind*(fposmod(fall,2.06)-1.) if rain else .097*sin(2.*fall+i))
+		flakes[i].rotation.z=.21*weather_wind if rain else 0.
 	exposure=lerpf(exposure,1. if lit else 0.,1.-exp(-dt*5.))
 	mural.material_override.set_shader_parameter("sun",daylight)
 	mural.material_override.set_shader_parameter("lamps",exposure)
@@ -165,7 +202,8 @@ func _process(dt):
 		var card=painted[k]
 		card.rotation.z=.018*sin(clock*1.39+k)
 		card.position.x=-sin(card.rotation.z)*Plan.HEIGHT[k]*.5
-	lamps[0].light_energy=1.9+.101*sin(clock*3.)
+	for j in lamps.size():
+		lamps[j].light_energy=(1.48+.47*(1.-daylight)+.057*sin(clock*3.+index+j)+.028*cos(clock*5.+j))*exposure
 
 # A rolled lip and drooping tips break up the straight silhouette. Both
 # layers share the same branch angles so the snow rests on the needles.

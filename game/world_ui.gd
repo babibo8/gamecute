@@ -29,6 +29,7 @@ const LEVEL=9999
 const Ridge=preload("res://game/loft.gd")
 var stroll=preload("res://game/footpath.gd").new()
 var window_tip=[]
+var street_wind=0.
 var framing=false
 var tour_stops=[]
 var tour_segment:Curve2D
@@ -913,7 +914,7 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 		if store_at and store_at.team.worker[slot]>=0:
 			for j in 3:
 				var t=fposmod(tick*.32+j*.333,1.)
-				var puff=p+Vector2(w*(.18+.04*sin(TAU*t)), -box.size.y+14.-t*45.)
+				var puff=p+Vector2(w*(.18+.027*sin(TAU*t))+t*t*street_wind*48., -box.size.y+14.-t*45.)
 				dot(puff.x,puff.y,3.+t*9.,Color(1.,.94,.83,.42*sin(PI*t)))
 		if stage: name+=" · Lv.%d"%(stage+1)
 		if ready: name="可收款"
@@ -1007,8 +1008,12 @@ func terrain_for(z):
 
 func landscape(z):
 	var n=g.layout.sides[z]
+	var light=Climate.light(g.day,g.hour,tick,z)
+	var stain=Color.WHITE.lerp(Color("b0c9f8"),.66*light.night)
+	if z==0: stain=stain.lerp(Color("95b5d8"),light.rain*.83)
+	if editing: stain=Color.WHITE
 	if n==1:
-		draw_texture_rect(terrain_for(z),Rect2(Vector2.ZERO,Layout.BASE),false)
+		draw_texture_rect(terrain_for(z),Rect2(Vector2.ZERO,Layout.BASE),false,stain)
 		return
 	var size=g.layout.extent()
 	var uv=Vector2(n*4,4)
@@ -1018,7 +1023,7 @@ func landscape(z):
 	for corner in corners:
 		points.append(corner*size)
 		coords.append(corner+uv)
-	draw_colored_polygon(points,Color.WHITE,coords,terrain_for(z))
+	draw_colored_polygon(points,stain,coords,terrain_for(z))
 
 func draw_navigator(y):
 	var n=g.layout.sides[g.layout.zone]
@@ -1063,13 +1068,53 @@ func dialog():
 	if g.visiting or watch_id>=0: return
 	world_controls()
 
+# Ground lighting is drawn before the buildings. Walking or dragging
+# the camera keeps every shadow, puddle and reflection at its own door.
+func cast_ground(ids,light):
+	var m=g.layout
+	var z=m.zone
+	var beams=light.beam+.46*light.gold
+	var vector=Vector2(-light.angle*(.16+.42*light.gold),.11+.14*light.gold)
+	for j in ids:
+		var plot=m.plots[j]
+		var kind=plot[0]
+		var building=Layout.building(kind)
+		if not building and kind not in [4,6,35,36]: continue
+		var box=m.footprint(j,plot[2])
+		var foot=plot[2]-Vector2(0,6)
+		if beams>.07:
+			var reach=vector*box.size.y
+			var width=Vector2(box.size.x*(.38 if building else .16),0.)
+			var shade=Color("473664",.23*beams)
+			var dim=Color(shade,.016*beams)
+			draw_polygon(PackedVector2Array([foot-width,foot+width,foot+reach+.8*width,foot+reach-.8*width]),PackedColorArray([shade,shade,dim,dim]))
+		if light.rain<=0. or not building: continue
+		var src=art(kind)
+		if j==0 or kind==Layout.APARTMENT: src=[Front.BAYS,Front.TRIM[3]]
+		elif kind==0: continue
+		# Separate horizontal bands pick up the wind at different depths.
+		var strip=src[1].size.y/10.
+		for k in 8:
+			var y=src[1].end.y-strip*(k+1)
+			var ripple=(.7+.29*k)*sin(tick*2.3+k*1.39+foot.x)
+			var dest=Rect2(foot.x-box.size.x*.45+ripple,foot.y+5.+k*5.,box.size.x*.9,-4.65)
+			draw_texture_rect_region(src[0],dest,Rect2(src[1].position.x,y,src[1].size.x,strip),Color(.72,.82,1.,.2*light.rain*(1.-k*.114)))
+		for n in 5:
+			var phase=fposmod(tick*.84+n*.7563+foot.x,1.)
+			var p=foot+Vector2(sin(n*52.+foot.y)*box.size.x*.51,16.+n*8.)
+			draw_set_transform(screen_point(p),0.,Vector2(1.,.3)*magnify)
+			draw_arc(Vector2.ZERO,1.+phase*13.,0.,TAU,18,Color(.87,.95,1.,.68*(1.-phase)),1.45,true)
+		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
+
 func draw_world_scene():
 	window_tip=[]
 	var layout=g.layout
 	var z=layout.zone
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 	landscape(z)
-	var night=1.-smoothstep(5.,8.,g.hour)+smoothstep(17.,20.,g.hour)
+	var light=Climate.light(g.day,g.hour,tick,z)
+	var night=light.night
+	street_wind=light.wind
 	var sorted=sorted_items()
 	var streams=[]
 	var bridges=[]
@@ -1085,23 +1130,24 @@ func draw_world_scene():
 		if Layout.road(layout.plots[j][0]) and moving!=j: render_item(layout.plots[j][0],layout.plots[j][2],false,true,j)
 	draw_creek(streams)
 	for p in bridges: ground_tile(Layout.BRIDGE,Layout.bounds(Layout.BRIDGE,p))
+	if not editing and not g.economy: cast_ground(sorted,light)
 	for j in sorted:
 		if layout.plots[j][0]>=Layout.GROUND or Layout.road(layout.plots[j][0]): continue
 		if moving==j: continue
 		var item=layout.plots[j]
 		render_item(item[0],item[2],false,true,j)
 	if not editing:
-		draw_rect(Rect2(Vector2.ZERO,layout.extent()),Color(.055,.047,.24,night*.46))
+		draw_rect(Rect2(Vector2.ZERO,layout.extent()),Color(.055,.047,.24,night*.36))
 		for j in sorted:
 			var item=layout.plots[j]
 			var pos=item[2]
 			if item[0] in [6,18,35] and night>0:
 				var bulb=pos-Vector2(12,79) if item[0]==6 else pos-Vector2(0,Layout.SIZE[item[0]].y*.71)
-				for r in 10: dot(bulb.x,bulb.y,12.+r*8.,Color(1.,.67,.17,night*.085))
+				for r in 10: dot(bulb.x,bulb.y,9.+r*6.,Color(1.,.67,.17,night*.057))
 				dot(bulb.x,bulb.y,6.,Color(1.,.98,.7,night))
 			if night>0 and Layout.building(item[0]):
-				var warm=night*(.91+.09*sin(tick*1.7+pos.x))
-				for r in 9: dot(pos.x,pos.y-58.,18.+r*10.,Color(1.,.61,.18,warm*.044))
+				var warm=night*(.93+.07*sin(tick*1.7+pos.x))
+				for r in 9: dot(pos.x,pos.y-58.,13.+r*7.,Color(1.,.61,.18,warm*.028))
 				draw_set_transform(screen_point(pos+Vector2(0,6)),0.,Vector2(1.,.23)*magnify)
 				for r in 8: dot(0,0,12.+r*8.,Color(1.,.65,.24,warm*.065))
 				draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
@@ -1124,7 +1170,8 @@ func draw_world_scene():
 		if not editing: stroll.paint(self)
 	draw_set_transform(Vector2.ZERO)
 	if not editing: street_light(z,night)
-	if z==0: snowfall(0,0,1440,810,128)
+	if z==0:
+		if snow: snowfall(0,0,1440,810,128)
 	else:
 		for j in 57:
 			var pos=Vector2(fposmod(j*127.9+sin(tick+j)*5.,1440.),810.-fposmod(j*83.67+tick*(9+j%19),810.))
@@ -1135,25 +1182,29 @@ func draw_world_scene():
 
 # Use a screen-space gradient so exposure stays constant as the camera moves.
 func street_light(z,night):
-	var rain=z==0 and Climate.Village.weather(g.day) in [4,7]
-	var sunset=1.-smoothstep(0.,1.85,absf(g.hour-18.3))
-	var daylight=1.-night
+	var light=Climate.light(g.day,g.hour,tick,z)
+	var rain=light.rain>0.
+	var sunset=light.gold
+	var daylight=light.beam
 	var tint=Color("6885b2") if rain else [Color("ffc581"),Color("61fff3"),Color("ffdfeb")][z]
-	var strength=.22 if rain else .11*daylight+.26*sunset
+	var strength=.21*light.rain if rain else .085*daylight+.22*sunset
 	var top=Color(tint,strength)
 	var clear=Color(tint,0.)
 	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(1440,0),Vector2(1440,635),Vector2(0,520)]),PackedColorArray([top,top,clear,clear]))
-	if rain:
-		for j in 34:
-			var u=fposmod(tick*.84+j*.7563,1.)
-			var p=Vector2(fposmod(j*367.2,1440.),253.+fposmod(j*96.79,551.))
-			draw_set_transform(p,0.,Vector2(1.,.31))
-			draw_arc(Vector2.ZERO,1.+u*16.,0.,TAU,20,Color(.88,.96,1.,.56*(1.-u)),1.9,true)
+	if z==1 or z==2:
+		for j in 6:
+			var u=fposmod(tick*.017+j*.179,1.)
+			var x=u*2060.-370.-focus.x*.056
+			var y=601.+128.*sin(j*73.+tick*.17)
+			var tone=Color("baffef" if z==1 else "fff8fe",.033+.033*night)
+			for layer in 3:
+				draw_set_transform(Vector2(x+layer*51.,y+9.*sin(j+layer)),0.,Vector2(2.6,.36))
+				dot(0,0,64.+28.*layer,tone)
 		draw_set_transform(Vector2.ZERO)
-	elif daylight+sunset>.04:
+	if not rain and daylight+sunset>.04:
 		for j in 5:
 			var x=188.+j*307.+sin(tick*.14+j)*52.-focus.x*.025
-			var drift=172.+48.*sin(tick*.32+j) if z==1 else -242.
+			var drift=172.+48.*sin(tick*.32+j) if z==1 else -248.*light.angle
 			var w=54.+44.*sin(j*11.8)
 			var beam=Color(tint,(.11 if z==1 else .068)*(daylight+sunset))
 			draw_polygon(PackedVector2Array([Vector2(x,0),Vector2(x+w,0),Vector2(x+w*2.+drift,624),Vector2(x+drift,624)]),PackedColorArray([beam,beam,clear,clear]))
