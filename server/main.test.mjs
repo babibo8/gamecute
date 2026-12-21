@@ -368,6 +368,11 @@ test('railway saves stay private and validate progress, route and collected tick
     turns:[0,0,0,0,0,0,0,0,0],ending:3,album:4,paid:1,folded:false}
   assert.ok(!inspect(s).view.railway)
   assert.throws(()=>inspect({...s,beacon:undefined}))
+  const vertical={...s.railway,answers:[1,2,2,2,1],pattern:1,pearl:true,turns:[0,0,0,2,0,2,0,0,0]}
+  assert.ok(!inspect({...s,railway:vertical}).view.railway)
+  for (const patch of [{pearl:false},{pearl:1},{pattern:2},{turns:[2,0,0,0,0,0,0,0,0]}]) {
+    assert.throws(()=>inspect({...s,railway:{...vertical,...patch}}))
+  }
   for (const patch of [{stage:0},{clues:6},{turns:Array(9).fill(1)},{ending:2},{answers:[2,2,2,2,2]},
     {incidents:[1,1]},{melody:[1,1,1,0]},{paid:2},{echo:0},{album:0},{cargo:3},{stage:12}]) {
     assert.throws(()=>inspect({...s,railway:{...s.railway,...patch}}))

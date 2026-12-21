@@ -262,8 +262,7 @@ function validateNeighborhood(save,count) {
   requireThat(Array.isArray(e.history) && e.history.length<=6 && e.history.every(s=>typeof s==='string' && s.length<80))
 }
 
-// The only all-nine path through these fixed straight and elbow tiles
-// snakes from the top left to the bottom right. Straight pieces repeat at 180°.
+// v0.30 saves use the horizontal route. A half-turn preserves straight pieces.
 function validateRailway(r,day,lit) {
   requireThat(lit>0 && record(r) && integer(r.stage,0,11) && typeof r.folded==='boolean')
   const k=r.stage
@@ -276,10 +275,13 @@ function validateRailway(r,day,lit) {
     requireThat(integer(r[key],k>step?max:0,k<step?0:max))
   }
   requireThat(ints(r.turns,9,0,3))
-  if (k>8) requireThat(r.turns.every((v,i)=>v%([2,3,5,6].includes(i)?4:2)===0))
+  requireThat(r.pattern===undefined || integer(r.pattern,0,1))
+  requireThat(r.pearl===undefined || (typeof r.pearl==='boolean' && (!r.pearl || r.cargo>0)))
+  const bends=r.pattern===1?[0,1,2,6,7,8]:[2,3,5,6]
+  if (k>8) requireThat(r.turns.every((v,i)=>v%(bends.includes(i)?4:2)===0))
   if (k===11) {
     requireThat(integer(r.ending,1,3) && (r.album & (1<<(r.ending-1))))
-    if (r.ending===3) requireThat(r.answers.filter(a=>a===1).length>=3)
+    if (r.ending===3) requireThat(r.answers.filter(a=>a===1).length+(r.pearl?1:0)>=3)
   } else requireThat(r.ending===0)
 }
 

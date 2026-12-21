@@ -441,6 +441,9 @@ func _input(e):
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
 		return
+	if ui.panel==ui.RAIL_VIEW:
+		ui.rail_input(e)
+		return
 	if ui.panel==ui.ROUTE_VIEW:
 		if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE: ui.act("leaveRoute")
 		elif e is InputEventMouseButton and e.pressed:
@@ -506,9 +509,6 @@ func _input(e):
 			ui.immersive=false
 			return
 		var id=ui.at(e.position)
-		if ui.panel==ui.RAIL_VIEW and id=="diveFree":
-			ui.aim_dive(e.position)
-			return
 		if id!="":
 			ui.act(id)
 			return

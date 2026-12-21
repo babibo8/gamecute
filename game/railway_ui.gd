@@ -1,8 +1,15 @@
 extends "res://game/beacon_ui.gd"
 
 const Rail=preload("res://game/railway.gd")
-const PLATFORM=preload("res://assets/rail/station.png")
-const TUNNEL=preload("res://assets/rail/reef.png")
+const Sea=preload("res://game/rail_sea.gd")
+const CHEST=Vector2(1240,438)
+const ITEMS=["邮袋","钥匙","值班簿"]
+var scenery
+var caught=-1
+var caught_at=-1.
+var caught_from=Vector2.ZERO
+var cheer_start=-10.
+var rail_sounded=false
 const ENGINE=preload("res://assets/rail/train.png")
 const RAIL_VIEW="消失的海底列车"
 const SEA=Color("103950")
@@ -17,6 +24,9 @@ var playback=-1.
 var played=0
 var note_lit=-1
 var lit_until=0.
+var pending_route=0
+var rail_guard=-1.
+var last_press=Vector2.ZERO
 var confirm_trip=false
 var rail_letter=-1
 var train_left=-10.
@@ -47,7 +57,38 @@ func panel_bounds():
 	if panel==RAIL_VIEW: return Rect2(0,0,1440,810)
 	return super.panel_bounds()
 
+func rail_input(e):
+	var keyboard=e is InputEventKey and e.pressed and not e.echo
+	var mouse=e is InputEventMouseButton and e.pressed
+	if (keyboard and e.keycode==KEY_ESCAPE) or (mouse and e.button_index==MOUSE_BUTTON_RIGHT):
+		if rail_letter>=0: act("railPutAway")
+		elif confirm_trip or pending_route: act("railCancel")
+		else: act("railHome")
+		buttons.clear()
+		return
+	if not mouse or e.button_index!=MOUSE_BUTTON_LEFT: return
+	var id=at(e.position)
+	if not id: return
+	# Only guard presses across a page change. Fast puzzle taps remain usable.
+	if tick<rail_guard and (e.double_click or last_press.distance_to(e.position)<82.): return
+	if id=="diveFree":
+		aim_dive(e.position)
+		return
+	var before=[g.railway.stage,rail_letter,confirm_trip,pending_route]
+	act(id)
+	if before!=[g.railway.stage,rail_letter,confirm_trip,pending_route] or panel!=RAIL_VIEW:
+		buttons.clear()
+		rail_guard=tick+.42
+		last_press=e.position
+
 func rail_open():
+	if not scenery:
+		scenery=Sea.new()
+		add_child(scenery)
+	pending_route=0
+	caught=-1
+	cheer_start=-10.
+	rail_sounded=false
 	open_story(RAIL_VIEW)
 	rail_note=""
 	playback=-1.
@@ -57,6 +98,10 @@ func rail_open():
 	rail_letter=-1
 	train_left=-10.
 	var r=g.railway
+	scenery.whoosh.stop()
+	if not g.chimes.muted:
+		if r.stage in [Rail.WHALE,Rail.CURRENT,Rail.NARWHAL]: scenery.cue(false)
+		if r.stage==Rail.RETURNED: scenery.cue(true)
 	if r.stage==Rail.ECHO and r.echo<4: playback=tick+.6
 	if r.stage==Rail.TRACK: pointing=r.answers[2]==2
 	if r.stage in [Rail.DIVE,Rail.TRACK]:
@@ -77,6 +122,7 @@ func rail_open():
 func act(id):
 	if id=="railEnter" and panel=="" and g.railway.ready(g):
 		rail_open()
+		buttons.clear()
 		return
 	if panel!=RAIL_VIEW:
 		super.act(id)
@@ -85,6 +131,7 @@ func act(id):
 	var before=r.stage
 	match id:
 		"railHome": panel=""
+		"railChest": dive_goal=CHEST
 		"railPutAway": rail_letter=-1
 		"railFold":
 			r.folded=not r.folded
@@ -102,7 +149,12 @@ func act(id):
 			if r.dispatch(g):
 				train_left=tick
 				g.chimes.ding([392,494,587,784])
-		"railReplay","railCancel": confirm_trip=id=="railReplay"
+		"railReplay": confirm_trip=true
+		"railCancel":
+			confirm_trip=false
+			pending_route=0
+		"railConfirm":
+			if pending_route: r.finish(g,pending_route)
 		"railYes":
 			if confirm_trip: r.replay(g)
 		_:
@@ -113,6 +165,7 @@ func act(id):
 			elif id.begins_with("inspectRail"):
 				r.find_item(g,i)
 				rail_note=DISCOVERY[i]
+				cheer_start=tick
 				g.chimes.ding([TONES[i],784])
 			elif id.begins_with("piano") and playback<0.:
 				rail_tone(i)
@@ -123,7 +176,8 @@ func act(id):
 				r.rotate(g,i)
 				rail_note=""
 				g.chimes.ding([784,988] if r.solved() else [330])
-			elif id.begins_with("railRoute"): r.finish(g,i)
+			elif id.begins_with("railRoute"): pending_route=i
+	if panel!=RAIL_VIEW: scenery.leave()
 	if before!=r.stage:
 		rail_open()
 		g.chimes.ding([494,587,784] if r.stage==Rail.RETURNED else [392,494])
@@ -138,8 +192,15 @@ func rail_tone(i):
 
 func _process(dt):
 	super._process(dt)
-	if panel!=RAIL_VIEW: return
+	if panel!=RAIL_VIEW:
+		if scenery: scenery.leave()
+		return
 	var r=g.railway
+	var departure=tick-maxf(story_begin+3.75,train_left) if train_left>=0. else -1.
+	if departure>=0. and not rail_sounded:
+		rail_sounded=true
+		if not g.chimes.muted: scenery.cue(true)
+	scenery.frame(r.stage,tick,tick-story_begin,diver,departure,g.chimes.muted)
 	if playback>=0. and tick>=playback:
 		if played==4: playback=-1.
 		else:
@@ -157,19 +218,35 @@ func swim(dt):
 	var delta=dive_goal-diver
 	var reverse=absf(delta.x)>16. and west!=(delta.x<0.)
 	var aim=Vector2.ZERO if reverse else delta.limit_length(110.)*3.8
+	# The cross-current recedes as the seal brakes and reaches for an object.
+	if not reverse:
+		aim.y+=sin(diver.x*.008+tick*1.7)*65.*smoothstep(85.,280.,delta.length())
 	drift=drift.move_toward(aim,dt*1060.)
-	diver+=dt*drift
+	diver=(diver+dt*drift).clamp(Vector2(95,150),Vector2(1345,504))
 	if reverse and drift.length()<12.:
 		turning=move_toward(turning,0.,dt*4.8)
 		if turning==0.: west=not west
 	else:
 		turning=move_toward(turning,1. if delta.length()>12. or drift.length()>32. else 0.,dt*4.8)
 	strokes+=dt*(.6+drift.length()*.0015)
+	if tick-caught_at<.62 or drift.length()>270.: return
+	if r.cargo and not r.pearl and diver.distance_to(CHEST)<60.:
+		r.salvage(g)
+		catch_item(3,CHEST)
+		rail_note="蓝鲸糖帮忙打开了宝箱！找到回声珍珠，共鸣 +1。"
+		g.chimes.ding([494,587,784,988])
+		return
 	for j in 3:
 		if r.cargo&(1<<j) or diver.distance_to(TREASURE[j])>(95. if r.answers[1]==2 else 52.): continue
 		r.find_item(g,j)
+		catch_item(j,TREASURE[j])
 		rail_note=["找到了邮袋，里面有一封写给雪团的信。","找到了旧站的道岔钥匙。","找到了星汐的值班簿。"][j]
 		g.chimes.ding([TONES[j],784])
+
+func catch_item(j,pos):
+	caught=j
+	caught_from=pos
+	caught_at=tick
 
 func _draw():
 	if panel!=RAIL_VIEW:
@@ -179,7 +256,7 @@ func _draw():
 	var r=g.railway
 	var t=tick-story_begin
 	var deep=r.stage in [Rail.CURRENT,Rail.DIVE,Rail.SEAL,Rail.STORM,Rail.TRACK,Rail.NARWHAL]
-	draw_texture_rect(TUNNEL if deep else PLATFORM,Rect2(0,0,1440,810),false)
+	if not scenery.visible: scenery.frame(r.stage,tick,t,diver,-1.,g.chimes.muted)
 	if r.stage==Rail.RETURNED:
 		draw_rect(Rect2(0,0,1440,810),[Color("ffad5714"),Color("fd837622"),Color("20154d68")][r.ending-1])
 		draw_express(t)
@@ -194,15 +271,19 @@ func _draw():
 	rect(492,22,456,58,28,SEA,PAPER_GOLD,2,7)
 	word(498,51,444,"第 二 卷    ·    "+RAIL_VIEW,25,FACE)
 	rect(1120,25,290,49,24,SEA,FOAM,2,5)
-	word(1122,49,286,"共鸣  %d / 5     ·     结局  %d / 3"%[r.warmth(),bit_count3(r.album)],19,FACE)
+	word(1122,49,286,"共鸣  %d     ·     结局  %d / 3"%[r.warmth(),bit_count3(r.album)],19,FACE)
 	rect(74,606,1292,178,32,FACE,GOLD,3,9)
 	match r.stage:
 		Rail.ARRIVAL:
 			rail_actor(4,695,523,462,"lantern")
-			rail_text("来自珊瑚海的求助","房东，你点亮的星灯照到了海底。可鲸歌号的站台还是空的。","最后一班车消失的那一夜，究竟发生了什么？")
+			rail_text("来自珊瑚海的求助","房东，你点亮的星灯照到了海底。可鲸歌号的站台还是空的。","那晚发生了什么？旅途里攒下 3 点共鸣，还能开启夜航。")
 			button("railBegin",992,665,320,64,"和蓝鲸糖一起找线索",TEAL,WHITE)
 		Rail.SEARCH:
 			var walk=Crew.patrol(4,t,342.)
+			if tick-cheer_start<1.35:
+				var u=(tick-cheer_start)/1.35
+				var anchor=Crew.patrol(4,cheer_start-story_begin,342.)[1]
+				walk=[Crew.cycle(4,"cheer",u),lerpf(anchor,walk[1],smoothstep(.5,1.,u)),false,0.]
 			shadow_at(Vector2(695+walk[1],564),104.)
 			paint_actor(walk[0],Vector2(695+walk[1]+walk[3]*342.,480+5*sin(t*1.8)),342.,walk[2])
 			for i in 3:
@@ -221,13 +302,20 @@ func _draw():
 			var event=Rail.INCIDENTS[incident]
 			rail_actor(5 if first else 12,510,512,424,"lantern")
 			draw_encounter(incident,t)
-			rail_text("旅途偶遇    ·    "+event[0],event[1],"潮水正在上涨。借力可以扩大打捞范围。" if first else "隧道尽头的铁轨散开了。借力可以校正三块轨道。")
-			rail_choices(event[2],event[3])
+			var tip="陪伴能增进蓝鲸糖和雪团的友谊，借力能扩大打捞范围。" if first else "陪伴能增进雪团和星汐的友谊，借力能校正三块轨道。"
+			rail_text("旅途偶遇    ·    "+event[0],event[1],tip)
+			rail_choices(event[2],event[3]+"   ·   借力")
 		Rail.ECHO: draw_melody(r)
 		Rail.DIVE: draw_dive(r)
 		Rail.TRACK: draw_track(r)
 		Rail.ROUTE:
 			draw_friends()
+			if pending_route:
+				var names=["送邻居们去赶集，每次收入 55 金币。","给主楼住户送信，每次收入 35 金币，心情 +12。","陪鲸群穿越夜海，每次收入 45 金币。"]
+				rail_text("开通"+Rail.ROUTES[pending_route-1]+"？",names[pending_route-1],"确认后会记录本次结局。重玩第二卷可以选择其他航线。")
+				button("railCancel",958,668,158,56,"再想想",HONEY,INK)
+				button("railConfirm",1134,668,183,56,"确认通车",TEAL,WHITE)
+				return
 			rail_text("最后一页值班簿","广播传遍了每一座小站。雪团听见了姐姐的回音。" if r.answers[4]==2 else "星汐在海图上，给睡着的小鲸鱼画了一条回家的路。","选一条航线。每个游戏日可以手动发车一次，重玩保留已收集的结局。")
 			for j in 3:
 				var label=["珍珠快线   +55 金币","潮汐邮局   +35 金币，心情 +12","鲸歌夜航   +45 金币"][j]
@@ -235,7 +323,7 @@ func _draw():
 				else: button("railRoute"+str(j+1),942,621+51*j,384,43,label,SEA if j==2 else TEAL,WHITE,18)
 		Rail.RETURNED: draw_ending(r)
 	if rail_letter>=0: read_rail_letter(rail_letter)
-	if r.stage==Rail.DIVE and r.cargo!=7: target("diveFree",0,92,1440,507)
+	if r.stage==Rail.DIVE and (r.cargo!=7 or not r.pearl): target("diveFree",0,92,1440,507)
 
 func bit_count3(bits):
 	return (bits&1)+((bits>>1)&1)+((bits>>2)&1)
@@ -243,15 +331,37 @@ func bit_count3(bits):
 func rail_actor(i,x,y,size,clip):
 	var elapsed=tick-story_begin
 	var foot=Vector2(x,y+5.*sin(tick*1.7+i))
+	var talk=g.railway.stage in [Rail.WHALE,Rail.SEAL,Rail.NARWHAL]
+	if talk:
+		var push=smoothstep(0.,2.4,elapsed)
+		size*=.96+.15*push
+		foot.y+=10.*sin(PI*push)
+		# A hesitant dip, then lift the keepsake and wait for the landlord.
+		foot.x+=8.*sin(PI*push)
+		foot.y-=6.*smoothstep(.1,.65,elapsed)*smoothstep(.1,.55,1.-push)
 	if g.railway.stage==Rail.RETURNED and train_left>=0. and tick>maxf(story_begin+3.75,train_left):
 		clip="cheer"
 		elapsed=tick-maxf(story_begin+3.75,train_left)+.16*(i%3)
 	shadow_at(Vector2(x,y+4.),size*.28)
-	var tex=Crew.cycle(i,clip,elapsed*Crew.TEMPO[i]*.37)
+	var phase=elapsed*Crew.TEMPO[i]*.37
+	var tex
+	if talk:
+		var beat=fposmod(elapsed,7.6)
+		# The baked lids close near phase .5. Hold before and after that beat,
+		# then pass through it at normal speed while keeping the prop in hand.
+		var pause=[1.4,2.1,1.7][Rail.CAST.find(i)]
+		var pose=.31*smoothstep(0.,pause,beat)
+		pose+=.38*smoothstep(pause+.6,pause+1.19,beat)
+		pose+=.31*smoothstep(pause+1.9,6.9,beat)
+		tex=Crew.frame(i,clip,roundi(pose*(Crew.COUNTS[clip]-1)))
+	elif clip=="cheer":
+		var beat=fposmod(phase,2.8)
+		tex=Crew.cycle(i,clip,beat) if beat<1. else Crew.resting(i,elapsed)
+	else: tex=Crew.cycle(i,clip,phase)
 	paint_actor(tex,foot+Vector2(0.,(.5-Crew.FEET[i])*size),size)
 
 func draw_friends():
-	for j in 3: rail_actor(Rail.CAST[j],438+j*288,536 if not j else 565,345.,["lantern","book","cheer"][j])
+	for j in 3: rail_actor(Rail.CAST[j],438+j*288-scenery.camera*1.45,536 if not j else 565,345.,["lantern","book","cheer"][j])
 
 func rail_text(title,a,b):
 	word(119,645,795,title,26,TEAL,HORIZONTAL_ALIGNMENT_LEFT)
@@ -293,17 +403,31 @@ func draw_melody(r):
 			button("listen",944,666,174,59,"再听一次",TEAL,WHITE)
 			if r.answers[0]!=2: button("railHelp",1134,666,177,59,"收起提示" if pointing else "音阶提示",HONEY,INK)
 	else:
-		rail_text("鲸歌回声    4 / 4","最后一个音落下，远处传来了回声。原来蓝鲸糖一直都没有唱错。","旧隧道开了。雪团正提着邮袋，等我们一起下潜。")
+		rail_text("鲸歌回声    4 / 4","最后一声汽笛刚落，远处就有鲸群把那四个音唱了回来。","旧隧道开了。雪团正提着邮袋，等我们一起下潜。")
 		rail_next("游进珊瑚海")
 
 func draw_dive(r):
 	for j in 3:
 		if r.cargo&(1<<j): continue
 		var p=TREASURE[j]
-		dot(p.x,p.y,35,SEA)
-		beacon_ring("diveTo"+str(j),p,j)
+		var hot=target("diveTo"+str(j),p.x-55,p.y-48,110,132)
+		var center=p+Vector2(0,4.*sin(2.*tick+j))
+		var rad=43.+3.*sin(tick*2.6+j)
+		dot(p.x,p.y,rad,Color("083451cf"))
+		draw_arc(p,rad,0,TAU,48,WHITE if hot else PAPER_GOLD,3.,true)
+		draw_salvage(j,center,1.)
+		sparkle(p.x+32,p.y-28,7.+3.*sin(tick*3.+j),FACE)
 		rect(p.x-47,p.y+47,94,33,15,SEA)
-		word(p.x-47,p.y+63,94,["邮袋","钥匙","值班簿"][j],17,FACE)
+		word(p.x-47,p.y+63,94,ITEMS[j],17,FACE)
+	if r.cargo and not r.pearl:
+		var over=target("railChest",CHEST.x-54,CHEST.y-57,108,110)
+		draw_salvage(3,CHEST,1.15 if over else 1.)
+		sparkle(CHEST.x+17,CHEST.y-34,10.+3.*sin(tick*3.),PAPER_GOLD)
+	# Blue Whale leads the way to the chest once the first item is found.
+	if r.cargo:
+		var elapsed=tick-story_begin
+		var pos=Vector2(1310.+sin(elapsed*1.6)*13.,325.+cos(elapsed*2.)*10.)
+		paint_actor(Crew.resting(4,tick),pos,174.)
 	for j in range(3,wake.size(),4):
 		var pos=wake[j]+Vector2(0.,-j*1.5+5.*sin(j+tick))
 		draw_arc(pos,2.+j*.26,0.,TAU,20,Color(FOAM,.65-j*.02),1.9,true)
@@ -314,11 +438,58 @@ func draw_dive(r):
 	if turning>=1.: tex=Crew.cycle(5,"move",strokes)
 	elif turning<=0.: tex=Crew.resting(5,tick)
 	var size=217.+diver.y*.12
-	draw_set_transform(diver+Vector2(0,5.*sin(2.*tick)),drift.y*.0011*side*turning)
+	var age=tick-caught_at
+	var touch=caught>=0 and age<1.15
+	var lift=sin(PI*age/1.15) if touch else 0.
+	var body=diver+Vector2(0,5.*sin(2.*tick)-13.*lift)
+	if touch and turning<=0.: tex=Crew.cycle(5,"cheer",age/1.15)
+	draw_set_transform(body,drift.y*.0011*side*turning)
 	draw_texture_rect(tex,Rect2((-.5-side*pivot)*size,-.5*size,side*size,size),false)
 	draw_set_transform(Vector2.ZERO)
-	rail_text("隧道寻物    %d / 3"%bit_count3(r.cargo),rail_note if rail_note else "点击海水让雪团游过去，靠近发光的物品就能打捞。","借来的工具能捞到更远的物品。" if r.answers[1]==2 else "可以直接点物品，途中也能随时转向。")
+	if touch:
+		var hand=body+Vector2(0,36.-18.*lift)
+		var src=caught_from.lerp(hand,smoothstep(0.,.39,age))
+		var shrink=smoothstep(.76,1.15,age)
+		if caught==3:
+			dot(src.x,src.y,20.*(1.-shrink),FOAM)
+			sparkle(src.x,src.y,14.*(1.-shrink)+1.,WHITE)
+		else: draw_salvage(caught,src,1.-shrink*.99)
+		for j in 7:
+			var p=src+Vector2.from_angle(j*TAU/7.)*(26.+age*45.)
+			sparkle(p.x,p.y,1.+5.*lift,PAPER_GOLD)
+	var tip="借来的工具能捞到更远的物品。" if r.answers[1]==2 else "点击海水自由游动，途中也能随时转向。"
+	if r.cargo and not r.pearl: tip="蓝鲸糖在隧道旁发现了宝箱。一起去看看？"
+	if r.pearl: tip="回声珍珠已收好，夜航所需的共鸣多了 1 点。"
+	rail_text("隧道寻物    %d / 3"%bit_count3(r.cargo),rail_note if rail_note else "点击海水让雪团游过去，靠近发光的物品就能打捞。",tip)
 	if r.cargo==7: rail_next("拆开雪团的信")
+
+func draw_salvage(j,p,s):
+	draw_set_transform(p,.09*sin(tick*1.6+j),Vector2.ONE*s)
+	match j:
+		0:
+			draw_arc(Vector2(0,-9),14,PI,TAU,26,GOLD,5.,true)
+			rect(-25,-13,50,36,9,Color("ae5038"),PAPER_GOLD,2)
+			rect(-18,-7,36,23,3,FACE)
+			for side in [-1,1]: line(17*side,-6,0,8,GOLD,2.)
+			dot(0,6,5,CORAL)
+		1:
+			line(-10,10,20,-20,INK,11.)
+			line(-10,10,20,-20,PAPER_GOLD,7.)
+			for d in [13,20]: line(d,-d,d+7,-d+7,PAPER_GOLD,5.)
+			draw_arc(Vector2(-13,13),11,0,TAU,32,PAPER_GOLD,6.,true)
+			draw_arc(Vector2(-13,13),11,PI,1.7*PI,18,WHITE,2.,true)
+		2:
+			rect(-20,-24,40,50,5,FACE,GOLD,2)
+			rect(-20,-27,40,48,5,TEAL,PAPER_GOLD,2)
+			line(-12,-25,-12,18,GOLD,3.)
+			sparkle(4,-4,12,PAPER_GOLD)
+		3:
+			rect(-36,-23,72,51,10,INK,GOLD,3,6)
+			rect(-33,-21,66,19,7,Color("b45e36"),PAPER_GOLD,2)
+			for x in [-23,23]: line(x,-18,x,25,GOLD,5.)
+			rect(-9,-8,18,19,4,PAPER_GOLD)
+			dot(0,0,4,INK)
+	draw_set_transform(Vector2.ZERO)
 
 func draw_track(r):
 	var path=r.connected()
@@ -347,7 +518,7 @@ func draw_track(r):
 		var x=375+595*j
 		rect(x,169+j*288,96,50,20,SEA,PAPER_GOLD,2)
 		word(x,194+j*288,96,["入口 ›","› 出口"][j],19,FACE)
-	rail_text("复原道岔    %d / 9"%path.size(),"金色光一路延伸，旧隧道亮了起来！" if r.solved() else "点方块旋转轨道，让金线从左上穿过九块轨道，通向右下。","道岔的另一边，星汐举起了一本厚厚的值班簿。" if r.solved() else rail_note if rail_note else "带金框的方块需要转动。" if pointing else "从入口出发，先铺好最上面的一排。")
+	rail_text("复原道岔    %d / 9"%path.size(),"金色光一路延伸，旧隧道亮了起来！" if r.solved() else "点方块旋转轨道，让金线从左上穿过九块轨道，通向右下。","道岔的另一边，星汐举起了一本厚厚的值班簿。" if r.solved() else rail_note if rail_note else "带金框的方块需要转动。" if pointing else "从入口出发，留意弯道的朝向。")
 	if r.solved(): rail_next("走近星汐")
 	else: button("railHelp",1008,665,289,62,"隐藏提示" if pointing else "下一块转哪里？",TEAL,WHITE)
 
@@ -355,7 +526,7 @@ func draw_express(t):
 	var r=g.railway
 	var u=clampf(t/3.4,0.,1.)
 	var out=clampf((tick-maxf(story_begin+3.75,train_left))/3.5,0.,1.) if train_left>=0 else 0.
-	var x=313.-1280.*pow(1.-u,2.)+1250.*out*out
+	var x=313.-1280.*pow(1.-u,2.)+1250.*out*out-scenery.camera
 	var y=113.+1.5*sin(t*12.)*(1.-u+out)
 	var tint=[Color.WHITE,Color("ffe9df"),Color("c0ddff")][r.ending-1]
 	if r.ending==3:

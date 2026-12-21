@@ -3,6 +3,45 @@ extends "res://tests/world.gd"
 const Rail=preload("res://game/railway.gd")
 const Save=preload("res://game/cloud_save.gd")
 
+func button(id):
+	# Advance past the page guard for deliberate taps. Use tap() for accidental repeats.
+	ui.tick=maxf(ui.tick,ui.rail_guard+.01)
+	await super.button(id)
+
+func back(right=false):
+	var e
+	if right:
+		e=InputEventMouseButton.new()
+		e.button_index=MOUSE_BUTTON_RIGHT
+	else:
+		e=InputEventKey.new()
+		e.keycode=KEY_ESCAPE
+	e.pressed=true
+	g._input(e)
+	await g.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+
+func check_boards():
+	var legacy=Rail.new()
+	var cfg=ConfigFile.new()
+	legacy.write(cfg)
+	cfg.erase_section_key("railway","pearl")
+	cfg.erase_section_key("railway","pattern")
+	cfg.set_value("railway","folded",true)
+	legacy.restore(g,cfg)
+	check(legacy.folded and not legacy.pearl and legacy.pattern==0,"v0.30 save")
+	for shape in 2:
+		for help in [1,2]:
+			var board=Rail.new()
+			board.pattern=shape
+			board.turns=[1,2,3,1,3,1,3,2,1]
+			board.stage=Rail.STORM
+			board.answer(g,help)
+			for i in 28:
+				if board.solved(): break
+				board.rotate(g,board.hint())
+			check(board.solved() and board.connected()==Rail.PATHS[shape],"solvable track")
+
 func round_trip():
 	g.save()
 	var cfg=ConfigFile.new()
@@ -33,6 +72,7 @@ func run(home):
 	g.beacon.stars=5
 	g.beacon.welcome(1)
 	g.beacon.lit_day=1
+	check_boards()
 	r.restore(g,ConfigFile.new())
 	await g.capture("rail_home")
 	await button("railEnter")
@@ -79,9 +119,16 @@ func run(home):
 		for n in 75: ui._process(.05)
 		await RenderingServer.frame_post_draw
 		check(r.cargo&(1<<j),"found "+str(j))
+	await g.capture("rail_treasure")
+	await button("railChest")
+	for n in 70: ui._process(.05)
+	check(r.pearl and round_trip().pearl and r.warmth()==2,"optional pearl survives reload")
+	await RenderingServer.frame_post_draw
 	await button("railNext")
 	await g.capture("rail_seal")
 	await button("railHeart")
+	await tap(Vector2(1140,657))
+	check(r.stage==Rail.STORM and r.answers[3]==0,"same-position double tap cannot decide event")
 	await button("railAid")
 	await button("railHelp")
 	await g.capture("rail_track")
@@ -92,8 +139,16 @@ func run(home):
 	await button("railNext")
 	await g.capture("rail_narwhal")
 	await button("railHeart")
+	await tap(Vector2(1140,657))
+	check(r.stage==Rail.ROUTE and not ui.pending_route,"no accidental route selection")
 	await g.capture("rail_choice")
 	await button("railRoute3")
+	check(r.ending==0 and ui.pending_route==3,"route requires confirmation")
+	await g.capture("rail_confirm")
+	await back(true)
+	check(ui.panel==ui.RAIL_VIEW and not ui.pending_route,"right click cancels route selection")
+	await button("railRoute3")
+	await button("railConfirm")
 	ui.story_begin=ui.tick-3.9
 	await g.capture("rail_final")
 	var balance=g.coins
@@ -124,17 +179,27 @@ func run(home):
 		check(r.stage==Rail.ROUTE,"secret route gated")
 		await RenderingServer.frame_post_draw
 		await button("railRoute"+str(route))
+		await button("railConfirm")
 		check(r.ending==route and not r.dispatch(g),"no duplicate reward on replay")
 		g.day+=1
 		g.pets[0].needs.z=80.
 		check(r.dispatch(g) and g.pets[0].needs.z==(92. if route==2 else 80.),"tomorrow's train")
 		round_trip()
 	check(r.album==7 and g.coins==balance+135,"all three endings")
+	check(g.ties.level(4,5)==2 and g.ties.level(5,12)==2,"companions remember helping, once per day")
 	for j in 3:
 		await button("railLetter"+str(j))
 		check(ui.rail_letter==j and ui.buttons.size()==1,"read collected letter")
 		await g.capture("rail_letter"+str(j))
-		await button("railPutAway")
+		if j==0: await back()
+		elif j==1: await back(true)
+		else: await button("railPutAway")
+		check(ui.panel==ui.RAIL_VIEW and ui.rail_letter==-1,"return to platform")
+	await button("railReplay")
+	await back()
+	check(not ui.confirm_trip and ui.panel==ui.RAIL_VIEW,"cancel replay")
+	await back()
+	check(ui.panel=="" and not ui.scenery.visible,"leave rail scene")
 	check(r.ending==2 and not r.dispatch(g),"memories do not change route or payout")
 	g.visiting=true
 	g.day+=1

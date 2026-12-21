@@ -34,9 +34,12 @@ const TALES=[
 	["星汐的值班簿","是我把车开进了旧隧道。那夜一群小鲸鱼睡在了主线上。","乘客都被接走了，雪团的姐姐也平安。可我没敢再把车开出来。","一起为小鲸鱼留路","把真相广播出去"]]
 # Entry is west of the top left tile. Exit is east of the bottom right.
 # Direction bits clockwise from north. A continuous route must visit all 9.
-const SOLUTION=[10,10,12,6,10,9,3,10,10]
+const SOLUTIONS=[[10,10,12,6,10,9,3,10,10],[12,6,12,5,5,5,3,9,3]]
+const PATHS=[[0,1,2,5,4,3,6,7,8],[0,3,6,7,4,1,2,5,8]]
 const START=[1,0,2,3,1,0,2,0,1]
-const KEYS=["stage","clues","answers","incidents","melody","echo","cargo","turns","ending","album","paid","folded"]
+const KEYS=["stage","clues","answers","incidents","melody","echo","cargo","turns","ending","album","paid","folded","pattern","pearl"]
+var pattern=0
+var pearl=false
 var stage=ARRIVAL
 var clues=0
 var answers=[0,0,0,0,0]
@@ -61,6 +64,13 @@ func begin(g):
 	melody=[0,1,2]
 	melody.shuffle()
 	melody.append((melody.back()+randi_range(1,2))%3)
+	# Scramble a known route, leaving at least three turns even after assistance.
+	pattern=randi_range(0,1)
+	var order=PATHS[pattern].duplicate()
+	order.shuffle()
+	turns.fill(0)
+	for i in order.slice(0,randi_range(6,8)):
+		turns[i]=randi_range(1,period(i)-1)
 	stage=SEARCH
 	g.save()
 
@@ -69,7 +79,12 @@ func answer(g,pick):
 	if not ready(g) or slot<0 or pick not in [1,2]: return
 	answers[slot]=pick
 	if stage==STORM and pick==2:
-		for i in [0,2,3]: turns[i]=0
+		var remaining=3
+		for i in PATHS[pattern]:
+			if turns[i]==0: continue
+			turns[i]=0
+			remaining-=1
+			if not remaining: break
 	stage+=1
 	g.save()
 
@@ -92,14 +107,22 @@ func sing(g,n):
 	g.save()
 	return true
 
+func salvage(g):
+	if not ready(g) or stage!=DIVE or not cargo or pearl: return
+	pearl=true
+	g.save()
+
+func period(i):
+	return 2 if SOLUTIONS[pattern][i] in [5,10] else 4
+
 func mask(i):
-	var m=SOLUTION[i]
+	var m=SOLUTIONS[pattern][i]
 	var shift=turns[i]
 	return ((m<<shift)|(m>>(4-shift)))&15
 
 func rotate(g,i):
 	if not ready(g) or stage!=TRACK or i not in range(9) or solved(): return
-	turns[i]=(turns[i]+1)%(2 if SOLUTION[i]==10 else 4)
+	turns[i]=(turns[i]+1)%period(i)
 	g.save()
 
 func connected():
@@ -117,15 +140,15 @@ func connected():
 	return path
 
 func solved():
-	return connected().size()==9 and mask(8)==10
+	return connected().size()==9 and mask(8)&2!=0
 
 func hint():
-	for i in [0,1,2,5,4,3,6,7,8]:
-		if mask(i)!=SOLUTION[i]: return i
+	for i in PATHS[pattern]:
+		if mask(i)!=SOLUTIONS[pattern][i]: return i
 	return -1
 
 func warmth():
-	return answers.count(1)
+	return answers.count(1)+int(pearl)
 
 func finish(g,route):
 	if not ready(g) or stage!=ROUTE or route not in [1,2,3]: return
@@ -133,6 +156,13 @@ func finish(g,route):
 	ending=route
 	album|=1<<(route-1)
 	stage=RETURNED
+	# Companions keep their friendship outside the story. The same pair can
+	# only gain one shared memory per day, including encounters in town.
+	for j in 2:
+		if answers[1+j*2]!=1: continue
+		if g.ties.remember(CAST[j],CAST[j+1],g.day,5):
+			g.planet.mark("friend")
+			g.town.log_entry(g.day,["蓝鲸糖和雪团","雪团和星汐"][j]+"  一起帮助了旅途中的朋友")
 	g.town.log_entry(g.day,ROUTES[route-1]+"  恢复通车")
 	g.save()
 
@@ -163,6 +193,7 @@ func write(cfg):
 func valid(day):
 	for k in ["stage","clues","echo","cargo","ending","album","paid"]:
 		if not get(k) is int: return false
+	if not pattern is int or pattern not in [0,1] or not pearl is bool or (pearl and not cargo): return false
 	if not folded is bool or stage not in range(RETURNED+1) or paid<0 or paid>day or album not in range(8): return false
 	for k in ["answers","incidents","melody","turns"]:
 		if not get(k) is Array or not get(k).all(func(v):return v is int): return false
@@ -183,6 +214,8 @@ func valid(day):
 func restore(g,cfg):
 	if not ready(g) or not cfg.has_section("railway"): return
 	var data=get_script().new()
-	for key in KEYS: data.set(key,cfg.get_value("railway",key,null))
+	for key in KEYS:
+		if key in ["pattern","pearl"] and not cfg.has_section_key("railway",key): continue
+		data.set(key,cfg.get_value("railway",key,null))
 	if data.valid(g.day):
 		for key in KEYS: set(key,data.get(key))
