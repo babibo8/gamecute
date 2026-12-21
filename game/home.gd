@@ -128,7 +128,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community","--chapters-test":"chapters",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -240,6 +240,7 @@ func _ready():
 	nature.restore(self,cfg)
 	daily.restore(self,cfg)
 	community.restore(self,cfg)
+	town.money.chapters.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
 	last_xp=planet.xp()
@@ -342,7 +343,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/community_ui.gd")
+const HUD=preload("res://game/chapters_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -803,6 +804,7 @@ func advance_clock(hours):
 				settled=true
 		commute.dispatch(self,int(hour) if floor(hour)>floor(before) else -1)
 		if floor(hour)>floor(before):
+			town.money.chapters.hourly(self)
 			community.hourly(self)
 			daily.hourly(self)
 			settled=true
@@ -882,6 +884,7 @@ func save():
 	social.write(self,cfg)
 	daily.write(self,cfg)
 	community.write(self,cfg)
+	town.money.chapters.write(self,cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)

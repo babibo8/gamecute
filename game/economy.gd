@@ -5,6 +5,7 @@ const People=preload("res://game/travellers.gd")
 # One labour market across all three regions. It owns payroll references only,
 # so outlets can share it without retaining their parent Town.
 const Pay=preload("res://game/payroll.gd")
+var chapters=preload("res://game/chapters.gd").new()
 var village=preload("res://game/neighborhood.gd").new()
 var desks={}
 var earned=People.filled(0)
@@ -37,7 +38,9 @@ func grade(who,job):
 	return level
 
 func learn(who,job,dt):
+	var before=grade(who,job)
 	training[who][job]=minf(1e8,training[who][job]+dt)
+	if grade(who,job)>before: chapters.reviews[who]=job
 
 func pay_rent(who,amount,day):
 	# The settlement covers the remainder. Preserve working capital for food.
@@ -57,7 +60,7 @@ func home_region(g,who):
 # A candidate applies to one vacancy. Rank matching trades and short trips
 # above unfamiliar work, with a rotating tie-breaker between similar outlets.
 func application(g,who):
-	if busy(who) or village.unavailable(who,g.day): return -1
+	if chapters.retired[who] or busy(who) or village.unavailable(who,g.day): return -1
 	var zone=home_region(g,who)
 	var best=-1
 	var score=-INF
@@ -77,7 +80,7 @@ func application(g,who):
 	return best
 
 func balance(who):
-	return earned[who]-spent[who]-rent_paid[who]
+	return earned[who]-spent[who]-rent_paid[who]-chapters.reserve[who]
 
 func workplace(who):
 	for id in desks:
@@ -229,7 +232,7 @@ func morning(g,preview=false,arrivals_only=false,shift=0):
 		var best=-1
 		var best_score=-1e20
 		for who in People.COUNT:
-			if village.unavailable(who,g.day): continue
+			if chapters.retired[who] or village.unavailable(who,g.day): continue
 			if "daily" in g and (g.daily.health[who]<30 or g.daily.action(who)==g.daily.LATE): continue
 			if plan.contract>=0 and plan.contract!=who: continue
 			if plan.contract<0 and village.contract_for(who)!="": continue

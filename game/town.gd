@@ -61,7 +61,7 @@ func material(i):
 	return Payroll.MATERIAL[menu(i)]
 
 func rate(i,who):
-	return Payroll.WAGE[who]+money.grade(who,menu(i))
+	return Payroll.WAGE[who]+money.grade(who,menu(i))+money.chapters.titles[who][menu(i)]
 
 func _init():
 	money.desks[0]=team
@@ -230,7 +230,7 @@ func upgrade(i,coins,tenants,day=1):
 
 func hire(i,who,duration,coins,day,automatic=true):
 	if who<0 or who>=Payroll.PEOPLE.COUNT or i<0 or i>=3 or level[i]==0 or money.busy(who): return 0
-	if money.village.unavailable(who,day): return 0
+	if money.chapters.retired[who] or money.village.unavailable(who,day): return 0
 	var wage=team.hire(i,who,duration,coins,day,automatic,rate(i,who))
 	if wage>0:
 		money.earned[who]+=wage

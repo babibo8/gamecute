@@ -144,6 +144,7 @@ func finish(g,i,k):
 			company[i]=mini(100,company[i]+32)
 			boost(g,i,0,5,12)
 			var child=g.nature.guardian.find(i)
+			if k==PLAY: g.town.money.chapters.finish_story(g,i)
 			if k==PLAY and child>=0: g.nature.tend(g,child,i)
 			var mate=partner(g,i)
 			if mate>=0 and not occupied(g,mate):

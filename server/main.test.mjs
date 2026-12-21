@@ -516,3 +516,31 @@ test('community receipts match each wallet, duplicate guests and malformed chats
     assert.throws(()=>inspect({...s,community:{...s.community,...patch}}),/invalid_save/)
   }
 })
+
+test('life chapters verify professional hours, reserved pay and dated family milestones privately',()=>{
+  const s=structuredClone(save)
+  const row=v=>[v,...Array(14).fill(0)], zero=row(0), needs=Array(18).fill(90)
+  s.home.day=s.planet.date=12
+  s.travellers={location:zero,affection:zero}
+  s.friendship={width:18,pairs:{1:[4,4,3]},bonds:[[0,1,-1,3]],weddings:[[0,1,4]]}
+  s.planet.totals.friend=4
+  s.payroll.worker=[-1,-1,-1]
+  const deposits=[20,20,...zero.slice(2)]
+  s.commerce={earned:[50,20,...zero.slice(2)],spent:deposits,last_day:zero,daily:[false,false,false],
+    local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  const skills=x=>Array.from({length:15},(_,i)=>[i?0:x,0,0,0,0,0])
+  s.careers={training:skills(48),chairs:zero,last_item:zero,rent_paid:zero,aid:zero,routes:[]}
+  s.living={units:[],clean:needs,company:needs,health:needs,outfit:Array(18).fill(0),
+    deposits,tasks:Array.from({length:18},()=>[]),hearts:[[0,1,3,0,0,0,12,0]]}
+  const family=[0,1,5,6,12,9]
+  s.chapters={titles:skills(3),reserve:row(30),saving:row(8),retired:row(12),families:[family],last:12}
+  assert.doesNotMatch(JSON.stringify(inspect(s).view),/chapters|families|saving|reserve|retired|titles/)
+  for(const patch of [{families:[family,family]},{families:[[0,1,3,0,0,0]]},{families:[[0,1,11,3,12,9]]},
+    {families:[[0,1,0,0,0,2]]},{families:[[1,0,5,2,6,0]]},{reserve:row(31)},{saving:row(11)},
+    {retired:row(9)},{last:13},{titles:skills(4)}]) {
+    assert.throws(()=>inspect({...s,chapters:{...s.chapters,...patch}}),/invalid_save/)
+  }
+  assert.throws(()=>inspect({...s,careers:{...s.careers,training:skills(47)}}),/invalid_save/)
+  assert.throws(()=>inspect({...s,payroll:{worker:[0,-1,-1]}}),/invalid_save/)
+  assert.throws(()=>inspect({...s,living:{...s.living,hearts:[[0,1,3,0,0,5,12,0]]}}),/invalid_save/)
+})

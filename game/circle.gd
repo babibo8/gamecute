@@ -181,6 +181,7 @@ func date(g,a,b):
 	if ask: r[5]=g.day
 	g.estate.remember(g,a,b,"在湖畔许下婚约" if ask else "一起在湖畔看星星")
 	post(g,PROPOSAL if ask else DATE,a,b)
+	if ask: g.community.mail(g,a,g.community.CHAPTER,1)
 	if ask and g.ui: g.ui.notify(People.NAMES[a]+"和"+People.NAMES[b]+"订婚啦！")
 	return true
 

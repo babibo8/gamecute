@@ -159,7 +159,8 @@ func act(id):
 				offer_id=posmod(offer_id+(1 if id=="rosterNext" else -1),FRIENDS.COUNT)
 				return
 			"signJob":
-				if not v.sign(t,i,offer_id): result="已有长期工作或满意度过低"
+				if t.money.chapters.retired[offer_id]: result="这位伙伴已退休，可以在精灵人生里复工"
+				elif not v.sign(t,i,offer_id): result="已有长期工作或满意度过低"
 			"endJob": v.end_contract(t,i)
 			"changeShift":
 				s.shift=1-s.shift

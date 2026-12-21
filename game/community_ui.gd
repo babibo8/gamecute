@@ -6,7 +6,7 @@ const BAZAAR=preload("res://assets/community/market.png")
 const COVE=preload("res://assets/community/beach.png")
 const STREET_PROPS=preload("res://assets/community/street.png")
 const STREET_CUTS=[Rect2(0,85,509,360),Rect2(513,100,505,347),Rect2(1037,36,486,424),Rect2(18,490,470,514),Rect2(536,580,480,360),Rect2(1030,525,498,477)]
-const STREET_LABELS=["精灵手机","街区漫步","邻居晚餐","珊瑚浅湾","星灯夜市"]
+const STREET_LABELS=["精灵手机","街区漫步","邻居晚餐","珊瑚浅湾","星灯夜市","精灵人生"]
 const MOSS=Color("215851")
 var street_tab=0
 var street_from=""
@@ -290,24 +290,27 @@ func _draw():
 		super._draw()
 		return
 	buttons.clear()
-	match street_tab:
-		0: draw_phone()
-		1: draw_addresses()
-		2: draw_dinner()
-		3: draw_cove()
-		4: draw_bazaar()
+	draw_street_page()
 	if watch_id>=0:
 		draw_watch_bar()
 		return
 	rect(179,17,1064,63,26,Color("452b24f3"),GOLD,2,6)
-	for j in 5:
-		button("streetTab"+str(j),189+209*j,25,199,45,STREET_LABELS[j],FACE if j==street_tab else MOSS,INK if j==street_tab else WHITE,19)
+	for j in STREET_LABELS.size():
+		button("streetTab"+str(j),189+174*j,25,165,45,STREET_LABELS[j],FACE if j==street_tab else MOSS,INK if j==street_tab else WHITE,19)
 	button("streetBack",24,24,135,47,"‹  返回",FACE,INK,19)
 	var m=Day.now(g)%1440
 	button("streetClock",1261,24,154,47,"%02d:%02d   %s"%[m/60,m%60,["暂停","1×","3×","8×"][g.speed]],MOSS,WHITE,18)
 	if street_reply and tick<notice_until:
 		rect(436,92,568,49,20,PAPER,GOLD,2,4)
 		word(437,117,566,street_reply,20,BERRY)
+
+func draw_street_page():
+	match street_tab:
+		0: draw_phone()
+		1: draw_addresses()
+		2: draw_dinner()
+		3: draw_cove()
+		4: draw_bazaar()
 
 func street_backdrop(tex):
 	draw_texture_rect(tex,Rect2(0,0,1440,810),false)
@@ -335,7 +338,7 @@ func draw_phone():
 		var label=FRIENDS.NAMES[row[2]]
 		word(247,y+25,166,label,21,WHITE if selected else INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(399,y+25,129,"第 %d 天  %02d 时"%[row[0],row[1]],15,FACE if selected else BROWN)
-		var topic=["日常问候","新家具","换房申请","乔迁之喜","敲门做客","浅湾游泳","逛夜市","新阅读椅","存钱计划"][row[3]]
+		var topic=["日常问候","新家具","换房申请","乔迁之喜","敲门做客","浅湾游泳","逛夜市","新阅读椅","存钱计划","人生纪念","晋升申请"][row[3]]
 		word(247,y+57,275,topic+("   ·   已回复" if row[5] else ""),17,FACE if selected else BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 		if not row[6]: dot(530,y+57,7,CORAL)
 	flip_pages(154,686,387,street_page,ceili(c.messages.size()/5.))
@@ -372,7 +375,7 @@ func draw_phone():
 		elif offered_unit:
 			word(643,569,293,"还需存 %d 金币"%(offered_unit[3]+c.reserve(g,i)-funds),18,BERRY)
 		button("chatReply2",963,542,269,56,"晚些再聊",FACE,INK,19)
-	button("chatFind",681,643,521,54,"去看"+FRIENDS.NAMES[i]+"   ›",MOSS,WHITE,20)
+	button("chatFind",681,643,521,54,("翻开精灵人生   ›" if r[3] in [Community.CHAPTER,Community.REVIEW] else "去看"+FRIENDS.NAMES[i]+"   ›"),MOSS,WHITE,20)
 
 func draw_addresses():
 	street_backdrop(BAZAAR if g.hour>=18 else TERRACE)

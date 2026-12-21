@@ -10,7 +10,7 @@ const PRICES=[48,24,36]
 const SNACKS=["草莓可丽饼","蜂蜜烤串","星星花灯"]
 const TICKET=[6,8,12]
 const MOVE_COST=60
-enum { HELLO, PURCHASE, REQUEST, MOVED, SUPPER, SWIM, NIGHT, CHAIR, SAVING }
+enum { HELLO, PURCHASE, REQUEST, MOVED, SUPPER, SWIM, NIGHT, CHAIR, SAVING, CHAPTER, REVIEW }
 enum { FREE, DINNER, BEACH, MARKET }
 const KEYS=["owned","moves","snacks","bought","last","messages","scene"]
 # Only expenditures that did not already pass through an outlet are recorded here.
@@ -43,6 +43,8 @@ func body(g,r):
 	var i=r[2]
 	var n=r[4]
 	match r[3]:
+		REVIEW: return "房东，我的"+g.town.money.VOCATIONS[n]+"工时够啦！\n可以帮我看看晋升申请吗？"
+		CHAPTER: return ["我升职啦！下次上班就能加薪。","我们在湖边许下了婚约！","花架下的誓言，我会一直记得。","房东，来看看家里的小兔吧！","我们全家都搬好了！","我调整了自己的退休计划。"][n]+"\n在精灵人生里看看吧。"
 		PURCHASE: return "房东，我用工资买了"+WARES[n]+"。\n来我家看看摆在哪里吧！"
 		REQUEST: return "房东，我存够搬家费啦。\n有更宽敞的空房，可以留给我吗？"
 		MOVED: return "已经搬进"+g.daily.PLANS[n]+"啦！\n我把喜欢的家具也带来了。"
@@ -125,10 +127,15 @@ func room_grade(g,block,level):
 
 # Offer an actual larger, vacant unit, not a rent reset. An advertised unit is reserved.
 func destination(g,i):
+	var units=vacancies(g,i,false)
+	return units[0] if units else []
+
+func vacancies(g,i,shared):
 	var p=g.household.tenants.get(i)
-	if not p or moves[i] or p.sharing or p.block[p.level][Flats.LEFT]<=0: return []
+	if not p or (moves[i] and not shared) or p.sharing or p.block[p.level][Flats.LEFT]<=0: return []
 	var grade=g.daily.tier(g,i)
 	var option=[]
+	var homes=[]
 	for j in g.layout.plots.size():
 		var plot=g.layout.plots[j]
 		if not Flats.residential(plot) or plot[1]!=p.block_zone: continue
@@ -137,26 +144,36 @@ func destination(g,i):
 			if unit[1]>=0 or g.board.find_room(unit): continue
 			var next=room_grade(g,plot[3],level)
 			if not g.leases.acceptable(level%3,p.block[p.level][2],p.block[p.level][3],3): continue
-			if next>grade: return [j,level,next,MOVE_COST]
+			if shared:
+				var wanted=maxi(next,maxi(grade,3))
+				var remodel=0
+				for step in range(next+1,wanted+1): remodel+=g.daily.COST[step]
+				homes.append([j,level,wanted,remodel])
+				continue
+			if next>grade: return [[j,level,next,MOVE_COST]]
 			if next==grade and grade<4 and not option:
 				option=[j,level,grade+1,MOVE_COST+g.daily.COST[grade+1]]
-	return option
+	return homes if shared else [option] if option else []
 
 func transfer(g,i,target):
 	if g.visiting or not target or destination(g,i)!=target: return false
-	var p=g.household.tenants[i]
 	var mate=g.social.mate(i)
 	for who in [i,mate]:
 		if who>=0 and (g.daily.occupied(g,who) or g.daily.action(who)): return false
 	if not debit(g,i,target[3],"搬家服务"): return false
+	moves[i]=1+target[2] if target[3]>MOVE_COST else 1
+	rehouse(g,i,target)
+	mail(g,i,MOVED,target[2])
+	return true
+
+func rehouse(g,i,target):
+	var p=g.household.tenants[i]
 	var old=p.block[p.level]
 	var unit=g.layout.plots[target[0]][3][target[1]]
 	for n in range(1,6):
 		unit[n]=old[n]
 		old[n]=-1 if n==1 else 0
-	moves[i]=1
-	if target[3]>MOVE_COST:
-		moves[i]+=target[2]
+	if target[2]>room_grade(g,g.layout.plots[target[0]][3],target[1]):
 		var block=g.layout.plots[target[0]][3]
 		var existing=g.daily.rooms.find_custom(func(row):return is_same(row[0],block) and row[1]==target[1])
 		if existing<0: g.daily.rooms.append([block,target[1],target[2]])
@@ -167,8 +184,6 @@ func transfer(g,i,target):
 	if g.town.money.chairs[i]: Flats.install_chair(unit)
 	g.household.sync(g)
 	g.daily.note(g,i,"搬进了"+g.daily.PLANS[target[2]])
-	mail(g,i,MOVED,target[2])
-	return true
 
 func reply(g,r,answer,target=[]):
 	if g.visiting or not messages.any(func(x):return is_same(r,x)) or r[5] or answer not in [1,2]: return false
@@ -241,8 +256,8 @@ func restore(g,cfg):
 	var rows=cfg.get_value("community","messages",[])
 	if rows is Array:
 		for r in rows.slice(0,48):
-			if not g.daily.vector(r,7,0,maxi(23,g.day)) or r[0]<1 or r[0]>g.day or r[1]>23 or r[2]>=N or r[3]>SAVING: continue
-			if r[4]>[3,2,0,4,14,0,2,0,2][r[3]] or r[5]>2 or r[6]>1: continue
+			if not g.daily.vector(r,7,0,maxi(23,g.day)) or r[0]<1 or r[0]>g.day or r[1]>23 or r[2]>=N or r[3]>REVIEW: continue
+			if r[4]>[3,2,0,4,14,0,2,0,2,5,5][r[3]] or r[5]>2 or r[6]>1: continue
 			messages.append(r.duplicate())
 	var a=cfg.get_value("community","scene",[])
 	if a is Array and a.size() in [4,5,6] and g.daily.vector(a,a.size(),0,g.daily.now(g)+52):

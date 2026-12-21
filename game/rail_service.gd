@@ -105,10 +105,14 @@ func candidates(g,i):
 		if riders.size()==lines[i].level*2: break
 	var driver=-1
 	for who in pool:
-		if who not in riders and who not in deferred:
+		if not bank.chapters.retired[who] and who not in riders and who not in deferred:
 			driver=who
 			break
-	if driver<0 and riders and not g.journey.plans[i]: driver=riders.pop_back()
+	if driver<0 and riders and not g.journey.plans[i]:
+		for who in range(riders.size()-1,-1,-1):
+			if not bank.chapters.retired[riders[who]]:
+				driver=riders.pop_at(who)
+				break
 	return [driver,riders]
 
 func shops(g,z):

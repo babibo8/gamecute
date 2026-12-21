@@ -187,8 +187,8 @@ function communityCosts(save,count) {
     requireThat(ints(r,7,0,Math.max(day,23)))
     const [d,h,who,kind,detail,answer,read]=r
     const when=(d-1)*1440+h*60
-    requireThat(d>=1 && h<24 && when<=previous && who<count && kind<=8)
-    requireThat(detail<=[3,2,0,4,14,0,2,0,2][kind] && answer<=2 && read<=1 && (!answer || read))
+    requireThat(d>=1 && h<24 && when<=previous && who<count && kind<=10)
+    requireThat(detail<=[3,2,0,4,14,0,2,0,2,5,5][kind] && answer<=2 && read<=1 && (!answer || read))
     if(kind===1) requireThat(c.owned[who] & (1<<detail))
     if(kind===2 && answer===1) requireThat(c.moves[who]>0)
     if(kind===3) requireThat(c.moves[who]>0 && detail>0)
@@ -580,6 +580,49 @@ function validateLiving(save,count,residents) {
   }
 }
 
+// A retirement reserve is earmarked pay, never a second source of income.
+// Keep family history even if a lease expires before the next move.
+function validateChapters(save,count) {
+  const s=save.chapters
+  if (s===undefined) return
+  const day=save.home.day
+  requireThat(record(s) && count===15 && save.careers && save.living && save.commerce)
+  requireThat(ints(s.reserve,count,0,120) && ints(s.saving,count,0,day) && ints(s.retired,count,0,day))
+  requireThat(integer(s.last,0,day) && list(s.titles,count,r=>ints(r,6,0,3)))
+  const employed=new Set(save.payroll.worker)
+  for(const branch of save.commerce.branches) employed.add(branch.worker)
+  for(const plot of save.world.plots) if(plot[0]===0 && record(plot[3])) {
+    for(const id of plot[3].staff) employed.add(id)
+  }
+  for(const trip of save.transit?.trips??[]) employed.add(trip.driver)
+  for(const site of Object.values(save.village?.sites??{})) employed.add(site.contract)
+  for(let i=0;i<count;i++) {
+    const hours=save.careers.training[i]
+    requireThat(s.titles[i].every((rank,j)=>hours[j]+1e-6>=[0,8,24,48][rank]))
+    requireThat(s.reserve[i]+save.commerce.spent[i]+save.careers.rent_paid[i]<=save.commerce.earned[i])
+    const start=s.saving[i], end=s.retired[i]
+    if(!start) requireThat(!s.reserve[i] && !end)
+    else requireThat(s.reserve[i]<=10*((end||day)-start+1))
+    if(end) requireThat(end>=start+2 && sum(hours)+1e-6>=48 && !employed.has(i))
+  }
+  requireThat(Array.isArray(s.families) && s.families.length<=7)
+  const seen=new Set()
+  for(const row of s.families) {
+    requireThat(ints(row,6,0,Math.max(day,count-1)))
+    const [a,b,born,care,tended,moved]=row
+    requireThat(!seen.has(a) && save.friendship.bonds?.some(r=>r[0]===a && r[1]===b))
+    seen.add(a)
+    const wedding=save.friendship.weddings?.find(([x,y])=>(a===x && b===y)||(a===y && b===x))
+    requireThat(wedding && (born||moved) && born<=day && moved<=day && tended<=day)
+    if(moved) {
+      const h=save.living.hearts.find(r=>r[0]===a && r[1]===b)
+      requireThat(moved>=wedding[2] && h && h[5]+40<=save.living.deposits[a]+save.living.deposits[b])
+    }
+    if(born) requireThat(born>=wedding[2] && (care?tended>=born+care-1:!tended))
+    else requireThat(!care && !tended)
+  }
+}
+
 export function inspect(save) {
   requireThat(record(save) && save.format === 1)
   const {home:h, planet:p, town:t, world:w, travellers:f, friendship:b} = save
@@ -740,6 +783,7 @@ export function inspect(save) {
   validateNeighborhood(save,count)
   validateCircle(save,count,residents)
   validateLiving(save,count,residents)
+  validateChapters(save,count)
   const grades=w.grades ?? []
   requireThat(Array.isArray(grades) && grades.length<=plots.length)
   const upgraded=new Set()

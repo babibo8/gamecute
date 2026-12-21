@@ -188,13 +188,13 @@ func recruitment():
 		var x=185+j%3*191
 		var y=166+floori(j/3.)*105
 		var job=Payroll.TRADE[j]
-		var busy=g.town.money.busy(j) or g.town.money.village.unavailable(j,g.day)
+		var busy=g.town.money.chapters.retired[j] or g.town.money.busy(j) or g.town.money.village.unavailable(j,g.day)
 		var lit=j==a
 		if not hired: lit=target("pickWorker"+str(j),x,y,180,96) or lit
 		rect(x,y,180,96,17,PALE[job] if lit else PAPER,TINT[job] if lit else Color("f0d4ab"),2)
 		paint_actor(Crew.resting(j,tick),Vector2(x+44,y+48),90. if FRIENDS.HOME[j]==1 else 82.)
 		word(x+80,y+23,98,FRIENDS.NAMES[j],18)
-		var reason="旅行中" if j in g.town.money.village.touring else "赴约中" if g.town.money.village.trip_member(j) else ("值班中" if g.town.money.busy(j) else "休假中")
+		var reason="已退休" if g.town.money.chapters.retired[j] else "旅行中" if j in g.town.money.village.touring else "赴约中" if g.town.money.village.trip_member(j) else ("值班中" if g.town.money.busy(j) else "休假中")
 		word(x+80,y+48,98,reason if busy else ("✦ " if job==i else "")+JOB_LABELS[job],16,TINT[job])
 		word(x+80,y+73,98,"%d 金币 / 时"%store().rate(i,j),15,BROWN)
 	word(183,710,561,"✦  擅长本店的精灵备货更快，职业升级还会进一步提速",16,BROWN)
@@ -220,10 +220,12 @@ func recruitment():
 	var daily=store().daily[i]
 	var shift_id=g.town.money.village.site(store(),i).shift
 	button("dailyShift",799,535,180,43,["每日早班  ","每日晚班  "][shift_id]+("开" if daily else "关"),TEAL if daily else Color("f6e3c6"),WHITE if daily else INK,17)
-	word(982,557,264,"%d 点开工  ·  56~96 金币"%g.town.money.village.SHIFT[shift_id],16,BROWN)
+	word(982,557,264,"%d 点开工  ·  56~120 金币"%g.town.money.village.SHIFT[shift_id],16,BROWN)
 	word(785,600,458,"钱包 %d 金币   ·   "%g.town.money.balance(a)+("店员自动上架和收款" if auto else "由房东上架和收款"),16,BROWN)
 	if hired:
 		button("staffDone",799,628,430,55,"已预付本班工资   ·   返回",accent,WHITE,19)
+	elif g.town.money.chapters.retired[a]:
+		word(785,652,458,"已退休 · 可在精灵人生中复工",18,BROWN)
 	elif booked:
 		word(785,652,458,"正在"+work_title(booked)+"值班",20,CORAL)
 	else:
@@ -376,7 +378,7 @@ func career_card():
 		word(x+162,y+26,126,"Lv.%d  %s"%[grade+1,bank.RANKS[grade]],18,accent,HORIZONTAL_ALIGNMENT_RIGHT)
 		rect(x+18,y+50,272,8,4,PALE[k%3])
 		if hours>0.: rect(x+18,y+50,maxf(7.,272.*minf(1.,hours/cap)),8,4,accent)
-		word(x+18,y+80,272,("%.1f / %d 小时"%[hours,cap] if grade<3 else "已满级")+"    ·    时薪 %d"%(Payroll.WAGE[who]+grade),16,BROWN)
+		word(x+18,y+80,272,("%.1f / %d 小时"%[hours,cap] if grade<3 else "已满级")+"    ·    时薪 %d"%(Payroll.WAGE[who]+grade+bank.chapters.titles[who][k]),16,BROWN)
 	var state=g.household.state(who)
 	var status="正在休息"
 	if job: status=work_title(job)+"上班中"

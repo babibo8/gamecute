@@ -112,6 +112,7 @@ func contract_for(who):
 	return ""
 
 func sign(t,i,who):
+	if t.money.chapters.retired[who]: return false
 	if who in touring or hotel_jobs.has(who) or not t.level[i] or contract_for(who)!="" or morale[who]<30: return false
 	var s=site(t,i)
 	if s.contract>=0: return false

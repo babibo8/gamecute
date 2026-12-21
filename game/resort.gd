@@ -122,7 +122,7 @@ static func candidates(g,z):
 	var bank=g.town.money
 	var v=bank.village
 	return g.friends.locals(z).filter(func(w):
-		return not invited(g,w) and not bank.busy(w) and not v.unavailable(w,g.day) and v.contract_for(w)=="" and not g.commute.trips.has(w) and not bank.departures.has(w) and not bank.returns.has(w))
+		return not bank.chapters.retired[w] and not invited(g,w) and not bank.busy(w) and not v.unavailable(w,g.day) and v.contract_for(w)=="" and not g.commute.trips.has(w) and not bank.departures.has(w) and not bank.returns.has(w))
 
 static func hire(g,index,role,who):
 	var p=g.layout.plots[index]
