@@ -186,12 +186,21 @@ func _ready():
 	if OS.has_feature("editor"):
 		for arg in run_args:
 			if arg in TESTS: test=TESTS[arg]
-	demo=not test.is_empty() or run_args.has("--preview")
+	# A misspelt QA flag must never fall through to a player's auto-save.
+	var isolated=DisplayServer.get_name()=="headless" and galaxy.root=="user://"
+	var invalid=false
+	if isolated and test.is_empty() and not run_args.has("--preview"):
+		for arg in run_args:
+			if arg.begins_with("--") and arg.contains("test"):
+				printerr("Unknown test option ",arg)
+				invalid=true
+	demo=isolated or not test.is_empty() or run_args.has("--preview")
 	if demo:
 		if not get_tree().has_meta("test_planets"):
-			get_tree().set_meta("test_planets","res://.tools/stars_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()])
+			var base="res://.tools/" if OS.has_feature("editor") else "user://"
+			get_tree().set_meta("test_planets",base+"stars_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()])
 		galaxy.root=get_tree().get_meta("test_planets")
-	if test in ["stars","cloud"]:
+	if demo:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(galaxy.root))
 	online=net.token!=""
 	if not online and (not demo or test in ["stars","cloud"]): save_path=galaxy.load_active()
@@ -286,6 +295,9 @@ func _ready():
 		if net.note!="":
 			ui.notify(net.note)
 			net.note=""
+	if invalid:
+		get_tree().quit(2)
+		return
 	if run_args.has("--preview"):
 		await capture("first")
 		get_tree().quit()
@@ -875,7 +887,7 @@ func save():
 		ui.reward(current-last_xp,planet.level()>last_rank)
 		last_xp=current
 		last_rank=planet.level()
-	if skipping() or (not online and demo and save_path==SAVE_PATH): return OK
+	if skipping() or (not online and (demo or DisplayServer.get_name()=="headless") and save_path==SAVE_PATH): return OK
 	var cfg=ConfigFile.new()
 	for key in ["day","hour","coins","floors","tenants","themes"]:
 		cfg.set_value("home",key,get(key))
