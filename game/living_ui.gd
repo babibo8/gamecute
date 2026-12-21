@@ -536,7 +536,7 @@ func draw_locals():
 			if who>=0:
 				var foot=pos+Vector2(39,14)
 				street_shadow(foot,23.)
-				paint_actor(Crew.craft(who,shop.menu(slot),shop.team.prep[slot]) if shop.team.prep[slot]>0 else Crew.resting(who,t),foot-Vector2(0,29),77.)
+				paint_actor(Crew.craft(who,shop.menu(slot),shop.team.prep[slot]) if Front.store_state(g,plot).craft else Crew.resting(who,t),foot-Vector2(0,29),77.)
 				shop_lights(pos,night,.9)
 				if magnify>=1.3: target_worker(who,foot-Vector2(0,29),77.)
 			elif g.hour<8. or g.hour>=20.:

@@ -7,6 +7,7 @@ var zone=-1
 var feet=Vector2.ZERO
 var route:Curve2D
 var dest=-1
+var window=-1
 var elevator_to=-1
 var distance=0.
 var elapsed=0.
@@ -37,7 +38,7 @@ func begin(ui,at):
 	ui.riding=false
 	ui.end_chat(3.)
 
-func walk(ui,index,point):
+func walk(ui,index,point,unit=-1):
 	var g=ui.g
 	var m=g.layout
 	if zone!=m.zone: return false
@@ -51,6 +52,7 @@ func walk(ui,index,point):
 		ui.notify("这条路走不通，试试在山溪上架桥")
 		return false
 	dest=index
+	window=unit
 	route=path
 	elapsed=0.
 	distance=0.
@@ -102,7 +104,7 @@ func advance(ui,dt):
 	if distance<length or (arriving and entry<.42): return
 	route=null
 	if dest<0: return
-	ui.visit_item(dest)
+	ui.visit_window(dest,window)
 	if elevator_to>=0 and ui.overlay=="station":
 		ui.passenger=-1
 		ui.start_ride(elevator_to)

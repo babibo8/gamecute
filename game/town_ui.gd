@@ -143,19 +143,22 @@ func furnishings():
 	button("close2",947,536,172,54,"完成",TEAL,WHITE)
 	word(310,622,820,"选中摆件后可换位置，放到新房间会自动从原房间取下。",17,BROWN)
 
-const SCENES=[
-	preload("res://assets/districts/berry.png"),
-	preload("res://assets/districts/valley.png"),
-	preload("res://assets/districts/lake.png")
-]
+const Front=preload("res://game/frontage.gd")
 
 func snowfall(x,y,w,h,count):
 	Climate.particles(self,x,y,w,h,count)
 
 func shop_art(i,x,y):
 	rect(x-4,y-4,390,327,7,Color("b6794c"),GOLD,2,4)
-	draw_texture_rect(SCENES[i],Rect2(x,y,382,319),false)
-	snowfall(x,y,382,319,37)
+	var plot=g.layout.plots[i+1]
+	var backdrop=g.ui.terrain_for(plot[1])
+	var area=Rect2(x,y,382,319)
+	var src=Rect2(backdrop.get_size()*.27,backdrop.get_size()*Vector2(.44,.65))
+	draw_texture_rect_region(backdrop,area,src)
+	var box=Rect2(x+65,y+2,252,266)
+	g.ui.draw_icon(plot[0],box)
+	g.ui.storefront(box,plot)
+	if plot[1]==0: snowfall(x,y,382,319,37)
 	button("locate",x+12,y+12,184,39,g.layout.REGIONS[g.layout.plots[i+1][1]]+" · 搬迁",FACE,INK,17)
 	if g.town.level[i]:
 		button("visit",x+13,y+256,164,46,"进店接单",FACE,INK,18)

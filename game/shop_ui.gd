@@ -33,10 +33,7 @@ func guest_key(who):
 	return who-3 if who>=3 else who+FRIENDS.COUNT
 
 func preparing(i,serving):
-	var t=store()
-	if t.team.worker[i]<0 or t.stock[i]>=t.CAP: return false
-	if t.team.prep[i]<=0. or t.team.prep[i]>t.team.hours[i]+.000001: return false
-	return not serving or t.team.prep[i]<=.25
+	return Front.preparing(store(),i,serving)
 
 func counter_talk(i,staff,who,elapsed):
 	var timed=fposmod(elapsed-WALK_IN-FACE_FRONT,13.)

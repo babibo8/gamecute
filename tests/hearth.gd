@@ -10,6 +10,7 @@ func run(home):
 	g.hour=19.5
 	g.speed=0
 	check_steps()
+	await check_rows()
 	if FileAccess.file_exists(g.save_path): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("HEARTH TEST failures=",issues)
 	g.get_tree().quit(issues)
@@ -47,3 +48,54 @@ func check_steps():
 	pet.display_idle(.1)
 	pet.place(.01)
 	check(pet.drip.all(func(d): return not d.visible),"clear drops")
+
+func check_rows():
+	var m=g.layout
+	var front=ui.Front
+	ui.open_world()
+	ui.magnify=1.65
+	ui.focus=Vector2(703,326)
+	var box=m.footprint(0,m.plots[0][2])
+	check(front.house(g,0,box).windows.size()==g.floors,"single story")
+	for i in range(g.floors,3):
+		g.floors+=1
+		g.add_floor(i)
+		g.add_pet(i)
+		g.tenants+=1
+	g.roof.position.y=g.floors*g.H
+	g.rooms[1].lights(false)
+	var stack=front.house(g,0,box).windows
+	check(stack.size()==3 and not stack[1].lit and stack[2].lit,"room switches")
+	g.rooms[2].change(1)
+	check(front.house(g,0,box).windows[2].style==1,"renovation updates window")
+	g.rooms[2].change(2)
+	ui.world_cursor=Vector2(11,300)
+	await snap("cedar_doors")
+	var point=ui.screen_point(stack[2].area.get_center())
+	mouse(point,true)
+	mouse(point,false)
+	check(ui.panel=="" and g.pan.y>0. and g.zoom>1.,"third floor camera")
+	ui.act("world")
+	m.expand()
+	var site=Vector2(1900,550)
+	check(m.put(m.APARTMENT,site),"build apartments")
+	var j=m.plots.size()-1
+	check(m.improve(j) and m.improve(j),"open both wings")
+	var rows=front.house(g,j,m.footprint(j,site))
+	check(rows.windows.size()==7 and rows.roofs.size()==3,"7-room facade")
+	ui.focus=site-Vector2(0,122)
+	ui.magnify=2.
+	for bay in rows.windows:
+		check(front.window_at(g,j,bay.area.get_center())==bay.unit,"wing correspondence")
+	await snap("wing")
+	ui.visit_window(j,6)
+	check(ui.in_apartment() and ui.level_index==6 and not ui.overview and ui.suite_base==6,"open upper wing")
+	ui.resume_view()
+	var store=g.town
+	store.upgrade(0,g.coins,1)
+	var site_data=ui.neighborhood().site(store,0)
+	site_data.decor=[[0,200,540],[3,740,540]]
+	check(front.store_state(g,m.plots[1]).items.size()==2,"real display")
+	ui.visit_item(1)
+	await snap("counter")
+	ui.act("mapBack")

@@ -28,6 +28,7 @@ const ERASE=10000
 const LEVEL=9999
 const Ridge=preload("res://game/loft.gd")
 var stroll=preload("res://game/footpath.gd").new()
+var window_tip=[]
 var framing=false
 var tour_stops=[]
 var tour_segment:Curve2D
@@ -595,8 +596,10 @@ func world_input(e):
 					finish_stroke()
 				elif linking: pick_door(drag_id)
 				elif editing and drag_id>=0: select_item(drag_id)
-				elif stroll.zone>=0: stroll.walk(self,drag_id,map_point(p))
-				elif not editing: visit_item(drag_id)
+				elif not editing:
+					var unit=Front.window_at(g,drag_id,map_point(p)) if magnify>=1.18 else -1
+					if stroll.zone>=0: stroll.walk(self,drag_id,map_point(p),unit)
+					else: visit_window(drag_id,unit)
 		gesture=""
 		drag_id=-1
 
@@ -774,6 +777,77 @@ func draw_icon(kind,box,modulate_color=Color.WHITE):
 	var dims=src.size*scale_factor
 	draw_texture_rect_region(regions[0],Rect2(box.position+(box.size-dims)*.5,dims),src,modulate_color)
 
+func draw_front(j,box,tint):
+	var view=Front.house(g,j,box)
+	var lobby=view.lobby
+	var season=Climate.Village.season(g.day)
+	var roof_style=0 if g.layout.zone==0 and season==0 else 1
+	var night=1.-smoothstep(5.,8.,g.hour)+smoothstep(17.,20.,g.hour)
+	var hot=-1
+	var pointer=map_point(world_cursor)
+	if not editing and not framing and not g.visiting and magnify>=1.18 and box.has_point(pointer):
+		hot=Front.window_at(g,j,pointer)
+	draw_texture_rect_region(Front.BAYS,lobby,Front.TRIM[3],tint)
+	for bay in view.windows:
+		var area=bay.area
+		var c=tint
+		var src=Front.TRIM[bay.style]
+		# Center crop on narrow wings, leaving the mullions vertical.
+		var trim=maxf(0.,(src.size.x-src.size.y*area.size.x/area.size.y)*.5)
+		src=src.grow_individual(-trim,0,-trim,0)
+		if not bay.lit:
+			c*=Color("d8d5de").lerp(Color("646994"),night)
+		draw_texture_rect_region(Front.BAYS,area,src,c)
+		var center=area.get_center()
+		if bay.lit and night>.05:
+			for n in 5:
+				dot(center.x,center.y,area.size.y*(.23+.12*n),Color(1.,.62,.16,.046*night))
+		if hot==bay.unit:
+			draw_rect(area.grow(-1.),Color("ffdb8d"),false,2.)
+			var title=("%d 楼"%(-hot-1)) if hot<0 else (("东翼" if hot<3 else "西翼")+" %d 楼"%(hot%3+1) if j==0 else "%d 楼"%(hot+1))
+			window_tip=[title+("  ·  进屋" if bay.occupied else "  ·  空房"),screen_point(Vector2(center.x,area.position.y))]
+	for roof in view.roofs:
+		draw_texture_rect_region(Ridge.GABLE,roof,Ridge.CROWN[roof_style],tint*[Color.WHITE,Color("affaff"),Color("dec2ff")][g.layout.zone])
+
+func visit_window(j,unit):
+	if unit==-1 or g.visiting:
+		visit_item(j)
+		return
+	remember_view(j)
+	if unit<0:
+		act("home")
+		g.zoom=maxf(1.,g.framing()/9.4)
+		g.pan.y=(-2-unit+.5-g.floors*.5)*g.H-.74-1.82*int(g.layout.home_level==2)
+		g.confine()
+	else:
+		enter_room(j)
+		g.ui.select_suite(unit)
+		g.ui.overview=false
+		g.ui.frame_floor()
+		g.ui.place_lens(1.)
+
+func storefront(box,plot):
+	if g.visiting: return
+	var state=Front.store_state(g,plot)
+	var width=box.size.x
+	var p=Vector2(box.get_center().x,box.end.y)
+	var left=false
+	var right=false
+	for item in state.items:
+		var on_left=item[1]<490
+		if (left if on_left else right): continue
+		if on_left: left=true
+		else: right=true
+		var side=-1. if on_left else 1.
+		var size=width*(.17 if item[0]==5 else .24)
+		var y=-width*.53 if item[0]==5 else -size*.36
+		prop(item[0],p+Vector2(side*width*.39,y),Vector2.ONE*size)
+	if state.level>1:
+		for k in state.level:
+			var x=p.x+(k-(state.level-1)*.5)*8.
+			dot(x,p.y-8.,3.8,Color("985729"))
+			dot(x,p.y-8.6,2.9,Color("ffe48b"))
+
 func render_item(kind,p,selected=false,valid=true,index=-1):
 	var stage=g.layout.grade(index)
 	var box=g.layout.footprint(index,p) if index>=0 else Layout.bounds(kind,p)
@@ -816,7 +890,9 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 		for side in [-1,1]:
 			var corner=p+Vector2(w*.41*side,-3.)
 			draw_texture_rect_region(LANE,Rect2(corner-patch*Vector2(.5,.91),patch),plant)
-	if index>=4 and kind==0 and Layout.Hotel.built(g.layout.plots[index]) and g.layout.plots[index][3].get("skin",0):
+	if index==0 or (kind==Layout.APARTMENT and index>=4):
+		draw_front(index,box,tint)
+	elif index>=4 and kind==0 and Layout.Hotel.built(g.layout.plots[index]) and g.layout.plots[index][3].get("skin",0):
 		draw_skin(g.layout.plots[index][3].skin,box,tint)
 	elif index>=4 and kind==0 and Layout.Hotel.level(g.layout.plots[index]):
 		var col=Layout.Hotel.level(g.layout.plots[index])-1
@@ -824,6 +900,8 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 	elif stage:
 		draw_texture_rect_region(MANORS,box.grow(7),Rect2((stage-1)*627+2,0,623,599),tint)
 	else: draw_icon(kind,Rect2(origin,size),tint)
+	if kind in Layout.STORES and not selected and not editing and index>=0:
+		storefront(box,g.layout.plots[index])
 	if kind==6 or kind==18:
 		var center=Vector2(p.x-w*.18,p.y-box.size.y*.68)
 		for j in 5: dot(center.x,center.y,(13-j*2)*(1.+.07*sin(tick*3.)),Color(1.,.78,.24,.07))
@@ -986,6 +1064,7 @@ func dialog():
 	world_controls()
 
 func draw_world_scene():
+	window_tip=[]
 	var layout=g.layout
 	var z=layout.zone
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
@@ -1085,6 +1164,10 @@ func street_light(z,night):
 			dot(px,810.-810.*u,6.+j%4*4.,Color(tint,.18*sin(u*PI)))
 
 func world_controls():
+	if window_tip and at(world_cursor)=="":
+		var point=window_tip[1]
+		rect(point.x-79,point.y-39,158,33,14,Color("452d27f0"),GOLD,1)
+		word(point.x-79,point.y-23,158,window_tip[0],17,FACE)
 	var layout=g.layout
 	var z=layout.zone
 	var accent=SHADES[z]
