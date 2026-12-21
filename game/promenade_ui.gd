@@ -151,6 +151,7 @@ func guide_action(id):
 			ties.weddings=ties.weddings.filter(func(r):return ties.key(r[0],r[1])!=ties.key(a,b))
 			ties.bonds.erase(ties.circle(a))
 			g.social.reconcile(g)
+			g.daily.reconcile(g)
 			g.household.sync(g)
 			confirm_split=false
 			editor_notice="两位伙伴回到朋友关系"
@@ -253,7 +254,7 @@ func draw_bonds():
 		else: button("familyJoin",913,517,394,52,"邀请"+FRIENDS.NAMES[c]+"成为家人",TEAL,WHITE,20)
 	else:
 		button("promise",395,517,246,52,"确认恋人关系",WINE,WHITE,19)
-		word(650,543,650,"共同回忆满 3 天后，可在这里确认关系",19,BROWN)
+		word(650,543,650,"在花亭由房东牵线，至少要有 3 天共同回忆",19,BROWN)
 	if ties.bonds:
 		for i in ties.bonds.size():
 			var row=ties.bonds[i]

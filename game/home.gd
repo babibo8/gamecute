@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var nature=preload("res://game/ecology.gd").new()
+var daily=preload("res://game/daily.gd").new()
 var social=preload("res://game/circle.gd").new()
 var journey=preload("res://game/journey.gd").new()
 var city=preload("res://game/city.gd").new()
@@ -126,7 +127,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -236,6 +237,7 @@ func _ready():
 	journey.restore(self,cfg)
 	if not cfg.has_section("circle"): social.import_album(self)
 	nature.restore(self,cfg)
+	daily.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
 	last_xp=planet.xp()
@@ -325,7 +327,7 @@ func _process(dt):
 		if guest: guest.animate(dt)
 	elif skipping():
 		advance_to_rent()
-	elif (ui.panel in ["",ui.LISTINGS,"旅行手帐","旅游城","铁路局","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif (ui.panel in ["",ui.RESIDENCE,ui.LISTINGS,"旅行手帐","旅游城","铁路局","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -335,7 +337,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/circle_ui.gd")
+const HUD=preload("res://game/living_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -449,6 +451,9 @@ func _input(e):
 			elif e.button_index==MOUSE_BUTTON_LEFT:
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
+		return
+	if ui.panel==ui.RESIDENCE:
+		ui.living_input(e)
 		return
 	if ui.panel=="朋友圈":
 		ui.circle_input(e)
@@ -575,6 +580,7 @@ func social_break():
 		return
 
 func available(i):
+	if daily.action(daily.BASE+i): return false
 	var pet=pets[i]
 	return pet.needs.x>28. and pet.clock>12. and pet.affection<=0. and pet.goal!=2 and pet.rest<=0. and pet.needs.y>27. and town.requested[i]<0
 
@@ -607,6 +613,7 @@ func invite_neighbor(i,manual=true):
 		visit.finish()
 		visit=null
 	var neighbor=(i+1)%tenants
+	for k in [i,neighbor]: daily.tasks[daily.BASE+k]=[]
 	visit=preload("res://game/visit.gd").new(pets[i],pets[neighbor])
 	for k in [i,neighbor]: town.order(k,-1)
 	if manual: watch(i)
@@ -622,12 +629,14 @@ func interact(i,a,furniture=-1):
 		if visit and visit.includes(i):
 			visit.finish()
 			visit=null
+		daily.tasks[daily.BASE+i]=[]
 		town.order(i,a)
 	if a==0 and pet.rest>.8:
 		ui.notify(Spirit.NAMES[i]+"睡得正香，轻轻替它掖好被角。")
 		ui.feedback.append([pet,1.15])
 		return
 	if a==0:
+		daily.company[daily.BASE+i]=mini(100,daily.company[daily.BASE+i]+8)
 		pet.needs.z=minf(100,pet.needs.z+6)
 		pet.affection=1.21
 		chimes.ding([784,988])
@@ -773,6 +782,7 @@ func advance_clock(hours):
 		if floori(before*60.)!=floori(hour*60.):
 			layout.Hotel.services(self,before)
 			if trains.step(self,before): settled=true
+			if daily.settle(self): settled=true
 		if floor(hour)>floor(before):
 			if hour in [8.,14.] and town.money.morning(self,false,true,int(hour==14.)): settled=true
 			if city.hourly(self): settled=true
@@ -783,6 +793,9 @@ func advance_clock(hours):
 				coins+=paid
 				settled=true
 		commute.dispatch(self,int(hour) if floor(hour)>floor(before) else -1)
+		if floor(hour)>floor(before):
+			daily.hourly(self)
+			settled=true
 		if before<6. and hour>=6.:
 			dawn()
 			settled=true
@@ -813,6 +826,12 @@ func advance(hours):
 		var p=screen(pet,1.67)
 		pet.look=(ui.pointer-p)*Vector2(1,-1)/310.
 		pet.look=pet.look.limit_length(1.)
+		var id=daily.BASE+pet.idx
+		if pet is Plush and daily.action(id) and not daily.occupied(self,id):
+			var aim=2 if daily.in_bed(id) else 3 if daily.action(id)==daily.READ else -1
+			if aim>=0:
+				if pet.goal!=aim: pet.direct(aim,2.)
+				else: pet.timer=maxf(pet.timer,1.)
 		pet.step(hours*22.,hour,hours)
 		if pet is Plush: sync_light(pet.idx)
 		var event=town.observe(pet.idx,pet.action if pet.affection<=0. else 0,hours,day)
@@ -851,6 +870,7 @@ func save():
 	city.write(cfg)
 	journey.write(self,cfg)
 	social.write(self,cfg)
+	daily.write(self,cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)

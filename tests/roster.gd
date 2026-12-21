@@ -55,7 +55,7 @@ func legacy():
 
 func tenants():
 	var g={"town":Town.new(),"layout":Map.new(),"friends":People.new(),"commute":{"trips":{}},
-		"social":preload("res://game/circle.gd").new(),"ties":Ties.new(),"household":Life.new(),"day":2,"hour":10.,"visiting":false}
+		"daily":preload("res://game/daily.gd").new(),"social":preload("res://game/circle.gd").new(),"ties":Ties.new(),"household":Life.new(),"day":2,"hour":10.,"visiting":false}
 	var m=g.layout
 	m.expand()
 	check(m.improve(0) and m.improve(0),"two wings")

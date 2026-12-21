@@ -548,8 +548,10 @@ func draw_resort(col,z,box,tint=Color.WHITE):
 	var end=[415,804,1253][z]
 	draw_texture_rect_region(RESORTS,box,Rect2(418*col+2,top,414,end-top),tint)
 
+func map_seconds(): return tick
+
 func draw_walker(i,p):
-	var t=fposmod(tick+i*3.,13.)
+	var t=fposmod(map_seconds()+i*3.,13.)
 	var walking=t<3. or (t>6.5 and t<9.5)
 	var key=("right" if t<3. else "left") if walking else "idle"
 	var phase=fmod(t,6.5)
@@ -666,6 +668,7 @@ func dialog():
 				for k in 13: dot(pos.x+width*(k-6)*.072,pos.y-5.-sin(k*7.)*2.,5.+sin(k*3.),Color("fffafa"))
 	if not editing and tool<0:
 		for i in g.tenants:
+			if not g.visiting and (g.daily.action(i+15) or g.hour<6 or g.hour>=22): continue
 			var shop=layout.plots[i+1]
 			var building=shop if g.town.level[i] else layout.plots[0]
 			if building[1]!=z:

@@ -236,6 +236,10 @@ function commerce(save,sites,count) {
     levels+=s.level
     units+=s.sold
   }
+  if(save.living!==undefined) {
+    requireThat(ints(save.living?.deposits,count,0,save.home.day*5))
+    purchases+=sum(save.living.deposits)
+  }
   requireThat(purchases+validateTransit(save,count,working)+validateCity(save)+validateJourney(save,count,working)===sum(c.spent))
   return [levels,units]
 }
@@ -471,6 +475,68 @@ function validateCircle(save,count,residents) {
   }
 }
 
+// Daily schedules are private, keyed by 15 passport holders then three main residents.
+function validateLiving(save,count,residents) {
+  const s=save.living
+  if (s===undefined) return
+  const {day,hour,floors,tenants}=save.home
+  const n=count+3, now=(day-1)*1440+Math.floor(hour*60+.00001)
+  requireThat(count===15 && record(s) && record(save.commerce))
+  for(const key of ['clean','company','health']) requireThat(ints(s[key],n,0,100))
+  requireThat(ints(s.outfit,n,0,2) && ints(s.deposits,count,0,day*5))
+  requireThat(s.deposits.every((v,i)=>v%5===0 && v<=save.commerce.spent[i]))
+  requireThat(Array.isArray(s.hearts) && s.hearts.length<=7)
+  const paired=new Set()
+  let funds=0
+  for(const row of s.hearts) {
+    requireThat(ints(row,8,0,day*10+15))
+    const [a,b,since,fight,peace,balance,date,decor]=row
+    requireThat(!paired.has(a) && save.friendship.bonds?.some(r=>r[0]===a && r[1]===b && r[3]===since))
+    paired.add(a)
+    requireThat(fight<=day && peace<=day && date<=day && decor<=2 && balance%5===0)
+    requireThat(balance<=s.deposits[a]+s.deposits[b])
+    if (balance || date || decor) requireThat(save.friendship.weddings?.some(([x,y])=>(x===a && y===b)||(x===b && y===a)))
+    funds+=balance
+  }
+  requireThat(funds<=sum(s.deposits))
+  requireThat(Array.isArray(s.units) && s.units.length<=save.world.plots.length*9+3)
+  const units=new Set(), grades=new Map()
+  for (const row of s.units) {
+    requireThat(ints(row,3,-1,1260))
+    const [idx,level,tier]=row
+    const key=idx*10+level
+    requireThat(integer(level,0,8) && integer(tier,1,4) && !units.has(key))
+    units.add(key)
+    if (idx===-1) {
+      requireThat(level<floors)
+      grades.set(count+level,tier)
+    } else {
+      const plot=save.world.plots[idx]
+      requireThat(plot && [0,26].includes(plot[0]) && Array.isArray(plot[3]?.[level]))
+      const tenant=plot[3][level][1]
+      if (tenant>=0) grades.set(tenant,tier)
+    }
+  }
+  const housed=new Set(residents)
+  for(const [a,b,,,,,tenant] of save.circle?.stories??[]) {
+    if(tenant<0) continue
+    const mate=a===tenant?b:a
+    housed.add(mate)
+    grades.set(mate,grades.get(tenant)??0)
+  }
+  const duration=[0,50,24,18,36,16,25,12,28,27,20,35,55,13,36]
+  const needs=[0,0,0,0,1,1,1,1,2,3,4,4,0,0,0]
+  requireThat(list(s.tasks,n,Array.isArray))
+  for (const [i,r] of s.tasks.entries()) {
+    if (!r.length) continue
+    requireThat(i>=count ? i<count+tenants : housed.has(i))
+    requireThat(ints(r,3,0,now+60))
+    const [k,start,end]=r
+    requireThat(integer(k,1,duration.length-1) && start<=now && end>now && end-start===duration[k])
+    requireThat((grades.get(i)??0)>=needs[k])
+  }
+}
+
 export function inspect(save) {
   requireThat(record(save) && save.format === 1)
   const {home:h, planet:p, town:t, world:w, travellers:f, friendship:b} = save
@@ -630,6 +696,7 @@ export function inspect(save) {
   village(save,count)
   validateNeighborhood(save,count)
   validateCircle(save,count,residents)
+  validateLiving(save,count,residents)
   const grades=w.grades ?? []
   requireThat(Array.isArray(grades) && grades.length<=plots.length)
   const upgraded=new Set()

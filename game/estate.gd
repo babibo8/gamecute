@@ -112,6 +112,7 @@ func record_memory(g,a,b,what):
 
 func remember(g,a,b,what):
 	record_memory(g,a,b,what)
+	g.daily.socialized(a,b)
 	if g.ties.remember(a,b,g.day,3): g.planet.mark("friend")
 	for who in [a,b]:
 		var d=g.household.state(who)

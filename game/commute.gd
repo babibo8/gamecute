@@ -80,7 +80,7 @@ func route(g,who,job,back,elapsed=0.):
 	for plot in m.plots:
 		if Map.Flats.residential(plot):
 			for row in plot[3]:
-				if row[1]==who:
+				if row[1]==who or (row[1]>=0 and g.social.mate(row[1])==who):
 					origin=plot[2]
 					zone=plot[1]
 		if plot[0] in Map.STORES and plot.size()==4 and plot[3]==job[0]: shop=plot
@@ -154,6 +154,10 @@ func advance(g,dt):
 		var trip=trips[who]
 		if trip.has("peer") and trip.time<.40 and trip.time+dt>=.40:
 			var other=trip.peer
+			if other<0 and trip.target[0] in [9,10,30,33,36]:
+				var note="把包裹送进信箱" if trip.target[0]==9 else "照料了街角的花草"
+				g.household.note({"data":g.household.state(who)},g,note)
+				g.daily.boost(g,who,0,-2,6)
 			if who<other and trips.has(other) and trips[other].get("peer",-1)==who:
 				var what=occasion(g,who,other,Map.APARTMENT if Map.Flats.residential(trip.target) else trip.target[0])
 				g.estate.remember(g,who,other,what)
@@ -179,6 +183,7 @@ func dispatch(g,clock):
 			if not bank.busy(who): route(g,who,bank.returns[who],true)
 		bank.returns.clear()
 	if clock in [11,16,19]: strolls(g,clock)
+	elif clock in [10,15,18]: errands(g,clock)
 
 func sample(who):
 	var t=trips[who]
@@ -254,7 +259,7 @@ func restore(g,cfg):
 
 func doorstep(g,who,z):
 	for p in g.layout.plots:
-		if Map.Flats.residential(p) and p[1]==z and p[3].any(func(r):return r[1]==who): return p[2]
+		if Map.Flats.residential(p) and p[1]==z and p[3].any(func(r):return r[1]==who or (r[1]>=0 and g.social.mate(r[1])==who)): return p[2]
 	if g.layout.plots[0][1]==z: return g.layout.plots[0][2]
 	for p in g.layout.plots:
 		if p[1]==z and p[0] in [16,21,Map.LIFT]: return p[2]
@@ -307,6 +312,7 @@ func strolls(g,clock):
 		var pool=[]
 		for n in People.COUNT:
 			var w=(n+g.day+clock)%People.COUNT
+			if g.daily.action(w) or g.daily.resting(w): continue
 			if bank.home_region(g,w)!=z or bank.busy(w) or trips.has(w) or bank.village.unavailable(w,g.day): continue
 			if Map.Hotel.invited(g,w) or bank.village.contract_for(w)!="" or bank.departures.has(w): continue
 			var resident=g.household.tenants.get(w)
@@ -358,5 +364,37 @@ func sample_stroll(who,t):
 	if pause:
 		left=who>t.peer
 		action="小憩" if t.peer<0 else ("串门" if Map.Flats.residential(t.target) else ("约会" if t.date else "送礼"))
+	if t.peer<0 and not back:
+		match t.target[0]:
+			9: action="投递包裹" if pause else "送快递"
+			10,30,33,36: action="浇花" if pause else "去照料花草"
+			1,2,3,27,28,29: action="看招聘公告" if pause else "去找工作"
 	return {"zone":t.start,"pos":point,"left":left,"frame":Crew.step_index(who,progress,length,size,8.8),
 		"size":size,"action":action,"ride":false,"collecting":pause or t.host,"goods":-1,"peer":t.peer,"pose":(t.time-.4)*5.}
+
+func errands(g,hour):
+	refresh(g)
+	var bank=g.town.money
+	for z in 3:
+		var applicants=[]
+		for n in People.COUNT:
+			var who=(g.day+hour+n)%People.COUNT
+			if bank.home_region(g,who)!=z or g.daily.action(who) or not g.social.can_meet(g,who): continue
+			if bank.village.contract_for(who)!="" or bank.village.unavailable(who,g.day): continue
+			if bank.balance(who)<10: applicants.push_front(who)
+			else: applicants.append(who)
+		var used=[]
+		for w in applicants:
+			var seeking=bank.balance(w)<10 and bank.application(g,w)>=0
+			var goals=[9,10,30,33,36] if hour!=15 else [30,33,36,10,9]
+			if seeking: goals.push_front(g.layout.plots[bank.application(g,w)][0])
+			var left=false
+			for kind in goals:
+				if kind in used: continue
+				for p in g.layout.plots:
+					if p[1]!=z or p[0]!=kind or not start_stroll(g,w,-1,p): continue
+					used.append(kind)
+					left=true
+					break
+				if left: break
+			if used.size()>=2: break

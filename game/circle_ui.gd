@@ -135,8 +135,14 @@ func act(id):
 		"momentMeet":
 			if not s.supper(g,a,b): moment_hint="请选同一地区的空闲伙伴，每位每天可聚餐一次"
 			else: changed=true
+		"makeUp":
+			changed=g.daily.apologize(g,a,b)
+			moment_hint="误会解开了，下次一起去湖边吧"
+		"sharedDecor":
+			changed=g.daily.decorate(g,a,b)
+			moment_hint="新家换了装饰！" if changed else "共同账户还差一些金币"
 		"momentLove":
-			moment_hint=g.ties.promise(a,b,g.day)
+			moment_hint=g.daily.confess(g,a,b)
 			if not moment_hint:
 				g.estate.record_memory(g,a,b,"在湖畔成为恋人")
 				moment_hint="两位伙伴成为恋人啦！可以约会了"
@@ -399,10 +405,10 @@ func draw_invitations(t):
 	var r=[]
 	for row in g.social.stories:
 		if a in row.slice(0,2) and b in row.slice(0,2): r=row
-	var title=g.ties.title(a,b)
+	var title=g.daily.phase(g,a,b)
 	var joined=r and r[6]>=0
 	if joined: title+=" · 同住中"
-	elif r and r[5] and not g.ties.wed_day(a,b): title="已订婚"
+
 	moment_text(title+"    ·    共同回忆 %d 天"%g.ties.level(a,b))
 	for i in 2:
 		var who=a if i==0 else b
@@ -414,14 +420,18 @@ func draw_invitations(t):
 		word(x-152,513,304,msg,19,WHITE)
 	button("momentMeet",584,246,272,58,"一起做饭",PINE,WHITE)
 	if couple:
-		button("momentDate",584,324,272,58,"湖畔约会",BERRY,WHITE)
+		var heart=g.daily.profile(g,a,b)
+		if heart[3]>heart[4]: button("makeUp",584,324,272,58,"道歉和好",BERRY,WHITE)
+		else: button("momentDate",584,324,272,58,"湖畔约会",BERRY,WHITE)
 		if not joined and (g.ties.wed_day(a,b) or (r and r[5])):
 			button("momentMove",584,402,272,58,"搬到一起住",FACE,INK)
+		elif joined and g.ties.wed_day(a,b):
+			button("sharedDecor",554,402,332,54,"一起布置   −10  ·  存款 %d"%heart[5],FACE,INK,18)
 		elif not joined:
 			rect(553,406,334,47,19,FACE)
-			word(553,429,334,"相约两天后求婚   %d / 2"%(r[3] if r else 0),19)
+			word(553,429,334,"约会后求婚    %d / %d"%[r[3] if r else 0,g.daily.required(a,b)],19)
 	elif not g.ties.circle(a) and not g.ties.circle(b):
-		button("momentLove",584,324,272,58,"成为恋人" if g.ties.level(a,b)>=3 else "相聚三天可成为恋人",BERRY,WHITE,19)
+		button("momentLove",584,324,272,58,"说出心意" if g.ties.level(a,b)>=g.daily.required(a,b) else "再相处 %d 天可表白"%(g.daily.required(a,b)-g.ties.level(a,b)),BERRY,WHITE,19)
 	portrait_row(0,592,a)
 	portrait_row(1,694,b)
 

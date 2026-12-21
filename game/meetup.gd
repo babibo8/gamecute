@@ -65,7 +65,7 @@ func plan(ui,a,b):
 	var starts=[]
 	for i in ids:
 		var motion=Crew.patrol(i,started+i*2.53,SIZE[i])
-		var start=ui.anchors[i]+Vector2(motion[1],0.)
+		var start=ui.street_positions.get(i,ui.anchors[i]+Vector2(motion[1],0.))
 		if grid.is_point_solid(grid_id(start)): start=ui.anchors[i]
 		starts.append(start)
 	var midpoint=(starts[0]+starts[1])*.5

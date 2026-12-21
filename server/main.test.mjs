@@ -470,3 +470,27 @@ test('social posts and letters stay private, one joint household requires one ac
   s.world.plots.at(-1)[3].push([1,1,110,7,7,5])
   assert.throws(()=>inspect(s),/invalid_save/)
 })
+
+test('home upgrades, unfinished activities and deposits survive privately with a real lease and wallet',()=>{
+  const s=structuredClone(save)
+  const zero=Array(15).fill(0), needs=Array(18).fill(90)
+  s.home.day=s.planet.date=4
+  s.travellers={location:zero,affection:zero}
+  s.friendship={width:18,pairs:{1:[4,4,3]},bonds:[[0,1,-1,3]],weddings:[[0,1,4]]}
+  s.planet.totals.friend=4
+  s.world.plots.push([26,0,[741,584],[[0,0,80,7,7,5]]])
+  s.payroll.worker=[-1,-1,-1]
+  const deposits=[5,5,...zero.slice(2)]
+  s.commerce={earned:deposits,spent:deposits,last_day:zero,daily:[false,false,false],
+    local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  const tasks=Array.from({length:18},()=>[])
+  tasks[0]=[6,5420,5445]
+  s.living={units:[[4,0,1],[-1,0,4]],clean:needs,company:needs,health:needs,outfit:Array(18).fill(0),
+    deposits,tasks,hearts:[[0,1,3,0,0,10,4,0]]}
+  assert.doesNotMatch(JSON.stringify(inspect(s).view),/living|units|tasks|deposits|hearts|clean/)
+  for (const patch of [{units:[]},{units:[[4,0,2],[4,0,1]]},{units:[[4,1,1]]},{units:[[-1,2,4]]},
+    {tasks:[[6,5400,5425],...tasks.slice(1)]},{tasks:[[7,5420,5445],...tasks.slice(1)]},
+    {deposits:zero},{clean:zero},{hearts:[[0,1,3,0,0,15,4,0]]}]) {
+    assert.throws(()=>inspect({...s,living:{...s.living,...patch}}),/invalid_save/)
+  }
+})

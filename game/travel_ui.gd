@@ -249,6 +249,7 @@ func social_step(dt):
 
 func _process(dt):
 	super._process(dt)
+	if g.speed: street_time+=dt*[0.,1.,1.5,2.][g.speed]
 	if not g.visiting: social_step(dt)
 	if overlay=="ride":
 		ride_time+=dt
@@ -272,8 +273,13 @@ func world_input(e):
 		if e.pressed:
 			pressed_friend=-1
 			if not editing and gesture=="" and at(e.position)=="":
+				var distance=INF
 				for i in friend_boxes:
-					if friend_boxes[i].has_point(e.position): pressed_friend=i
+					var box=friend_boxes[i]
+					var d=box.get_center().distance_squared_to(e.position)
+					if box.has_point(e.position) and d<distance:
+						pressed_friend=i
+						distance=d
 		elif pressed_friend>=0 and gesture=="press" and not editing:
 			clear_tool()
 			choose_friend(pressed_friend)
@@ -292,6 +298,9 @@ const EXTRA=[Vector2(1087,636),Vector2(316,160),Vector2(548,426),Vector2(1056,15
 # Re-evaluate walking space when the player moves a building or a companion.
 var trail_key=0
 var anchors={}
+var street_paths={}
+var street_positions={}
+var street_time=0.
 
 func plan_trails(z):
 	var layout=g.layout
@@ -299,6 +308,9 @@ func plan_trails(z):
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
+	street_paths.clear()
+	street_positions.clear()
+	g.commute.refresh(g)
 	var buildings=[]
 	for idx in layout.plots.size():
 		var plot=layout.plots[idx]
@@ -334,6 +346,54 @@ func plan_trails(z):
 				anchors[i]=q
 			if best==0.: break
 
+	# Sample short walks along walkable cells instead of moving through facades.
+	# These local loops never reserve a shift or pay a second ticket.
+	for who in anchors:
+		var start=anchors[who]
+		for turn in 7:
+			var end=(start+Vector2.from_angle(who*2.41+turn*.92)*(145.+33.*(who%4))).clamp(Vector2(110,140),layout.extent()-Vector2(118,116))
+			var curve=g.commute.path(layout,z,start-Vector2(0,32),end-Vector2(0,32))
+			if curve and curve.get_baked_length()>95. and curve.get_baked_length()<385. and curve.get_point_position(0).distance_to(start)<27.:
+				# Preserve clearance between patrols even if two walkers meet mid-segment.
+				var clear=true
+				for sample in range(1,9):
+					var spot=curve.sample_baked(curve.get_baked_length()*sample/8.)
+					for other in anchors:
+						if other==who: continue
+						var near=street_paths[other].get_closest_point(spot) if street_paths.has(other) else anchors[other]
+						if spot.distance_to(near)<100.:
+							clear=false
+							break
+					if not clear: break
+				if not clear: continue
+				street_paths[who]=curve
+				break
+
+func street_walk(i,size,t):
+	var curve=street_paths[i]
+	var length=curve.get_baked_length()
+	var seconds=length/(53.*Crew.TEMPO[i])
+	var time=fposmod(t,2.*seconds+6.)
+	var back=time>=seconds+3.
+	if back: time-=seconds+3.
+	var u=clampf(time/seconds,0.,1.)
+	var phase=u-.135*sin(TAU*u)
+	var d=length*(1.-phase if back else phase)
+	var point=curve.sample_baked(d)
+	var left=(curve.sample_baked(minf(length,d+14.)).x<curve.sample_baked(maxf(0.,d-14.)).x)!=back
+	var f=Crew.step_index(i,phase,length,size,seconds)
+	var frame=Crew.frame(i,"move",f)
+	var shift=Crew.PIVOT_X[i]
+	if time>seconds+.23:
+		frame=Crew.resting(i,t)
+		shift=0.
+		left=false
+	elif time<.23 or time>=seconds:
+		var k=roundi(4.*clampf((time if time<.23 else seconds+.23-time)/.23,0.,1.))
+		frame=Crew.frame(i,"turn",k)
+		shift=Crew.turn_shift(i,k)
+	return [frame,point,left,shift if left else -shift]
+
 func trail_icon(n,pos,size):
 	draw_texture_rect_region(TRAIL_ART,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),Rect2(n%3*418+3,floori(n/3.)*418+3,412,412))
 
@@ -344,12 +404,16 @@ func draw_locals():
 	for i in anchors:
 		var habitat=FRIENDS.HOME[i]
 		var p=anchors[i]
-		var t=tick*Trait.PACE[Trait.KIND[i]]+i*2.53
-		var size=Meetup.SIZE[i]
+		if not g.visiting and g.household.tenants.has(i) and not (meetup and i in meetup.ids): continue
+		var t=street_time*Trait.PACE[Trait.KIND[i]]+i*2.53
+		var size=Meetup.SIZE[i]*1.22
 		var motion=Crew.patrol(i,t,size)
 		p.x+=motion[1]
 		var social=meetup!=null and i in meetup.ids
 		var pastime=g.town.money.activity.get(i,g.household.IDLE)
+		if not social and pastime==g.household.IDLE and street_paths.has(i):
+			motion=street_walk(i,size,t)
+			p=motion[1]
 		if not social and pastime!=g.household.IDLE:
 			p=anchors[i]
 			var tex=Crew.frame(i,"nap",roundi(10.+3.*sin(t*2.))) if pastime==g.household.NAP else Crew.cycle(i,"book" if pastime==g.household.BOOK else "sip",t/3.2)
@@ -377,6 +441,7 @@ func draw_locals():
 			depth=0.
 			bank=0.
 			size*=lerpf(1.08,1.,blend)
+		street_positions[i]=p
 		var center=screen_point(p)
 		var s=size*magnify
 		var radius=maxf(14.,s*.47)
@@ -411,6 +476,8 @@ func draw_locals():
 			var w=102 if i==4 else 82
 			rect(center.x-w*.5,center.y+s*.46,w,30,15,SHADES[habitat],WHITE,1.5,4)
 			word(center.x-w*.5,center.y+s*.46+15,w,FRIENDS.NAMES[i],16,WHITE)
+		if z==0 and neighborhood().season(g.day)==0 and habitat==0 and not social and not arrival and pastime==g.household.IDLE:
+			winter_scarf(center,s,i,motion[2])
 	draw_commuters()
 	if meetup: meetup.draw(self)
 	draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
@@ -451,7 +518,7 @@ func album():
 	rect(169,84,1102,642,36,Color("743f2c"),GOLD,3,18)
 	rect(178,93,1084,620,30,FACE,GOLD,2)
 	rect(743,109,500,586,27,Color("fffbef"),Color("f0d5af"),2)
-	word(205,148,500,"精灵手册",32)
+	word(205,148,182,"精灵手册",30)
 	button("dismiss",1182,124,43,40,"×",Color("f4dfbd"),INK,25)
 	for row in FRIENDS.GROUPS.size():
 		var group=FRIENDS.GROUPS[row]
@@ -665,7 +732,7 @@ func draw_commuters():
 			if frame.collecting and frame.has("peer"):
 				var phase=clampf(frame.pose,0.,1.)
 				var reach=smoothstep(.03,.36,phase)*(1.-smoothstep(.66,.96,phase))
-				var clip="sit" if frame.peer<0 else ("cuddle" if frame.action=="约会" else "link")
+				var clip=("arrange" if frame.action=="浇花" else "checkin" if frame.action=="看招聘公告" else "sit") if frame.peer<0 else ("cuddle" if frame.action=="约会" else "link")
 				paint_actor(Crew.frame(who,clip,roundi(reach*(Crew.COUNTS[clip]-1)*.61)),center,size,frame.left)
 				if frame.peer>=0 and who>frame.peer and reach>.12:
 					var spot=center+Vector2(-.48+.24*phase,(-.38 if frame.action=="约会" else .075)*reach)*size
@@ -673,6 +740,9 @@ func draw_commuters():
 					else: draw_texture_rect_region(FLORAL,Rect2(spot-Vector2.ONE*size*.17,Vector2.ONE*size*.34*reach),CUTS[1])
 			elif frame.collecting: paint_actor(Crew.resting(who,tick),center,size)
 			else: paint_actor(Crew.frame(who,"move",frame.frame),center+Vector2(offset,0),size,frame.left)
+			if frame.action=="送快递" or frame.action=="投递包裹":
+				var parcel=size*.42
+				draw_texture_rect_region(preload("res://assets/circle/props.png"),Rect2(center+Vector2(-.38 if frame.left else .01,.006)*size,Vector2.ONE*parcel),Rect2(724,0,724,724))
 			if frame.goods>=0:
 				var pack=center+Vector2(-.24 if frame.left else .24,.14+.021*sin(PI*frame.frame/6.))*size
 				var side=Vector2.ONE*size*.32
@@ -691,3 +761,15 @@ func canopy(center,size,who):
 	var top=center+Vector2(-.08,-.46+.018*sin(tick*4.+who))*size
 	line(top.x,top.y,center.x-size*.22,center.y+size*.13,Color("9a5d35"),maxf(1.,size*.027))
 	draw_texture_rect_region(FLORAL,Rect2(top-Vector2(.51,.38)*size,Vector2(1.02,.765)*size),CUTS[4])
+
+func winter_scarf(center,s,i,left):
+	var offset=Vector2(-.035 if left else .035,.091)*s
+	var at=center+offset
+	var wool=[Color("ad4052"),Color("22696a"),Color("c87c28")][i%3]
+	var w=s*.046
+	draw_line(at,at+Vector2(.042 if left else -.042,.14)*s,wool,w*1.5,true)
+	for n in 2:
+		var y=at.y+n*w*.38
+		draw_polyline(PackedVector2Array([Vector2(at.x-s*.14,y),Vector2(at.x,y+w*.45),Vector2(at.x+s*.14,y)]),wool.lightened(n*.13),w,true)
+
+func map_seconds(): return street_time

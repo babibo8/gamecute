@@ -145,6 +145,7 @@ func shop(g,hour,on_road={}):
 	if choices.is_empty(): return 0
 	for k in People.COUNT:
 		var who=(hour+g.day+k)%People.COUNT
+		if "daily" in g and g.daily.resting(who): continue
 		if on_road.has(who) or village.unavailable(who,g.day) or last_day[who]>=g.day or balance(who)<=0 or busy(who): continue
 		var resident=g.household.tenants.get(who)
 		if resident and (resident.busy or resident.goal==g.household.NAP): continue
@@ -228,6 +229,7 @@ func morning(g,preview=false,arrivals_only=false,shift=0):
 		var best_score=-1e20
 		for who in People.COUNT:
 			if village.unavailable(who,g.day): continue
+			if "daily" in g and (g.daily.health[who]<30 or g.daily.action(who)==g.daily.LATE): continue
 			if plan.contract>=0 and plan.contract!=who: continue
 			if plan.contract<0 and village.contract_for(who)!="": continue
 			if busy(who) or store.rate(i,who)*8>funds: continue
@@ -241,6 +243,7 @@ func morning(g,preview=false,arrivals_only=false,shift=0):
 			if zone!=plot[1] and g.layout.station(zone)<0: continue
 			var score=80*int(zone==plot[1])+64*int(Pay.TRADE[who]==i)-earned[who]
 			if LIKES[who]==store.menu(i): score+=32
+			if balance(who)<10: score+=20
 			if planned.has(who) and not preview: score+=1e14
 			if score>best_score:
 				best=who

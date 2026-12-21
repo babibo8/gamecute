@@ -395,6 +395,9 @@ func end_watch():
 	panel=""
 	g.reset_camera()
 
+func home_open(_i):
+	pass
+
 func rail_watch(_route):
 	pass
 
@@ -414,10 +417,10 @@ func watch_step():
 	elif watch_id in bank.village.touring: next="结伴旅行"
 	elif bank.village.hotel_jobs.has(watch_id): next="酒店值班"
 	elif job: next="上班"
-	elif p: next="在家"
+	elif p: next="住宅生活" if g.daily.action(watch_id) else "在家"
 	if next==watch_scene:
 		if next=="散步" and anchors.has(watch_id):
-			var point=anchors[watch_id]
+			var point=street_positions.get(watch_id,anchors[watch_id])
 			if meetup and watch_id in meetup.ids: point=meetup.actor(watch_id,point,tick)[1]
 			focus=focus.lerp(point,.08)
 			limit_view()
@@ -449,6 +452,8 @@ func watch_step():
 			if place>=0: pick_shop(place)
 			lounge_start=tick
 			panel="同桌"
+		"住宅生活":
+			home_open(watch_id)
 		"在家":
 			for j in g.layout.plots.size():
 				var plot=g.layout.plots[j]
@@ -477,6 +482,9 @@ func _process(dt):
 func _draw():
 	super._draw()
 	if watch_id<0: return
+	draw_watch_bar()
+
+func draw_watch_bar():
 	buttons.clear()
 	var fade=1.-smoothstep(0.,.52,tick-switch_time)
 	if fade>0: draw_rect(Rect2(0,0,1440,810),Color(.16,.10,.16,fade*.66))

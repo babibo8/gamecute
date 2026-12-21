@@ -99,7 +99,7 @@ func prepare(g,day,choice):
 func can_meet(g,a):
 	var p=g.household.tenants.get(a)
 	var bank=g.town.money
-	if g.hour<6. or g.hour>=22. or bank.busy(a) or bank.village.trip_member(a): return false
+	if g.daily.action(a) or g.daily.resting(a) or g.hour<6. or g.hour>=22. or bank.busy(a) or bank.village.trip_member(a): return false
 	if g.commute.trips.has(a) or bank.departures.has(a) or bank.returns.has(a) or g.layout.Hotel.invited(g,a): return false
 	return not p or (not p.away and not p.busy and p.goal!=g.household.NAP)
 
@@ -172,9 +172,11 @@ func story(g,a,b):
 func date(g,a,b):
 	var r=story(g,a,b)
 	if not r or r[4]>=g.day or not can_meet(g,a) or not can_meet(g,b): return false
+	var heart=g.daily.profile(g,a,b)
+	if heart[3]>heart[4]: return false
 	r[3]+=1
 	r[4]=g.day
-	var ask=r[3]>=2 and not r[5] and not g.ties.wed_day(a,b)
+	var ask=r[3]>=g.daily.required(a,b) and not r[5] and not g.ties.wed_day(a,b)
 	if ask: r[5]=g.day
 	g.estate.remember(g,a,b,"在湖畔许下婚约" if ask else "一起在湖畔看星星")
 	post(g,PROPOSAL if ask else DATE,a,b)

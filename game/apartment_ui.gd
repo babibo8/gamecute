@@ -217,7 +217,7 @@ func suite_to_screen(pos):
 
 func _process(dt):
 	super._process(dt)
-	if not suite_view or panel=="旅行手帐": return
+	if not suite_view or panel in ["旅行手帐","住宅生活"]: return
 	if not suite_edit and not in_apartment():
 		release_suite()
 		return
@@ -459,6 +459,16 @@ func draw_resident(p,scale_factor):
 		if child>=0 and p.level>=suite_base and p.level<suite_base+3 and stories[p.level-suite_base].visible:
 			draw_child(p,child,scale_factor)
 	if p.away: return
+	var task=g.daily.action(p.id)
+	if task and not g.visiting and not g.daily.in_bed(p.id) and task!=g.daily.READ:
+		if p.level>=suite_base and p.level<suite_base+3 and stories[p.level-suite_base].visible:
+			var point=suite_to_screen(Vector3(-1.85 if p.sharing else 1.85,(p.level-suite_base)*Suite.HEIGHT+2.43,2.))
+			var tag=FRIENDS.NAMES[p.id]+" · "+g.daily.TASK[task]
+			var w=mini(191.,scale_factor*3.5)
+			rect(point.x-w*.5,point.y-19,w,38,16,FACE,GOLD,2)
+			word(point.x-w*.5,point.y,w,tag,14 if overview else 17,TEAL)
+			if not overview: target("focusLife"+str(p.id),point.x-w*.5,point.y-19,w,38)
+		return
 	var i=p.floor-suite_base
 	if i<0 or i>=stories.size() or not stories[i].visible: return
 	var pose=g.household.pose(p)
