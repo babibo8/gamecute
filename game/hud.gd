@@ -30,6 +30,7 @@ func _ready():
 	font.oversampling=2.
 	mouse_filter=MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if DisplayServer.get_name()=="headless": return
 	material=ShaderMaterial.new()
 	material.shader=preload("res://game/illustration.gdshader")
 

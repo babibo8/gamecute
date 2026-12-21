@@ -181,6 +181,7 @@ func shop(g,hour,on_road={}):
 		last_item[who]=item
 		if item==5:
 			chairs[who]=1+who%3
+			if "community" in g: g.community.mail(g,who,g.community.CHAIR)
 			if resident:
 				var row=resident.block[resident.level]
 				Map.Flats.install_chair(row)

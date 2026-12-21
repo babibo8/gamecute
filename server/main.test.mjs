@@ -494,3 +494,25 @@ test('home upgrades, unfinished activities and deposits survive privately with a
     assert.throws(()=>inspect({...s,living:{...s.living,...patch}}),/invalid_save/)
   }
 })
+
+test('community receipts match each wallet, duplicate guests and malformed chats are rejected',()=>{
+  const s=structuredClone(save)
+  const zero=Array(15).fill(0), needs=Array(18).fill(80)
+  s.home.day=s.planet.date=4
+  s.travellers={location:zero,affection:zero}
+  s.friendship.width=18
+  s.payroll.worker=[-1,-1,-1]
+  const costs=[48+6+240,...zero.slice(1)]
+  s.commerce={earned:costs,spent:costs,last_day:zero,daily:[false,false,false],
+    local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  s.living={units:[],clean:needs,company:needs,health:needs,outfit:Array(18).fill(0),
+    deposits:zero,tasks:Array.from({length:18},()=>[]),hearts:[]}
+  const message=[4,18,0,6,0,1,1]
+  s.community={owned:[1,...zero.slice(1)],moves:[2,...zero.slice(1)],bought:[3,...zero.slice(1)],
+    last:90,snacks:[[1,0,0],...zero.slice(1).map(()=>z)],messages:[message],scene:[3,5400,5452,0,2]}
+  assert.doesNotMatch(JSON.stringify(inspect(s).view),/community|owned|moves|snacks|messages|scene/)
+  for(const patch of [{owned:zero},{moves:zero},{bought:zero},{snacks:[]},{last:91},{scene:[3,5400,5452,1,1]},
+    {scene:[3,5339,5391,1]},{messages:[[4,19,0,6,0,0,0]]},{messages:[[4,18,0,6,2,0,0]]}]) {
+    assert.throws(()=>inspect({...s,community:{...s.community,...patch}}),/invalid_save/)
+  }
+})

@@ -97,7 +97,7 @@ func occupied(g,i):
 	if i>=BASE: return i>=BASE+g.tenants or (g.visit!=null and g.visit.includes(i-BASE)) or (g.outing!=null and g.outing.actor.idx==i-BASE)
 	var v=g.town.money.village
 	var p=g.household.tenants.get(i)
-	return g.town.money.busy(i) or g.commute.trips.has(i) or v.trip_member(i) or g.layout.Hotel.invited(g,i) or (p and (p.busy or p.away))
+	return g.community.attending(g,i) or g.town.money.busy(i) or g.commute.trips.has(i) or v.trip_member(i) or g.layout.Hotel.invited(g,i) or (p and (p.busy or p.away))
 
 func action(i):
 	return tasks[i][0] if tasks[i] else IDLE

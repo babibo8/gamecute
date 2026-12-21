@@ -273,6 +273,11 @@ func world_input(e):
 		if e.pressed:
 			pressed_friend=-1
 			if not editing and gesture=="" and at(e.position)=="":
+				# Keep the platform clickable while a visitor is still landing.
+				var place=hit_map(map_point(e.position))
+				if place>=0 and g.layout.plots[place][0]==Layout.LIFT:
+					super.world_input(e)
+					return
 				var distance=INF
 				for i in friend_boxes:
 					var box=friend_boxes[i]
@@ -304,7 +309,7 @@ var street_time=0.
 
 func plan_trails(z):
 	var layout=g.layout
-	var key=hash([z,layout.sides[z],layout.plots,layout.grades(),g.friends.location,g.town.money.workers(),g.commute.trips.keys(),g.town.money.village.meet])
+	var key=hash([z,layout.sides[z],layout.plots,layout.grades(),g.friends.location,g.town.money.workers(),g.commute.trips.keys(),g.town.money.village.meet,g.community.scene])
 	if key==trail_key and not anchors.is_empty(): return
 	trail_key=key
 	anchors.clear()
@@ -682,6 +687,8 @@ func ride_scene():
 	word(484,757,472,text,23)
 	button("skipRide",1262,732,148,48,"直接到站",FACE,INK,19)
 
+func ride_cycle(_who,_frame,_point,_size): return false
+
 func draw_commuters():
 	draw_set_transform(Vector2.ZERO)
 	for who in g.commute.trips:
@@ -729,7 +736,8 @@ func draw_commuters():
 		else:
 			var offset=Crew.PIVOT_X[who]*size*(1 if frame.left else -1)
 			if frame.zone==0 and v.weather(g.day) in [4,7]: canopy(center,size,who)
-			if frame.collecting and frame.has("peer"):
+			if ride_cycle(who,frame,point,size): pass
+			elif frame.collecting and frame.has("peer"):
 				var phase=clampf(frame.pose,0.,1.)
 				var reach=smoothstep(.03,.36,phase)*(1.-smoothstep(.66,.96,phase))
 				var clip=("arrange" if frame.action=="浇花" else "checkin" if frame.action=="看招聘公告" else "sit") if frame.peer<0 else ("cuddle" if frame.action=="约会" else "link")

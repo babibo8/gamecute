@@ -163,10 +163,53 @@ function validateJourney(save,count,working) {
 }
 
 // Store IDs belong to the map. Shift details, wallets and receipts stay private.
+// Recompute all off-register costs from purchases. The friend view never includes chats.
+function communityCosts(save,count) {
+  const c=save.community
+  if (c===undefined) return 0
+  const {day,hour}=save.home
+  const now=(day-1)*1440+Math.floor(hour*60+.00001)
+  requireThat(record(c) && count===15 && record(save.living))
+  requireThat(ints(c.owned,count,0,7) && ints(c.moves,count,0,5) && ints(c.bought,count,0,day))
+  requireThat(integer(c.last,0,Math.floor(now/60)) && list(c.snacks,count,r=>ints(r,3,0,day) && sum(r)<=day))
+  let spent=0
+  for(let i=0;i<count;i++) {
+    const mask=c.owned[i]
+    requireThat(!!mask===!!c.bought[i])
+    const bill=(mask&1?48:0)+(mask&2?24:0)+(mask&4?36:0)+[0,60,240,380,540,780][c.moves[i]]+
+      c.snacks[i][0]*6+c.snacks[i][1]*8+c.snacks[i][2]*12
+    requireThat(bill+(save.living.deposits?.[i]??0)<=save.commerce.spent[i])
+    spent+=bill
+  }
+  requireThat(Array.isArray(c.messages) && c.messages.length<=48)
+  let previous=now
+  for(const r of c.messages) {
+    requireThat(ints(r,7,0,Math.max(day,23)))
+    const [d,h,who,kind,detail,answer,read]=r
+    const when=(d-1)*1440+h*60
+    requireThat(d>=1 && h<24 && when<=previous && who<count && kind<=8)
+    requireThat(detail<=[3,2,0,4,14,0,2,0,2][kind] && answer<=2 && read<=1 && (!answer || read))
+    if(kind===1) requireThat(c.owned[who] & (1<<detail))
+    if(kind===2 && answer===1) requireThat(c.moves[who]>0)
+    if(kind===3) requireThat(c.moves[who]>0 && detail>0)
+    if(kind===4) requireThat(who!==detail)
+    if(kind===6) requireThat(c.snacks[who][detail]>0)
+    previous=when
+  }
+  requireThat(Array.isArray(c.scene))
+  if(c.scene.length) {
+    const [k,start,end,...ids]=c.scene
+    requireThat(integer(k,1,3) && integer(start,0,now) && integer(end,now+1,now+52) && end-start===(k===1?48:52))
+    requireThat(ids.length>=1 && ids.length<=3 && (k!==1 || ids.length===2))
+    requireThat(ints(ids,ids.length,0,count-1) && new Set(ids).size===ids.length)
+  }
+  return spent
+}
+
 function commerce(save,sites,count) {
   const c=save.commerce
   if (c===undefined) {
-    requireThat(save.careers===undefined && save.transit===undefined && save.city===undefined && save.journey===undefined)
+    requireThat(save.community===undefined && save.careers===undefined && save.transit===undefined && save.city===undefined && save.journey===undefined)
     return [0,0]
   }
   requireThat(record(c) && Array.isArray(c.branches) && c.branches.length<=sites.size)
@@ -240,7 +283,7 @@ function commerce(save,sites,count) {
     requireThat(ints(save.living?.deposits,count,0,save.home.day*5))
     purchases+=sum(save.living.deposits)
   }
-  requireThat(purchases+validateTransit(save,count,working)+validateCity(save)+validateJourney(save,count,working)===sum(c.spent))
+  requireThat(purchases+communityCosts(save,count)+validateTransit(save,count,working)+validateCity(save)+validateJourney(save,count,working)===sum(c.spent))
   return [levels,units]
 }
 

@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var nature=preload("res://game/ecology.gd").new()
+var community=preload("res://game/community.gd").new()
 var daily=preload("res://game/daily.gd").new()
 var social=preload("res://game/circle.gd").new()
 var journey=preload("res://game/journey.gd").new()
@@ -127,7 +128,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -238,6 +239,7 @@ func _ready():
 	if not cfg.has_section("circle"): social.import_album(self)
 	nature.restore(self,cfg)
 	daily.restore(self,cfg)
+	community.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
 	last_xp=planet.xp()
@@ -291,6 +293,9 @@ func _ready():
 		await load("res://tests/%s.gd"%test).new().run(self)
 
 func capture(tag):
+	if DisplayServer.get_name()=="headless":
+		await get_tree().process_frame
+		return
 	for i in 6: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img=get_viewport().get_texture().get_image()
@@ -327,7 +332,7 @@ func _process(dt):
 		if guest: guest.animate(dt)
 	elif skipping():
 		advance_to_rent()
-	elif (ui.panel in ["",ui.RESIDENCE,ui.LISTINGS,"旅行手帐","旅游城","铁路局","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif (ui.panel in ["",ui.RESIDENCE,ui.STREET,ui.LISTINGS,"旅行手帐","旅游城","铁路局","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -337,7 +342,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/living_ui.gd")
+const HUD=preload("res://game/community_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -451,6 +456,9 @@ func _input(e):
 			elif e.button_index==MOUSE_BUTTON_LEFT:
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
+		return
+	if ui.panel==ui.STREET:
+		ui.street_input(e)
 		return
 	if ui.panel==ui.RESIDENCE:
 		ui.living_input(e)
@@ -782,6 +790,7 @@ func advance_clock(hours):
 		if floori(before*60.)!=floori(hour*60.):
 			layout.Hotel.services(self,before)
 			if trains.step(self,before): settled=true
+			community.settle(self)
 			if daily.settle(self): settled=true
 		if floor(hour)>floor(before):
 			if hour in [8.,14.] and town.money.morning(self,false,true,int(hour==14.)): settled=true
@@ -794,6 +803,7 @@ func advance_clock(hours):
 				settled=true
 		commute.dispatch(self,int(hour) if floor(hour)>floor(before) else -1)
 		if floor(hour)>floor(before):
+			community.hourly(self)
 			daily.hourly(self)
 			settled=true
 		if before<6. and hour>=6.:
@@ -871,6 +881,7 @@ func save():
 	journey.write(self,cfg)
 	social.write(self,cfg)
 	daily.write(self,cfg)
+	community.write(self,cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)

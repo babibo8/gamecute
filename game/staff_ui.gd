@@ -30,7 +30,7 @@ func find_outlet(kind,id):
 	return -1
 
 func off_duty(z):
-	return g.friends.locals(z).filter(func(i):return not g.town.money.busy(i) and not g.commute.trips.has(i) and not g.town.money.village.trip_member(i))
+	return g.friends.locals(z).filter(func(i):return not g.community.attending(g,i) and not g.town.money.busy(i) and not g.commute.trips.has(i) and not g.town.money.village.trip_member(i))
 
 func paint_actor(tex,center,size,flip=false):
 	draw_texture_rect(tex,Rect2(center-Vector2.ONE*size*.5,Vector2(-size if flip else size,size)),false)

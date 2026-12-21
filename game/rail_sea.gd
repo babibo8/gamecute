@@ -18,7 +18,7 @@ func _ready():
 	backdrop.centered=false
 	backdrop.show_behind_parent=true
 	backdrop.material=ShaderMaterial.new()
-	backdrop.material.shader=preload("res://game/rail_sea.gdshader")
+	if DisplayServer.get_name()!="headless": backdrop.material.shader=preload("res://game/rail_sea.gdshader")
 	backdrop.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(backdrop)
 	add_child(whoosh)

@@ -99,7 +99,7 @@ func prepare(g,day,choice):
 func can_meet(g,a):
 	var p=g.household.tenants.get(a)
 	var bank=g.town.money
-	if g.daily.action(a) or g.daily.resting(a) or g.hour<6. or g.hour>=22. or bank.busy(a) or bank.village.trip_member(a): return false
+	if g.community.attending(g,a) or g.daily.action(a) or g.daily.resting(a) or g.hour<6. or g.hour>=22. or bank.busy(a) or bank.village.trip_member(a): return false
 	if g.commute.trips.has(a) or bank.departures.has(a) or bank.returns.has(a) or g.layout.Hotel.invited(g,a): return false
 	return not p or (not p.away and not p.busy and p.goal!=g.household.NAP)
 
@@ -138,6 +138,7 @@ func supper(g,a,b):
 	give(g,a,b)
 	g.estate.remember(g,a,b,"一起做了"+DISH[a])
 	post(g,SUPPER,a,b)
+	if int(g.hour)==17: g.community.dinner(g,a,b)
 	wishes(g)
 	return true
 

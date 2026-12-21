@@ -261,11 +261,11 @@ func motion(p,dt,g):
 func partner(p,g):
 	var ids=[]
 	for q in tenants.values():
-		if not g.daily.action(q.id) and q.id!=p.id and q.level!=p.level and is_same(p.block,q.block) and not q.busy and not q.away and q.goal not in [NAP,HOBBY]: ids.append(q.id)
+		if not g.community.attending(g,q.id) and not g.daily.action(q.id) and q.id!=p.id and q.level!=p.level and is_same(p.block,q.block) and not q.busy and not q.away and q.goal not in [NAP,HOBBY]: ids.append(q.id)
 	return g.ties.partner(p.id,ids,g.day)
 
 func invite(id,g,automatic=false):
-	if g.visiting or not tenants.has(id) or g.daily.action(id): return false
+	if g.visiting or not tenants.has(id) or g.community.attending(g,id) or g.daily.action(id): return false
 	var host=tenants[id]
 	if host.busy or host.away or host.goal==NAP or (automatic and host.goal==HOBBY) or night(host,g.hour): return false
 	var guest_id=partner(host,g)
@@ -365,7 +365,7 @@ func advance(g,hours):
 		var sleeping=not p.away and p.goal==NAP and settled(p)
 		d.energy=clampf(d.energy+hours*(11. if sleeping else (-6. if p.away else -3.9)),0.,100.)
 		d.mood=clampf(d.mood+hours*(5. if p.goal in [BOOK,WARM] and settled(p) else -1.7),0.,100.)
-		if p.away or g.daily.action(p.id): continue
+		if p.away or g.daily.action(p.id) or g.community.attending(g,p.id): continue
 		if not p.busy and p.data.visited!=g.day and (g.hour>=(13.5 if Trait.KIND[p.id]==Trait.LIVELY else 14.+p.id*.08) and g.hour<15.5 or g.hour>=19. and g.hour<20.):
 			invite(p.id,g,true)
 	var steps=maxi(1,ceili(seconds*30.))

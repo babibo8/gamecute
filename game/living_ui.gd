@@ -413,7 +413,7 @@ func dialog():
 	if panel!="世界地图" or g.visiting or overlay!="" or editing or tool>=0 or watch_id>=0 or tracker>=0: return
 	var m=Day.now(g)%1440
 	var weather=Climate.Village.WEATHER[neighborhood().weather(g.day)] if g.layout.zone==0 else ["","潮汐","云海"][g.layout.zone]
-	button("streetSpeed",567,733,316,49,"%s     %02d:%02d      %s"%[weather,m/60,m%60,["暂停","1×","3×","8×"][g.speed]],PINE,WHITE,19)
+	button("streetSpeed",517 if g.layout.zone==0 else 567,733,280 if g.layout.zone==0 else 316,49,"%s     %02d:%02d      %s"%[weather,m/60,m%60,["暂停","1×","3×","8×"][g.speed]],PINE,WHITE,19)
 
 func street_shadow(foot,r):
 	shadow_at(screen_point(foot),r*magnify)
