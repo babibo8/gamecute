@@ -448,3 +448,25 @@ test('private travel albums reconcile shopping with unique gifts and completed t
   }
   assert.throws(()=>inspect({...s,journey:undefined}),/invalid_save/)
 })
+
+test('social posts and letters stay private, one joint household requires one active leaseholder',()=>{
+  const s=structuredClone(save)
+  const zero=Array(15).fill(0)
+  s.home.day=s.planet.date=4
+  s.travellers={location:zero,affection:zero}
+  s.friendship={width:18,pairs:{1:[4,4,3]},bonds:[[0,1,-1,3]]}
+  s.planet.totals.friend=4
+  s.world.plots.push([26,0,[741,584],[[0,0,80,7,7,5]]])
+  const post=[4,930,4,0,1,0,0,1,2,1,2]
+  const story=[0,1,3,2,4,4,0]
+  s.circle={posts:[post],unseen:0,plans:[[4,1,1]],letters:[[2,0,1,3,1]],stories:[story],
+    visits:zero,keeps:zero,given:zero,parties:zero,photos:zero,milestones:zero}
+  assert.doesNotMatch(JSON.stringify(inspect(s).view),/circle|posts|plans|letters|stories|milestones/)
+  for (const patch of [{posts:Array(49).fill(post)},{posts:[[...post.slice(0,10),4]]},{plans:[[5,1,1]]},
+    {letters:[[2,0,1,0,1]]},{stories:[[0,1,3,1,3,3,0]]},{stories:[story,story]},
+    {stories:[[0,1,3,2,4,4,1]]},{stories:[[0,1,3,2,4,0,0]]},{milestones:[3,...zero.slice(1)]}]) {
+    assert.throws(()=>inspect({...s,circle:{...s.circle,...patch}}),/invalid_save/)
+  }
+  s.world.plots.at(-1)[3].push([1,1,110,7,7,5])
+  assert.throws(()=>inspect(s),/invalid_save/)
+})

@@ -37,7 +37,7 @@ func letter():
 
 func draw_resident(p,scale_factor):
 	var i=p.level-suite_base
-	if not g.visiting and i>=0 and i<stories.size() and stories[i].visible and g.journey.shelves[p.id]:
+	if not g.visiting and i>=0 and i<stories.size() and stories[i].visible and not p.sharing and g.journey.shelves[p.id]:
 		var point=suite_to_screen(Vector3(-4.53,i*Suite.HEIGHT+3.52,-1.64))
 		var w=scale_factor*2.9
 		rect(point.x-w*.5,point.y,w,scale_factor*.14,3,Color("b27143"),INK,1)

@@ -535,7 +535,10 @@ func draw_tenants(units):
 			word(x,y+14,151,description,16,TEAL)
 			target("focusSuite"+str(i),x,y-36,151,72)
 			target("roomZoom"+str(i),left,y-scale_factor*2.52,14.7*scale_factor,scale_factor*5.15)
-		if resident: draw_resident(resident,scale_factor)
+		if resident:
+			draw_resident(resident,scale_factor)
+			var mate=g.household.tenants.get(g.social.mate(who))
+			if mate: draw_resident(mate,scale_factor)
 	if renter>=0 and not overview and units[level_index][Flats.TENANT]<0:
 		var foot=suite_to_screen(Vector3(0,(level_index%3)*Suite.HEIGHT+.06,2.06))
 		var size=(3.12 if FRIENDS.HOME[renter]==0 else 3.52)*scale_factor
@@ -629,6 +632,8 @@ func draw_room():
 	var name=FRIENDS.NAMES[renter] if renter>=0 else ""
 	if row[Flats.LEFT]>0:
 		var status=g.household.label(g.household.tenants[renter])
+		var mate=g.social.mate(renter)
+		if mate>=0: status="与"+FRIENDS.NAMES[mate]+"同住"
 		word(292,718,495,"%s  ·  %s     %d 金币 / 天  ·  剩 %d 天"%[name,status,row[2],row[4]],19)
 		button("flatDiary",799,689,149,57,"生活手帐",HONEY,INK,18)
 		button("flatInvite",964,689,157,57,"请邻居喝茶",TEAL,WHITE,18)

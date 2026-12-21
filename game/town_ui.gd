@@ -37,7 +37,7 @@ func bar():
 			rect(x+34,y+22,35,22,3,Color("f5c98c"),INK,2)
 			rect(x+46,y+30,11,14,2,TEAL,INK,2)
 			for i in 5: rect(x+29+i*9,y+13,10,13,4,CORAL if i%2==0 else WHITE,INK,1)
-		var pending=(g.town.has_mail(g.day,g.tenants) or g.journey.unread()>0) if j==0 else false
+		var pending=(g.town.has_mail(g.day,g.tenants) or g.journey.unread()>0 or g.social.pending(g.day)>0) if j==0 else false
 		if j==1:
 			for local in g.town.branches.values():
 				if local.batch[local.trade]>0 and local.remaining[local.trade]<=0.: pending=true

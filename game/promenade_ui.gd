@@ -150,6 +150,8 @@ func guide_action(id):
 				return
 			ties.weddings=ties.weddings.filter(func(r):return ties.key(r[0],r[1])!=ties.key(a,b))
 			ties.bonds.erase(ties.circle(a))
+			g.social.reconcile(g)
+			g.household.sync(g)
 			confirm_split=false
 			editor_notice="两位伙伴回到朋友关系"
 		"familyJoin":

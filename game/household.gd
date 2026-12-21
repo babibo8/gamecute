@@ -68,6 +68,7 @@ func note(p,g,text):
 	if logbook.size()>6: logbook.pop_back()
 
 func sync(g):
+	g.social.reconcile(g)
 	var present={}
 	for plot in g.layout.plots:
 		if not Flats.residential(plot): continue
@@ -75,41 +76,64 @@ func sync(g):
 			var row=plot[3][level]
 			var who=row[Flats.TENANT]
 			if who<0: continue
-			var fresh=not tenants.has(who)
-			var p=tenants.get(who)
-			if fresh:
-				p={"id":who,"data":state(who),"x":1.62,"target":1.62,"turn":0.,"speed":0.,
-					"facing":1,"stride":0.,"goal":IDLE,"elapsed":0.,"remaining":0.,"clock":who*.74,
-					"busy":false,"away":false,"seat":0.,"bed":false,"happy":0.,"recorded":false,"cycle":0,
-					"floor":level,"level":level,"pause":0.,"fade":1.}
-			p.block=plot[3]
-			p.block_zone=plot[1]
-			if fresh and not g.visiting and g.town.money.chairs[who]: Flats.install_chair(row)
-			p.spots=Flats.furniture(row)
-			p.level=level
-			var on_shift=(g.town.money.village.trip_member(who) or g.town.money.busy(who) or g.commute.trips.has(who)) and not g.visiting
-			if p.away and not on_shift:
-				p.x=5.46
-				p.seat=0.
-				direct(p,IDLE,.6,5.46)
-				note(p,g,"回到家啦")
-			p.away=on_shift
-			p.travelling=g.commute.trips.has(who) or g.town.money.village.trip_member(who)
-			if not p.busy:
-				p.floor=level
-				if fresh:
-					choose(p,g)
-					if p.goal==NAP:
-						p.x=p.target
-						p.seat=1.
-						p.bed=true
-						p.elapsed=1.
-				else: p.target=clampf(destination(p,p.goal),-5.65,5.48)
-			present[who]=p
+			sync_member(g,present,plot,level,who,false)
+			var mate=g.social.mate(who)
+			if mate>=0:
+				sync_member(g,present,plot,level,mate,true)
+				space_pair(present[who],present[mate])
 	tenants=present
 	refresh=1.
 
+# Keep resting places distinct, but let them pass each other on the way.
+func space_pair(host,mate):
+	if host.away or mate.away or mate.busy or host.floor!=mate.floor: return
+	if absf(host.target-mate.target)<2.52:
+		mate.target=host.target+(-2.65 if host.target>0. else 2.65)
+
+func sync_member(g,present,plot,level,who,sharing):
+	var row=plot[3][level]
+	var fresh=not tenants.has(who)
+	var p=tenants.get(who)
+	if fresh:
+		p={"id":who,"data":state(who),"x":-1.62 if sharing else 1.62,"target":-1.62 if sharing else 1.62,"turn":0.,"speed":0.,
+			"facing":1,"stride":0.,"goal":IDLE,"elapsed":0.,"remaining":0.,"clock":who*.74,
+			"busy":false,"away":false,"seat":0.,"bed":false,"happy":0.,"recorded":false,"cycle":0,
+			"floor":level,"level":level,"pause":0.,"fade":1.}
+	p.sharing=sharing
+	p.block=plot[3]
+	p.block_zone=plot[1]
+	if fresh and not sharing and not g.visiting and g.town.money.chairs[who]: Flats.install_chair(row)
+	p.spots=Flats.furniture(row)
+	p.level=level
+	var on_shift=(g.town.money.village.trip_member(who) or g.town.money.busy(who) or g.commute.trips.has(who)) and not g.visiting
+	if p.away and not on_shift:
+		p.x=5.46
+		p.seat=0.
+		direct(p,IDLE,.6,5.46)
+		note(p,g,"回到家啦")
+	p.away=on_shift
+	p.travelling=g.commute.trips.has(who) or g.town.money.village.trip_member(who)
+	if not p.busy:
+		p.floor=level
+		if fresh:
+			choose(p,g)
+			if p.goal==NAP:
+				p.x=p.target
+				p.seat=0. if sharing else 1.
+				p.bed=not sharing
+				p.elapsed=1.
+		else: p.target=clampf(destination(p,p.goal),-5.65,5.48)
+	present[who]=p
+
 func destination(p,goal):
+	# Both residents walk independently. Leave the main bed and chair to the leaseholder.
+	if p.sharing:
+		match goal:
+			NAP: return 3.68
+			SIP,SNACK: return p.spots[Plan.TABLE].x-1.55
+			BOOK,HOBBY: return -1.94
+			WINDOW: return .62
+			WARM: return -2.6
 	var spots=p.spots
 	match goal:
 		SORT: return spots[Plan.BOOKS].x
@@ -183,7 +207,7 @@ func motion(p,dt,g):
 	p.fade=1.
 	var dx=p.target-p.x
 	var reading=p.goal==BOOK or (p.goal==HOBBY and HOBBIES[p.id].place==TABLE_SEAT)
-	var sits=p.goal==NAP or (reading and p.spots[Plan.CHAIR]!=null)
+	var sits=not p.sharing and (p.goal==NAP or (reading and p.spots[Plan.CHAIR]!=null))
 	if settled(p) and sits: p.bed=p.goal==NAP
 	p.seat=move_toward(p.seat,1. if settled(p) and sits else 0.,dt/.68)
 	if p.seat>0. and not (sits and settled(p)): return
@@ -237,7 +261,7 @@ func motion(p,dt,g):
 func partner(p,g):
 	var ids=[]
 	for q in tenants.values():
-		if q.id!=p.id and is_same(p.block,q.block) and not q.busy and not q.away and q.goal not in [NAP,HOBBY]: ids.append(q.id)
+		if q.id!=p.id and q.level!=p.level and is_same(p.block,q.block) and not q.busy and not q.away and q.goal not in [NAP,HOBBY]: ids.append(q.id)
 	return g.ties.partner(p.id,ids,g.day)
 
 func invite(id,g,automatic=false):
@@ -367,6 +391,7 @@ func label(p):
 func pose(p):
 	var who=p.id
 	var flip=p.facing<0
+	if p.sharing and p.goal==NAP and settled(p): return [Cast.frame(who,"nap",8+roundi(2.*sin(p.elapsed))),false,0.]
 	if p.seat>0. and p.bed:
 		var breath=absf(fposmod(p.elapsed*.64,2.)-1.)
 		var frame=roundi(7.*p.seat+6.*(1.-breath)*smoothstep(.85,1.,p.seat))

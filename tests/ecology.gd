@@ -155,7 +155,7 @@ func run(home):
 	var n=ui.Layout.new()
 	n.restore(loaded)
 	var live=preload("res://game/lettings.gd").new()
-	var game={"layout":n,"hour":g.hour,"day":g.day,"tenants":1,"floors":1,"visiting":false}
+	var game={"layout":n,"social":g.social,"hour":g.hour,"day":g.day,"tenants":1,"floors":1,"visiting":false}
 	live.restore(game,loaded)
 	var copy=preload("res://game/ecology.gd").new()
 	copy.restore(g,loaded)

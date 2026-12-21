@@ -85,6 +85,8 @@ func step(g):
 	if minute==last_minute: return 0
 	last_minute=minute
 	var pool=Flats.available(g.layout.plots)
+	for r in g.social.stories:
+		if r[6]>=0: pool.erase(g.social.mate(r[6]))
 	for ad in notices.duplicate():
 		var at=locate(g,ad.unit)
 		if not at or ad.unit[1]>=0 or minute-ad.posted>=LIFE:

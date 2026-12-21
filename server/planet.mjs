@@ -434,6 +434,43 @@ function validateRailway(r,day,lit) {
   } else requireThat(r.ending===0)
 }
 
+// Personal stories never enter the public visit projection or add ranking points.
+function validateCircle(save,count,residents) {
+  const s=save.circle
+  if (s===undefined) return
+  const {day}=save.home
+  const who=i=>integer(i,0,count-1)
+  const rows=(a,n,width)=>Array.isArray(a) && a.length<=n && a.every(r=>list(r,width,Number.isInteger))
+  requireThat(count===15 && record(s) && rows(s.posts,48,11) && integer(s.unseen,0,s.posts.length))
+  for (const key of ['visits','given','parties']) requireThat(ints(s[key],count,0,day*2+7))
+  requireThat(ints(s.keeps,count,0,(1<<count)-1) && ints(s.photos,count,0,7) && ints(s.milestones,count,0,2))
+  for (const [d,m,k,a,b,subject,pose,like,comment,heart,reply] of s.posts) {
+    requireThat(integer(d,1,day) && integer(m,0,1439) && integer(k,0,5) && who(a) && who(b) && a!==b)
+    requireThat(integer(subject,0,2) && integer(pose,0,2) && (like===-1 || like===b) &&
+      (comment===-1 || (who(comment) && comment!==a && comment!==b)) && integer(heart,0,1) && integer(reply,0,3))
+    if (k===0) requireThat([a,b].every(i=>s.photos[i]&(1<<subject)))
+  }
+  requireThat(rows(s.plans,8,3) && new Set(s.plans.map(r=>r[0])).size===s.plans.length)
+  for (const [d,a,mode] of s.plans) {
+    requireThat(integer(d,day,day+7) && who(a) && (d-1)%28===a*3%28 && integer(mode,1,2))
+  }
+  requireThat(rows(s.letters,24,5))
+  for (const [d,a,k,sent,read] of s.letters) {
+    requireThat(integer(d,1,day) && who(a) && integer(k,0,3) && integer(read,0,1))
+    requireThat(k===3 ? sent===d : (sent===0 && !read) || (integer(sent,d,day) && (!read || sent<day)))
+  }
+  const b=save.friendship
+  requireThat(rows(s.stories,7,7) && new Set(s.stories.map(r=>r[0])).size===s.stories.length)
+  for (const [a,c,start,dates,last,engaged,tenant] of s.stories) {
+    requireThat(b.bonds?.some(r=>r[0]===a && r[1]===c && r[3]===start))
+    requireThat(dates===0 ? last===0 : integer(last,start,day) && integer(dates,1,last-start+1))
+    requireThat(!engaged || (dates>=2 && integer(engaged,start+1,last)))
+    if (tenant===-1) continue
+    requireThat(engaged || b.weddings?.some(([x,y])=>(x===a && y===c) || (x===c && y===a)))
+    requireThat([a,c].includes(tenant) && residents.has(tenant) && !residents.has(tenant===a ? c : a))
+  }
+}
+
 export function inspect(save) {
   requireThat(record(save) && save.format === 1)
   const {home:h, planet:p, town:t, world:w, travellers:f, friendship:b} = save
@@ -592,6 +629,7 @@ export function inspect(save) {
   const [levels,units]=commerce(save,sites,count)
   village(save,count)
   validateNeighborhood(save,count)
+  validateCircle(save,count,residents)
   const grades=w.grades ?? []
   requireThat(Array.isArray(grades) && grades.length<=plots.length)
   const upgraded=new Set()

@@ -144,6 +144,8 @@ func progress(g,i,trip,age):
 				g.household.note({"data":g.household.state(r[j])},g,"把"+GIFTS[z]+"摆上收藏架")
 		cards.push_front([g.day,trip.start,z,r[0],r[1],r[4],r[5],false])
 		if cards.size()>LIMIT: cards.pop_back()
+		g.social.post(g,g.social.TRIP,r[0],r[1],z,r[4])
+		g.social.wishes(g)
 		var msg=People.NAMES[r[0]]+"和"+People.NAMES[r[1]]+"寄来了旅行明信片"
 		g.town.log_entry(g.day,msg)
 		if g.ui: g.ui.notify(msg)

@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var nature=preload("res://game/ecology.gd").new()
+var social=preload("res://game/circle.gd").new()
 var journey=preload("res://game/journey.gd").new()
 var city=preload("res://game/city.gd").new()
 var trains=preload("res://game/rail_service.gd").new()
@@ -125,7 +126,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -223,6 +224,7 @@ func _ready():
 	town.money.village.bind_hotels(self)
 	friends.restore(cfg)
 	ties.restore(cfg)
+	social.restore(self,cfg)
 	household.restore(cfg)
 	household.sync(self)
 	commute.restore(self,cfg)
@@ -232,6 +234,7 @@ func _ready():
 	trains.restore(self,cfg)
 	city.restore(self,cfg)
 	journey.restore(self,cfg)
+	if not cfg.has_section("circle"): social.import_album(self)
 	nature.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
@@ -332,7 +335,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/journey_ui.gd")
+const HUD=preload("res://game/circle_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -446,6 +449,9 @@ func _input(e):
 			elif e.button_index==MOUSE_BUTTON_LEFT:
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
+		return
+	if ui.panel=="朋友圈":
+		ui.circle_input(e)
 		return
 	if ui.panel=="旅行手帐":
 		ui.journey_input(e)
@@ -770,6 +776,7 @@ func advance_clock(hours):
 		if floor(hour)>floor(before):
 			if hour in [8.,14.] and town.money.morning(self,false,true,int(hour==14.)): settled=true
 			if city.hourly(self): settled=true
+			if social.hourly(self): settled=true
 			village.hourly(self,int(hour))
 			var paid=town.money.shop(self,int(hour),commute.trips)
 			if paid>0:
@@ -843,6 +850,7 @@ func save():
 	if trains.unlocked(self): trains.write(cfg)
 	city.write(cfg)
 	journey.write(self,cfg)
+	social.write(self,cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)
