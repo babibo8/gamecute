@@ -22,14 +22,17 @@ var follow_room=true
 func bar():
 	super.bar()
 	if g.visiting or g.building or watch_id>=0: return
+	draw_room_visits()
+	if compact: return
+	button("liveHome",26,474 if g.trains.unlocked(g) else 414,174,49,"住宅生活  ›",PINE,WHITE,19)
+
+func draw_room_visits():
 	for pet in g.pets:
 		if not pet is Original or pet.across_door<.56: continue
 		var i=Day.BASE+pet.idx
 		var point=g.camera.unproject_position(Vector3(5.,pet.position.y+1.94,-2.2))
 		if point.x>98 and point.x<1342 and point.y>135 and point.y<643:
 			button("mainVisit"+str(pet.idx),point.x-81,point.y-21,162,42,Day.TASK[g.daily.action(i)]+"  ›",PINE,WHITE,17)
-	if compact: return
-	button("liveHome",26,474 if g.trains.unlocked(g) else 414,174,49,"住宅生活  ›",PINE,WHITE,19)
 
 func draw_room():
 	super.draw_room()

@@ -6,6 +6,7 @@ const Spirit=preload("res://game/spirit.gd")
 const H=Room.HEIGHT
 const Town=preload("res://game/town.gd")
 var town=Town.new()
+var daybook=preload("res://game/daybook.gd").new()
 var galaxy=preload("res://game/galaxy.gd").new()
 var planet=preload("res://game/planet.gd").new()
 @onready var net=get_node("/root/StarNet")
@@ -128,6 +129,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
+	"--daybook-test":"daybook",
 	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community","--chapters-test":"chapters","--cedar-test":"cedar", "--loft-test":"loft","--valley-test":"valley","--hearth-test":"hearth",
 	"--park-test":"park",
 	"--wings-test":"wings",
@@ -250,6 +252,7 @@ func _ready():
 	daily.restore(self,cfg)
 	community.restore(self,cfg)
 	town.money.chapters.restore(self,cfg)
+	daybook.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
 	last_xp=planet.xp()
@@ -285,9 +288,13 @@ func _ready():
 				pet.furniture=item if item in [-1,Room.Plan.TABLE,Room.Plan.BLOOM] else -1
 			else: pet.direct(int(routine.y),routine.z)
 	setup()
-	# Existing saves and full-menu test tours keep their original layout.
+	# Keep the classic layout for recorded tours. Migrate the old layout
+	# preference only once so opting back into the full toolbar sticks.
+	ui.day_home=not visiting and (test.is_empty() or test=="daybook")
 	var first_run=not cfg.has_section("home") and (test.is_empty() or test in ["welcome","beacon"])
-	ui.configure_home(cfg.get_value("home","compact",first_run)==true and not visiting)
+	var simple=cfg.get_value("home","compact",first_run)==true
+	if ui.day_home and not cfg.has_section("daybook"): simple=true
+	ui.configure_home(simple and not visiting)
 	arrive()
 	frame(1.)
 	set_light()
@@ -368,7 +375,7 @@ func set_light():
 	env.glow_intensity=.36+.16*light.night
 	env.tonemap_exposure=.75+.045*light.night
 
-const HUD=preload("res://game/chapters_ui.gd")
+const HUD=preload("res://game/daybook_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -922,6 +929,7 @@ func save():
 	daily.write(self,cfg)
 	community.write(self,cfg)
 	town.money.chapters.write(self,cfg)
+	daybook.write(cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)

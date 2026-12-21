@@ -635,6 +635,13 @@ export function inspect(save) {
   }
   requireThat(integer(h.day,1,1000000) && range(h.hour,0,24) && integer(h.coins,0,1e12))
   requireThat(integer(h.floors,1,3) && integer(h.tenants,1,h.floors) && ints(h.themes,3,0,2))
+  if (save.daybook !== undefined) {
+    const d=save.daybook
+    requireThat(record(d) && integer(d.opened,0,h.day) && Array.isArray(d.moment))
+    const [date,who,activity]=d.moment
+    requireThat(d.moment.length===0 || (d.moment.length===3 && integer(date,1,h.day) &&
+      integer(who,0,14+h.tenants) && integer(activity,0,7)))
+  }
   requireThat(typeof p.name === 'string' && p.name.trim() && [...p.name].length <= 10 && !/[\p{C}]/u.test(p.name))
   requireThat(integer(p.skin,0,4) && integer(p.bonus,0,75*h.day) && record(p.totals))
   requireThat(Array.isArray(p.daily) && p.daily.length === 3 && p.date === h.day)

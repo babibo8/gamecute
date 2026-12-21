@@ -86,7 +86,7 @@ func visit_table():
 	g.reset_camera()
 	if not tea_busy(): g.invite_neighbor(0,false)
 	elif not g.speed: g.speed=1
-	notify("等大家在一楼坐好，点桌上的星星选灯罩。")
+	notify("等大家在一楼坐好，就能一起选灯罩啦。")
 
 func act(id):
 	if g.visiting or g.building or g.skipping():
@@ -155,7 +155,7 @@ func act(id):
 			b.choose(g,1 if id=="chooseAmber" else 2)
 			g.chimes.ding([659,784,988])
 			panel=""
-			notify("灯罩做好啦！点「主线」请星眠找找方向。")
+			notify("灯罩做好啦！去请星眠找找方向吧。")
 		"storyGo":
 			match k:
 				Story.DOOR,Story.CHART:

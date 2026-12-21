@@ -134,13 +134,16 @@ func _process(dt):
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hand else Input.CURSOR_ARROW)
 	queue_redraw()
 
+func show_guest_bubble():
+	return true
+
 func _draw():
 	buttons.clear()
 	if snow and panel=="": Climate.particles(self,0,0,1440,810,118,true)
 	if immersive: return
 	if panel=="":
 		bar()
-		if g.guest:
+		if g.guest and show_guest_bubble():
 			var p=g.screen(g.guest,2.41)
 			if p.y>134 and p.y<720 and p.x>0 and p.x<1440:
 				var x=clampf(p.x-111,16,1200)

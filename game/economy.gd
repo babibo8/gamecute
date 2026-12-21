@@ -210,38 +210,45 @@ func shop(g,hour,on_road={}):
 		if not best: continue
 		var store=best[0]
 		var trade=best[1]
-		var item=store.menu(trade)
-		last_item[who]=item
-		if item==5:
-			chairs[who]=1+who%3
-			if "community" in g: g.community.mail(g,who,g.community.CHAIR)
-			if resident:
-				var row=resident.block[resident.level]
-				Map.Flats.install_chair(row)
-				resident.spots=Map.Flats.furniture(row)
-		returns[who]=[store.branch_id,trade,item]
-		var price=store.sales(trade,1)
-		var cost=store.consume(trade,1)
-		store.sold[trade]+=1
-		store.local_units[trade]+=1
-		store.local_sales[trade]+=price
-		store.team.record(trade,g.day,Pay.SALES,price)
-		store.team.record(trade,g.day,Pay.COST,cost)
-		store.team.record(trade,g.day,Pay.UNITS,1)
-		spent[who]+=price
-		last_day[who]=g.day
-		payout+=price-cost
-		var title=store.title(trade)
-		record(g.day,who,title,-price)
-		var msg="在%s买了%s  −%d"%[title,store.GOODS[item],price]
-		g.town.log_entry(g.day,Pay.PEOPLE.NAMES[who]+"消费  +%d"%(price-cost))
-		if needs:
-			if item in [0,4]: needs.full=minf(100.,needs.full+(35. if item==4 else 22.))
-			if item==3: needs.energy=minf(100.,needs.energy+24.)
-			needs.mood=minf(100.,needs.mood+12.)
-			g.household.note({"data":needs},g,msg)
-		g.ui.notify(Pay.PEOPLE.NAMES[who]+msg)
+		payout+=purchase(g,who,store,trade)
 	return payout
+
+# Both automatic shopping and a landlord serving at the counter use the
+# same ledger. The caller checks availability and credits the net once.
+func purchase(g,who,store,trade):
+	var resident=g.household.tenants.get(who)
+	var needs=g.household.progress.get(who)
+	var item=store.menu(trade)
+	last_item[who]=item
+	if item==5:
+		chairs[who]=1+who%3
+		if "community" in g: g.community.mail(g,who,g.community.CHAIR)
+		if resident:
+			var row=resident.block[resident.level]
+			Map.Flats.install_chair(row)
+			resident.spots=Map.Flats.furniture(row)
+	returns[who]=[store.branch_id,trade,item]
+	var price=store.sales(trade,1)
+	var cost=store.consume(trade,1)
+	store.sold[trade]+=1
+	store.local_units[trade]+=1
+	store.local_sales[trade]+=price
+	store.team.record(trade,g.day,Pay.SALES,price)
+	store.team.record(trade,g.day,Pay.COST,cost)
+	store.team.record(trade,g.day,Pay.UNITS,1)
+	spent[who]+=price
+	last_day[who]=g.day
+	var title=store.title(trade)
+	record(g.day,who,title,-price)
+	var msg="在%s买了%s  −%d"%[title,store.GOODS[item],price]
+	g.town.log_entry(g.day,Pay.PEOPLE.NAMES[who]+"消费  +%d"%(price-cost))
+	if needs:
+		if item in [0,4]: needs.full=minf(100.,needs.full+(35. if item==4 else 22.))
+		if item==3: needs.energy=minf(100.,needs.energy+24.)
+		needs.mood=minf(100.,needs.mood+12.)
+		g.household.note({"data":needs},g,msg)
+	g.ui.notify(Pay.PEOPLE.NAMES[who]+msg)
+	return price-cost
 
 # Optional morning shift. Never replace an active worker or settle an
 # outstanding manual order on behalf of the player.

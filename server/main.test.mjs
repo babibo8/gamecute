@@ -17,6 +17,19 @@ const save = {
   travellers:{location:Array(9).fill(0),affection:Array(9).fill(0)},friendship:{pairs:{}},
   rooms:{0:Array(11).fill([0,0])},lights:{0:true},needs:{0:z},routine:{0:z},payroll:{},leases:{}
 }
+test('daily invitations remain private and accept legacy planets',()=>{
+  const state=structuredClone(save)
+  const before=inspect(state)
+  for(const moment of [[],[1,15,6],[1,1,2]]){
+    state.daybook={moment,opened:0}
+    assert.deepEqual(inspect(state),before)
+  }
+  for(const moment of [[2,0,6],[1,16,0],[1,1,-1],[1,3,8],['1',0,5],null]){
+    state.daybook={moment,opened:0}
+    assert.throws(()=>inspect(state),/invalid_save/)
+  }
+})
+
 const patch = (rev,state=save)=>({rev,state,stamp:randomBytes(16).toString('hex')})
 test('accounts, CAS, rank, friendship, visits, restart and logout',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'gamecute-'))
