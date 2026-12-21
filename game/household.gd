@@ -262,7 +262,21 @@ func partner(p,g):
 	var ids=[]
 	for q in tenants.values():
 		if not g.community.attending(g,q.id) and not g.daily.action(q.id) and q.id!=p.id and q.level!=p.level and is_same(p.block,q.block) and not q.busy and not q.away and q.goal not in [NAP,HOBBY]: ids.append(q.id)
-	return g.ties.partner(p.id,ids,g.day)
+	# A friend who is asleep, exhausted or already in a scheduled event
+	# cannot accept. Try another neighbour instead of dropping the visit.
+	var best=-1
+	var highest=-INF
+	for id in ids:
+		var q=tenants[id]
+		if night(q,g.hour) or q.data.energy<20.: continue
+		var history=g.ties.pairs.get(g.ties.key(p.id,id),[0,0])
+		var score=float(100-g.daily.company[id])+mini(history[0],5)*5
+		if history[1]==g.day: score-=120.
+		if Trait.KIND[p.id]==Trait.KIND[id]: score+=15.
+		if score>highest:
+			highest=score
+			best=id
+	return best
 
 func invite(id,g,automatic=false):
 	if g.visiting or not tenants.has(id) or g.community.attending(g,id) or g.daily.action(id): return false
@@ -274,7 +288,10 @@ func invite(id,g,automatic=false):
 	if automatic and Trait.KIND[id]==Trait.SHY and g.ties.level(id,guest_id)==0: return false
 	if night(guest,g.hour) or (automatic and guest.data.visited==g.day): return false
 	var table=clampf(host.spots[Plan.TABLE].x,-3.7,3.7)
-	meetings.append({"a":host,"b":guest,"stage":0,"time":0.,"seat":table+1.55})
+	var topic=0
+	if minf(host.data.full,guest.data.full)<59 or Trait.FOODIE in [Trait.KIND[id],Trait.KIND[guest_id]]: topic=1
+	elif g.town.money.village.weather(g.day) in [4,7] or Trait.DREAMER in [Trait.KIND[id],Trait.KIND[guest_id]]: topic=2
+	meetings.append({"a":host,"b":guest,"stage":0,"time":0.,"seat":table+1.55,"topic":topic})
 	host.busy=true
 	guest.busy=true
 	direct(host,TEA,18.,table-1.55)
@@ -318,8 +335,11 @@ func meeting(pair,g,dt):
 				for p in [host,guest]:
 					p.data.mood=minf(100.,p.data.mood+14.)
 					p.data.visited=g.day
-				note(host,g,"请"+Family.NAMES[guest.id]+"来喝茶")
-				note(guest,g,"和"+Family.NAMES[host.id]+"一起读绘本")
+					if pair.topic==1: p.data.full=minf(100.,p.data.full+9.)
+				g.daily.socialized(host.id,guest.id)
+				var what=["分享热奶和绘本","分着吃了刚出炉的饼干","一起翻看旅行图册"][pair.topic]
+				note(host,g,"和"+Family.NAMES[guest.id]+what)
+				note(guest,g,"和"+Family.NAMES[host.id]+what)
 				if g.ties.remember(host.id,guest.id,g.day,3):
 					g.planet.mark("friend")
 					if g.ui.in_apartment(): g.ui.notify(Family.NAMES[host.id]+"和"+Family.NAMES[guest.id]+"   ·   友情 +1")
@@ -439,14 +459,14 @@ func pose(p):
 			var local=pair.time-(.67 if p.id==pair.b.id else 0.)
 			if local<0.: break
 			if local<1.2: return [Cast.cycle(who,"cheer",local/1.2),false,0.]
-			if local<4.6: return [Cast.cycle(who,"sip",(local-1.2)/3.4),false,0.]
+			if local<4.6: return [Cast.cycle(who,"taste" if pair.topic==1 else "sip",(local-1.2)/3.4),false,0.]
 			return [Cast.cycle(who,"book",(local-4.6)/4.7),false,0.]
 	return [Cast.resting(who,p.clock),false,0.]
 
 func speech(p):
 	for pair in meetings:
 		if pair.stage!=2: continue
-		if pair.a.id==p.id and pair.time>1. and pair.time<3.5: return "给你留了一杯热奶。"
-		if pair.b.id==p.id and pair.time>3.65 and pair.time<6.4: return "我带了新绘本！"
-		if pair.a.id==p.id and pair.time>7. and pair.time<9.8: return "我们一起看吧。"
+		if pair.a.id==p.id and pair.time>1. and pair.time<3.5: return ["给你留了一杯热奶。","闻到饼干香了吗？","上次旅行的照片洗好啦！"][pair.topic]
+		if pair.b.id==p.id and pair.time>3.65 and pair.time<6.4: return ["我带了新绘本！","留一半给你呀。","这张拍到流星了！"][pair.topic]
+		if pair.a.id==p.id and pair.time>7. and pair.time<9.8: return ["我们一起看吧。","下次试试书里的食谱！","我们再一起去吧。"][pair.topic]
 	return ""

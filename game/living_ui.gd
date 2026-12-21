@@ -21,7 +21,14 @@ var follow_room=true
 
 func bar():
 	super.bar()
-	if g.visiting or g.building or watch_id>=0 or compact: return
+	if g.visiting or g.building or watch_id>=0: return
+	for pet in g.pets:
+		if not pet is Original or pet.across_door<.56: continue
+		var i=Day.BASE+pet.idx
+		var point=g.camera.unproject_position(Vector3(5.,pet.position.y+1.94,-2.2))
+		if point.x>98 and point.x<1342 and point.y>135 and point.y<643:
+			button("mainVisit"+str(pet.idx),point.x-81,point.y-21,162,42,Day.TASK[g.daily.action(i)]+"  ›",PINE,WHITE,17)
+	if compact: return
 	button("liveHome",26,474 if g.trains.unlocked(g) else 414,174,49,"住宅生活  ›",PINE,WHITE,19)
 
 func draw_room():
@@ -321,6 +328,40 @@ func occlude(area,tint):
 	var tex=room_view()
 	draw_texture_rect_region(tex,area,Rect2(area.position*tex.get_size()/Vector2(1440,613),area.size*tex.get_size()/Vector2(1440,613)),tint)
 
+func bed_elapsed(i,k,u):
+	var duration=Day.MINUTES[k]*22./60.
+	if k!=Day.BED: return u*duration
+	var start=g.daily.tasks[i][1]
+	var h=posmod(start,1440)/60.
+	var bedtime=Life.BEDTIME[i] if i<Day.BASE else 22.
+	var wake=Life.WAKE[i] if i<Day.BASE else 7.
+	if h<wake or h>=bedtime:
+		return (fposmod(h-bedtime,24.)*22.)+u*duration
+	return u*duration
+
+func cross_room(i,start,finish,u,size,duration):
+	var phase=Crew.stride_sample(u)
+	var base=start.lerp(finish,phase.x)
+	var left=finish.x<start.x
+	var n=roundi(phase.y*4.)
+	var length=start.distance_to(finish)
+	shadow_at(base,size*.26)
+	if i<Day.BASE:
+		var flight=FRIENDS.HOME[i]!=0
+		var clip="turn" if phase.y<1. else "move"
+		var index=n if clip=="turn" else Crew.step_index(i,phase.x,length,size,duration)
+		var offset=Crew.turn_shift(i,n)*size
+		var pos=base+Vector2(offset if left else -offset,(.5-Crew.FEET[i])*size)
+		if flight: pos.y-=14.+5.*sin(house_time*2.+i)
+		paint_actor(Crew.frame(i,clip,index),pos,size,left)
+	else:
+		var clip=("face_l" if left else "face_r") if phase.y<1. else ("left" if left else "right")
+		var cycles=maxi(1,roundi(length*Original.HEIGHT*Original.ROOM_SCALE/(Original.STRIDE*size)))
+		var index=n if phase.y<1. else posmod(roundi(phase.x*cycles*16.),16)
+		var tex=Original.sequence(i-Day.BASE,clip)[index]
+		var dims=Vector2(float(tex.get_width())/tex.get_height(),1.)*size
+		draw_texture_rect(tex,Rect2(base-dims*Vector2(.5,.937),dims),false)
+
 func home_actor(i,k,tint):
 	var d=g.daily
 	var t=house_time
@@ -335,12 +376,9 @@ func home_actor(i,k,tint):
 		var phase=fposmod(t*(Crew.TEMPO[i] if i<Day.BASE else 1.)+i*.71,22.)
 		var back=phase>=11.
 		var leg=fposmod(phase,11.)
-		var u_walk=smoothstep(0.,3.35,leg)
-		var stride=maxf(.25,Crew.STRIDE[i]) if i<Day.BASE else Original.STRIDE/Original.HEIGHT
-		var cycles=maxi(1,roundi(331./(stride*318.)))
-		x=lerpf(542.,873.,1.-u_walk if back else u_walk)
+		x=542. if back else 873.
 		if leg<3.35:
-			room_sprite(i,Vector2(x,532),318.,"move",u_walk*cycles,back)
+			cross_room(i,Vector2(1415.-x,532),Vector2(x,532),leg/3.35,318.,3.35)
 			return
 		if back and leg>4.2: clip="book"
 	if home_area==1:
@@ -355,7 +393,19 @@ func home_actor(i,k,tint):
 		x=268. if together else 328.
 		var cedar=cedar_home()
 		if cedar: x=114. if together else 164.
-		room_sprite(i,Vector2(x,320),196. if together else 226.,"nap",t*.33,false,false)
+		# A night may span several consecutive sleep records. Do not climb
+		# out of bed on every renewal. Only animate the initial approach.
+		var sleep_time=bed_elapsed(i,k,u)
+		if sleep_time<2.5:
+			cross_room(i,Vector2(693,532),Vector2(x+164.,532),sleep_time/2.5,318.,2.5)
+			return
+		var tuck=smoothstep(2.5,3.46,sleep_time)
+		var anchor=Vector2(x+164.,532).lerp(Vector2(x,320),tuck)-Vector2(0,52.*sin(tuck*PI))
+		var height=lerpf(318.,196. if together else 226.,tuck)
+		if tuck<.68:
+			room_sprite(i,anchor,height,"idle",t*.4,false,tuck<.12)
+			return
+		room_sprite(i,anchor,height,"nap",t*.33,false,false)
 		if together: room_sprite(mate,Vector2(232 if cedar else 402,320),191.,"nap",t*.3,true,false)
 		occlude(Rect2(0,265,342,130) if cedar else Rect2(145,264,367,123),tint)
 		for n in 3:
@@ -374,7 +424,15 @@ func home_actor(i,k,tint):
 			dot(p.x,p.y,r,Color(.9,.99,1.,(.27 if n%4==1 else .8)*(1.-f*.57)))
 			draw_arc(p,r,3.4,4.9,10,Color(1.,1.,1.,.78),1.6,true)
 		return
-	elif k==Day.SWEEP: x=510.+sin(t*.62)*186.
+	elif k==Day.SWEEP:
+		var work=fposmod(u*2.,1.)
+		var side=u>=.5
+		var near=829. if side else 437.
+		x=1266.-near
+		if work<.6:
+			cross_room(i,Vector2(near,532),Vector2(x,532),work/.6,318.,1.98)
+			return
+		clip="link"
 	elif k==Day.TEA: clip="sip"
 	elif k==Day.WATER:
 		x=1002.
@@ -384,13 +442,21 @@ func home_actor(i,k,tint):
 	if together and k in [Day.IDLE,Day.TEA,Day.PLAY,Day.READ]:
 		x=584.
 		room_sprite(mate,Vector2(861,533),304.,clip if k else "book",t*.38,true)
-	if k:
-		var approach=smoothstep(0.,.14,u) if k!=Day.DISH else 1.
-		if k==Day.COOK: approach=smoothstep(.23,.36,u) if u>=.23 else 1.
-		if approach<1.:
+	if k and k not in [Day.SWEEP,Day.DISH]:
+		var start_time=.23 if k==Day.COOK else 0.
+		var duration=Day.MINUTES[k]*22./60.
+		var walk=minf(2.,duration*.19)
+		var spent=(u-start_time)*duration
+		if spent>=0. and spent<walk:
 			var start=466. if k==Day.COOK else maxf(x-240.,175.)
-			var steps=roundi(absf(x-start)/96.)
-			room_sprite(i,Vector2(lerpf(start,x,approach),531),311.,"move",approach*steps)
+			cross_room(i,Vector2(start,532),Vector2(x,532),spent/walk,318.,walk)
+			return
+		if k==Day.COOK and spent>=walk:
+			var progress=(spent-walk)/(duration*.77-walk)
+			var phase=progress*3.
+			clip=["knead","stir","taste"][mini(2,int(phase))]
+			room_sprite(i,Vector2(x,532),318.,clip,fposmod(phase,1.))
+			if i>=Day.BASE: chore(2,Vector2(x,553),113.)
 			return
 	room_sprite(i,Vector2(x,532),318.,clip,t/tempo)
 	match k:
@@ -408,10 +474,6 @@ func home_actor(i,k,tint):
 				var c=Vector2(x+49.*sin(n*2.5+f*.41),471.-56.*f)
 				draw_arc(c,3.+n%6,0.,TAU,16,Color(.85,1.,1.,.74*(1.-f)),1.7,true)
 				dot(c.x-2.,c.y-2.,1.4,Color(1.,1.,1.,1.-f))
-		Day.COOK:
-			if u>=.36 and i>=Day.BASE: chore(2,Vector2(x,553),113.)
-			elif clip=="knead":
-				for side in [-1,1]: line(x+side*60,499,x+side*65,538,Color("9e5b33"),13.)
 		Day.WATER:
 			var tilt=.32+.16*sin(t*2.)
 			var tip=Vector2(x-102,468)

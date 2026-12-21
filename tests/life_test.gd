@@ -4,7 +4,8 @@ func jump(seconds):
 	ui.tick+=seconds
 	ui.social_step(seconds)
 	ui.queue_redraw()
-	await RenderingServer.frame_post_draw
+	if DisplayServer.get_name()=="headless": await g.get_tree().process_frame
+	else: await RenderingServer.frame_post_draw
 
 func press(id):
 	check(ui.buttons.has(id),"missing "+id)
@@ -13,6 +14,7 @@ func press(id):
 		await jump(.017)
 
 func snap(tag):
+	if DisplayServer.get_name()=="headless": return
 	var shot=g.get_viewport().get_texture().get_image()
 	shot.save_png("res://.tools/life_"+tag+".png")
 

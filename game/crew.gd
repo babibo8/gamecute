@@ -77,6 +77,16 @@ static func counter_pose(i,time):
 static func turn_shift(i,index):
 	return PIVOT_X[i]*(.5-.5*cos(PI*index/(COUNTS.turn-1.)))
 
+# The first and last portions are for the five authored turn frames.
+# Between them the feet accelerate and brake, with a constant middle pace.
+static func stride_sample(u,turn=.1):
+	var f=clampf(u,0.,1.)
+	var t=clampf((f-turn)/(1.-2.*turn),0.,1.)
+	var edge=minf(t,1.-t)
+	var dist=(edge*edge/.32 if edge<.16 else edge-.08)/.84
+	var angle=clampf(minf(f,1.-f)/turn,0.,1.)
+	return Vector2(dist if t<.5 else 1.-dist,angle)
+
 static func step_index(i,progress,length_px,size,duration):
 	# Complete an integer number of strokes, meeting the same turning pose.
 	var cycles=roundi(length_px/(size*STRIDE[i])) if People.HOME[i]==0 else roundi(duration*TEMPO[i]*1.19)

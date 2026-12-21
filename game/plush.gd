@@ -48,6 +48,19 @@ var previous=0
 var floor_index=0
 var social_clip=""
 var social_x=0.
+var across_door=0.
+
+# Walk to the adjoining room before disappearing from the cutaway. A job
+# change, cancellation or interruption must also release the doorway.
+func home_duty(active):
+	if active and social_clip=="":
+		direct(0)
+		social_clip="house"
+		social_x=5.21
+	if not active and social_clip=="house":
+		social_clip=""
+		awake=0.
+		timer=1.2
 var appear=1.
 var drip=[]
 var seated=0.
@@ -106,6 +119,7 @@ func at_seat():
 	return absf(social_x-position.x)<.005 and turning==0. and rest==0.
 
 func activity_label():
+	if social_clip=="house": return "在隔壁忙碌" if across_door>.5 else "去隔壁房间"
 	if social_clip=="outing": return "去逛店" if visible else "逛店中"
 	if social_clip!="": return "串门中"
 	if goal==5 and furniture==Plan.TABLE: return "观星"
@@ -152,7 +166,11 @@ func place(dt):
 	ground.scale=Vector3.ONE*ROOM_SCALE*(1.-.24*arch)
 	light_level=lerpf(light_level,(1. if visitor or get_parent().rooms[floor_index].lit else .71),minf(dt*6.,1.))
 	appear=minf(1.,appear+dt*3.)
-	image.modulate=Color(.93,.953,1.).lerp(Color.WHITE,light_level)*Color(light_level,light_level,light_level,appear)
+	across_door=move_toward(across_door,1. if social_clip=="house" and at_seat() else 0.,dt*3.2)
+	var inside=1.-smoothstep(0.,1.,across_door)
+	pivot.position.z-=across_door*2.84
+	ground.visible=ground.visible and inside>.45
+	image.modulate=Color(.93,.953,1.).lerp(Color.WHITE,light_level)*Color(light_level,light_level,light_level,appear*inside)
 	for i in drip.size():
 		var t=fmod(phase*2.8+float(i)/drip.size(),1.)
 		drip[i].visible=played=="water" and frame_index>=6
@@ -233,7 +251,7 @@ func motion(dt,hour,hours):
 		if turning<TURN:
 			play_frame("face_l" if direction<0 else "face_r",roundi(4.*turning/TURN))
 		else:
-			var desired=minf(2.06,sqrt(18.*absf(dx)))
+			var desired=minf([1.93,2.18,1.87][idx],sqrt(18.*absf(dx)))
 			pace=move_toward(pace,desired,dt*9.)
 			var travel=minf(absf(dx),dt*pace)
 			distance+=travel

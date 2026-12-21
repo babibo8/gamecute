@@ -50,6 +50,40 @@ func run(home):
 	g.rooms[0].climate(1)
 	check(g.rooms[0].gable.region_rect==Loft.CROWN[0],"winter roof")
 	await snap("loft")
+	await check_life()
 	if FileAccess.file_exists(g.save_path): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("LOFT TEST failures=",issues)
 	g.get_tree().quit(issues)
+
+func check_life():
+	var last=0.
+	for k in 101:
+		var motion=ui.Crew.stride_sample(k*.01)
+		check(motion.x>=last and motion.x<=1.,"no sliding backwards")
+		if k<10 or k>90: check(is_equal_approx(motion.x,0. if k<10 else 1.),"feet anchored through turn")
+		last=motion.x
+	g.coins=2000
+	var d=g.daily
+	check(d.upgrade(g,15,1) and d.begin(g,15,d.COOK),"start cooking")
+	var actor=g.pets[0]
+	for k in 80: g.advance(.002)
+	check(actor.across_door>.95 and actor.action==0 and actor.position.x>5.,"walk through door")
+	ui.home_open(15)
+	await snap("loft_cook")
+	for k in 9:
+		g.hour+=.025
+		await g.get_tree().process_frame
+	d.tasks[15]=[]
+	g.advance(.02)
+	check(actor.across_door==0. and actor.social_clip=="","free on return")
+	check(d.begin(g,15,d.SWEEP),"start cleaning")
+	await snap("loft_sweep")
+	d.tasks[15]=[]
+	g.hour=22.
+	check(d.begin(g,15,d.BED),"start bedtime")
+	await snap("loft_sleep")
+	g.hour=22.15
+	await snap("loft_tuck")
+	g.hour=22.99
+	d.settle(g)
+	check(ui.bed_elapsed(15,d.BED,.02)>4.,"do not replay climb overnight")

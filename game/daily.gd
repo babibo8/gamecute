@@ -129,7 +129,7 @@ func finish(g,i,k):
 		COOK:
 			boost(g,i,48,0,8)
 			var mate=partner(g,i)
-			if mate>=0 and not occupied(g,mate):
+			if mate>=0 and not occupied(g,mate) and action(mate) in [IDLE,TEA]:
 				boost(g,mate,32,0,8)
 				company[mate]=mini(100,company[mate]+20)
 				company[i]=mini(100,company[i]+20)
@@ -147,7 +147,7 @@ func finish(g,i,k):
 			if k==PLAY: g.town.money.chapters.finish_story(g,i)
 			if k==PLAY and child>=0: g.nature.tend(g,child,i)
 			var mate=partner(g,i)
-			if mate>=0 and not occupied(g,mate):
+			if mate>=0 and not occupied(g,mate) and action(mate) in [IDLE,k]:
 				company[mate]=mini(100,company[mate]+32)
 				g.estate.remember(g,i,mate,"一起"+TASK[k])
 		WATER: boost(g,i,0,0,17)
@@ -182,7 +182,7 @@ func choose(g,i,h):
 	if level<0: return IDLE
 	var early=House.WAKE[i] if i<BASE else 7.
 	var night=House.BEDTIME[i] if i<BASE else 22.
-	var nature=Trait.KIND[i] if i<BASE else i-BASE
+	var nature=Trait.KIND[i] if i<BASE else [Trait.FOODIE,Trait.LIVELY,Trait.DREAMER][i-BASE]
 	if h<early or h>=night:
 		if h==3 and (g.day+i)%12==0 and v[2]<60.: return DREAM
 		return BED
@@ -197,6 +197,16 @@ func choose(g,i,h):
 	if level==4 and h==10 and g.town.money.village.weather(g.day) not in [4,7]: return WATER
 	if level>=2 and company[i]<43 and h>=14: return TEA
 	if nature==Trait.DREAMER and h==20: return READ
+	# Quiet hours between appointments. Act on a partner's needs, too.
+	var mate=partner(g,i)
+	if mate>=0 and not occupied(g,mate) and not action(mate):
+		if level and vitals(g,mate)[0]<48. and v[1]>45.: return COOK
+		if level>=2 and h>=14 and company[mate]<36: return TEA
+	if h in [11,15,19] and v[1]>38. and (g.day+i+h)%3==0:
+		if nature==Trait.FOODIE and level and v[0]<72: return COOK
+		if nature==Trait.TIDY and clean[i]<89: return SWEEP
+		if nature==Trait.LIVELY and level>=2 and company[i]<70: return TEA
+		if nature==Trait.SHY or g.town.money.village.weather(g.day) in [4,7]: return READ
 	if h==15 and g.town.money.village.weather(g.day) in [4,7]: return READ
 	return IDLE
 

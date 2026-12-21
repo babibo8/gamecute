@@ -375,7 +375,7 @@ func outside(p):
 
 func resident_at(v):
 	for pet in pets:
-		if not pet.visible: continue
+		if not pet.visible or (pet is Plush and pet.across_door>.5): continue
 		var y=v.y-(pet.position.y-.062)
 		if y<0. or y>=3.52*Plush.ROOM_SCALE+.44*pet.rest: continue
 		var center=pet.position.x-.59*pet.rest
@@ -570,6 +570,9 @@ func click_world(p):
 		ui.act("招租申请")
 	elif id=="pet": interact(resident_at(space(p)),0)
 	elif id=="door":
+		if pets[i] is Plush and pets[i].social_clip=="house":
+			ui.home_open(i+daily.BASE)
+			return
 		ui.selected=i
 		ui.panel=Spirit.NAMES[i]
 	elif id=="light": switch_lamp(i)
@@ -845,6 +848,9 @@ func advance(hours):
 		pet.look=(ui.pointer-p)*Vector2(1,-1)/310.
 		pet.look=pet.look.limit_length(1.)
 		var id=daily.BASE+pet.idx
+		if pet is Plush:
+			var task=daily.action(id)
+			pet.home_duty(task!=0 and not daily.in_bed(id) and task!=daily.READ and not daily.occupied(self,id))
 		if pet is Plush and daily.action(id) and not daily.occupied(self,id):
 			var aim=2 if daily.in_bed(id) else 3 if daily.action(id)==daily.READ else -1
 			if aim>=0:
