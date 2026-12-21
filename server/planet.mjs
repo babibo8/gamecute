@@ -13,11 +13,65 @@ const record = v => v && typeof v === 'object' && !Array.isArray(v)
 const sum = a => a.reduce((x,y) => x+y, 0)
 const points = {floor:50, lease:45, wish:25, shop:40, sold:4, friend:12, travel:8, lift:40, design:20, care:10}
 
+// Return only the non-store portion of wallet spending. Neither passenger
+// manifests nor the operator's ledger belong to the public planet view.
+function validateTransit(save,count,working) {
+  const t=save.transit
+  if (t===undefined) return 0
+  const {day,hour}=save.home, now=Math.floor(hour*60)
+  requireThat(save.railway?.album>0 && record(t) && list(t.lines,3,record) && list(t.trips,3,record))
+  requireThat(ints(t.bought,count,0,day) && Array.isArray(t.history) && t.history.length<=36)
+  const note=v=>typeof v==='string' && v.length<=80
+  for (const r of t.history) {
+    requireThat(Array.isArray(r) && r.length===4 && integer(r[0],1,day) &&
+      integer(r[1],0,1439) && integer(r[2],0,2) && note(r[3]))
+  }
+  for (const row of [...(save.careers?.routes??[]),...(save.careers?.walks??[])]) working.add(row[0])
+  for (const p of save.world.plots) {
+    if (p[0]!==0 || !record(p[3])) continue
+    for (const a of p[3].guests) if (a.hosted) working.add(a.who)
+    for (const who of p[3].trip?.slice(0,2)??[]) working.add(who)
+  }
+  let built=0, income=0, riders=0
+  for (const [i,l] of t.lines.entries()) {
+    requireThat(typeof l.reverse==='boolean' && typeof l.freight==='boolean' && integer(l.level,0,3) &&
+      integer(l.frequency,0,3) && integer(l.fare,0,3) && integer(l.extra,0,day) && integer(l.last,0,day*1440+now))
+    const seats=l.level*2
+    requireThat(integer(l.runs,0,l.level?day*4:0) && integer(l.riders,0,seats*l.runs) &&
+      l.wages===5*l.runs && integer(l.goods,0,seats*l.runs) && integer(l.materials,0,1e12) &&
+      integer(l.income,0,10*l.riders))
+    if (l.level) built++
+    income+=l.income
+    riders+=l.riders
+    const trip=t.trips[i]
+    if (!Object.keys(trip).length) continue
+    const next=(i+1)%3
+    requireThat(l.runs && trip.origin===(l.reverse?next:i) && trip.to===(l.reverse?i:next))
+    requireThat(integer(trip.start,360,1259) && range(now-trip.start,0,179) && trip.arrived===(now-trip.start>=60))
+    const ids=trip.riders
+    requireThat(Array.isArray(ids) && ids.length<=Math.min(seats,l.riders) &&
+      ids.every(id=>t.bought[id]===day) && list(trip.visits,trip.arrived?ids.length:0,note))
+    for (const id of [...ids,trip.driver]) {
+      requireThat(integer(id,0,count-1) && !working.has(id))
+      working.add(id)
+    }
+    const cargo=trip.cargo
+    requireThat(Array.isArray(cargo) && (ids.length || cargo.length))
+    if (cargo.length) {
+      const [job,from,to,n]=cargo
+      requireThat(cargo.length===4 && integer(job,0,5) && integer(from,-1) && integer(to) &&
+        integer(n,1,seats) && (from>=0 || [0,0,2,2,1,1][job]===trip.origin))
+    }
+  }
+  requireThat(t.built===built && t.tickets===income && integer(t.meals,0,riders*30))
+  return t.tickets+t.meals
+}
+
 // Store IDs belong to the map. Shift details, wallets and receipts stay private.
 function commerce(save,sites,count) {
   const c=save.commerce
   if (c===undefined) {
-    requireThat(save.careers===undefined)
+    requireThat(save.careers===undefined && save.transit===undefined)
     return [0,0]
   }
   requireThat(record(c) && Array.isArray(c.branches) && c.branches.length<=sites.size)
@@ -87,7 +141,7 @@ function commerce(save,sites,count) {
     levels+=s.level
     units+=s.sold
   }
-  requireThat(purchases===sum(c.spent))
+  requireThat(purchases+validateTransit(save,count,working)===sum(c.spent))
   return [levels,units]
 }
 

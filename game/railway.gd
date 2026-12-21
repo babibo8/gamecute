@@ -167,7 +167,7 @@ func finish(g,route):
 	g.save()
 
 func dispatch(g):
-	if not ready(g) or stage!=RETURNED or paid>=g.day: return false
+	if not ready(g) or stage!=RETURNED or paid>=g.day or g.trains.built: return false
 	paid=g.day
 	var price=FARES[ending-1]
 	g.coins+=price

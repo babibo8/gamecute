@@ -43,7 +43,9 @@ func bar():
 	var r=g.railway
 	if not r.ready(g) or g.building or watch_id>=0: return
 	var title="第二卷 · 消失的海底列车"
-	if r.stage==Rail.RETURNED:
+	if r.stage==Rail.RETURNED and g.trains.built:
+		title="鲸歌号 · 通车来信"
+	elif r.stage==Rail.RETURNED:
 		title=Rail.ROUTES[r.ending-1]+(" · 今日可发车" if r.paid<g.day else " · 已发车")
 	var w=61 if r.folded else 301
 	var hot=target("railEnter",26,166,w,54)
@@ -312,13 +314,15 @@ func _draw():
 			draw_friends()
 			if pending_route:
 				var names=["送邻居们去赶集，每次收入 55 金币。","给主楼住户送信，每次收入 35 金币，心情 +12。","陪鲸群穿越夜海，每次收入 45 金币。"]
+				if g.trains.built: names=Rail.RESULT
 				rail_text("开通"+Rail.ROUTES[pending_route-1]+"？",names[pending_route-1],"确认后会记录本次结局。重玩第二卷可以选择其他航线。")
 				button("railCancel",958,668,158,56,"再想想",HONEY,INK)
 				button("railConfirm",1134,668,183,56,"确认通车",TEAL,WHITE)
 				return
-			rail_text("最后一页值班簿","广播传遍了每一座小站。雪团听见了姐姐的回音。" if r.answers[4]==2 else "星汐在海图上，给睡着的小鲸鱼画了一条回家的路。","选一条航线。每个游戏日可以手动发车一次，重玩保留已收集的结局。")
+			rail_text("最后一页值班簿","广播传遍了每一座小站。雪团听见了姐姐的回音。" if r.answers[4]==2 else "星汐在海图上，给睡着的小鲸鱼画了一条回家的路。","通车后恢复铁路局的自动班次，按实际客流结算。" if g.trains.built else "选一条航线。每个游戏日可以手动发车一次，重玩保留已收集的结局。")
 			for j in 3:
 				var label=["珍珠快线   +55 金币","潮汐邮局   +35 金币，心情 +12","鲸歌夜航   +45 金币"][j]
+				if g.trains.built: label=Rail.ROUTES[j]
 				if j==2 and r.warmth()<3: word(942,746,384,"鲸歌夜航  ·  需要 3 点共鸣",19,BROWN)
 				else: button("railRoute"+str(j+1),942,621+51*j,384,43,label,SEA if j==2 else TEAL,WHITE,18)
 		Rail.RETURNED: draw_ending(r)
@@ -556,7 +560,9 @@ func draw_ending(r):
 		else:
 			rect(x,724,197,40,16,HONEY)
 			word(x,744,197,"未收集",18,BROWN)
-	if r.paid<g.day:
+	if g.trains.built:
+		button("lineOpen",944,629,380,54,"铁路局  ·  班次与货运",TEAL,WHITE,19)
+	elif r.paid<g.day:
 		button("railPay",944,629,380,54,"发车   +%d 金币"%fare+extra,TEAL,WHITE,19)
 	else: word(944,656,380,"今日已发车，明天再来",20,TEAL)
 	button("railReplay",944,701,380,50,"重玩第二卷",HONEY,INK,19)

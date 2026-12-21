@@ -356,7 +356,7 @@ func career_card():
 	paint_actor(Crew.resting(who,tick),Vector2(383,276),217.)
 	word(196,394,375,g.household.PROFILE[who],18,BROWN)
 	word(196,438,375,"积蓄    %d 金币"%bank.balance(who),24,TEAL)
-	var rows=[["累计工资",bank.earned[who]],["日常购物",bank.spent[who]],["自付房租",bank.rent_paid[who]],["住房补贴",bank.aid[who]]]
+	var rows=[["累计工资",bank.earned[who]],["购物与出游",bank.spent[who]],["自付房租",bank.rent_paid[who]],["住房补贴",bank.aid[who]]]
 	for j in rows.size():
 		var y=488+39*j
 		word(224,y,185,rows[j][0],18,BROWN,HORIZONTAL_ALIGNMENT_LEFT)

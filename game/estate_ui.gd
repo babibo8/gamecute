@@ -395,6 +395,9 @@ func end_watch():
 	panel=""
 	g.reset_camera()
 
+func rail_watch(_route):
+	pass
+
 func watch_step():
 	if g.visiting or watch_id<0: return
 	if neighborhood().now(g)-watch_begin>=24.:
@@ -407,6 +410,7 @@ func watch_step():
 	var next="散步"
 	if g.commute.trips.has(watch_id): next="出行"
 	elif bank.village.trip_member(watch_id) and bank.village.meet.sat: next="聚餐"
+	elif g.trains.passenger_line(watch_id)>=0: next="火车旅行"
 	elif watch_id in bank.village.touring: next="结伴旅行"
 	elif bank.village.hotel_jobs.has(watch_id): next="酒店值班"
 	elif job: next="上班"
@@ -423,6 +427,9 @@ func watch_step():
 	release_suite()
 	tracker=-1
 	match next:
+		"火车旅行":
+			open_world()
+			rail_watch(g.trains.passenger_line(watch_id))
 		"酒店值班","结伴旅行":
 			for j in range(4,g.layout.plots.size()):
 				var hotel=g.layout.plots[j]

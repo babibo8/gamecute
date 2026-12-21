@@ -358,7 +358,7 @@ test('lantern progress is private and follows the household',()=>{
   }
 })
 
-test('railway saves stay private and validate progress, route and collected tickets',()=>{
+function railwaySave() {
   const s=structuredClone(save)
   s.home.tenants=s.home.floors=3
   s.planet.totals={floor:2,lease:2}
@@ -366,6 +366,11 @@ test('railway saves stay private and validate progress, route and collected tick
   s.beacon={shared:true,shade:1,stars:5,traveler:1,replies:[1,-1,-1],lit_day:1,folded:false}
   s.railway={stage:11,clues:7,echo:4,cargo:7,answers:[1,1,2,2,1],incidents:[1,5],melody:[2,0,1,0],
     turns:[0,0,0,0,0,0,0,0,0],ending:3,album:4,paid:1,folded:false}
+  return s
+}
+
+test('railway saves stay private and validate progress, route and collected tickets',()=>{
+  const s=railwaySave()
   assert.ok(!inspect(s).view.railway)
   assert.throws(()=>inspect({...s,beacon:undefined}))
   const vertical={...s.railway,answers:[1,2,2,2,1],pattern:1,pearl:true,turns:[0,0,0,2,0,2,0,0,0]}
@@ -377,4 +382,26 @@ test('railway saves stay private and validate progress, route and collected tick
     {incidents:[1,1]},{melody:[1,1,1,0]},{paid:2},{echo:0},{album:0},{cargo:3},{stage:12}]) {
     assert.throws(()=>inspect({...s,railway:{...s.railway,...patch}}))
   }
+})
+
+test('rail service balances travel spending and maintains a private, exclusive roster',()=>{
+  const s=railwaySave(), zeros=Array(9).fill(0)
+  s.payroll.worker=[-1,-1,-1]
+  s.commerce={earned:[80,5,...zeros.slice(2)],spent:[16,...zeros.slice(1)],last_day:zeros,
+    daily:[false,false,false],local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  const idle={level:0,reverse:false,freight:false,frequency:2,fare:2,extra:0,last:0,
+    runs:0,riders:0,goods:0,income:0,wages:0,materials:0}
+  const line={...idle,level:1,runs:1,wages:5,riders:1,income:6,extra:1}
+  const trip={origin:0,to:1,start:1030,riders:[0],driver:1,arrived:true,visits:['蜜团点了莓果松饼'],cargo:[]}
+  s.transit={lines:[line,idle,idle],trips:[trip,{},{}],bought:[1,...zeros.slice(1)],
+    built:1,tickets:6,meals:10,history:[[1,1090,0,'珍珠站']]}
+  assert.doesNotMatch(JSON.stringify(inspect(s).view),/transit|riders|driver|tickets|meals/)
+  for (const patch of [{driver:0},{origin:1},{arrived:false},{start:900},{cargo:[4,-1,2,2]},{visits:[]}]) {
+    assert.throws(()=>inspect({...s,transit:{...s.transit,trips:[{...trip,...patch},{},{}]}}),/invalid_save/)
+  }
+  for (const patch of [{bought:zeros},{tickets:8},{meals:9},{lines:[{...line,wages:2},idle,idle]}]) {
+    assert.throws(()=>inspect({...s,transit:{...s.transit,...patch}}),/invalid_save/)
+  }
+  assert.throws(()=>inspect({...s,commerce:undefined}),/invalid_save/)
+  assert.throws(()=>inspect({...s,payroll:{worker:[1,-1,-1]}}),/invalid_save/)
 })

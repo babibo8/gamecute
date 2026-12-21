@@ -465,7 +465,9 @@ func album():
 			paint_actor(pose if j==i else Crew.resting(j,tick),Vector2(x+50,y+51),110. if row==1 else 98.)
 			word(x,y+106,101,FRIENDS.NAMES[j],18)
 			var place=Layout.REGIONS[f.location[j]]
-			if j in g.town.money.village.touring: place="结伴旅行"
+			var route=g.trains.passenger_line(j)
+			if route>=0: place="列车值乘" if j==g.trains.trips[route].driver else "火车旅行"
+			elif j in g.town.money.village.touring: place="结伴旅行"
 			elif g.town.money.village.trip_member(j): place="在聚餐"
 			elif g.commute.trips.has(j): place="在路上"
 			elif g.town.money.busy(j): place="值班中"

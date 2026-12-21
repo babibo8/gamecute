@@ -66,7 +66,7 @@ static func decode(raw):
 				if not item is bool: return null
 			elif not Card.number(item,-1,1e12): return null
 	if not d.town.get("ledger") is Array: return null
-	for section in ["railway","beacon","lettings","ecology","estate","village","careers","commerce","household","using","journal","habits","payroll","town","leases","travellers","friendship","planet","automatic"]:
+	for section in ["transit","railway","beacon","lettings","ecology","estate","village","careers","commerce","household","using","journal","habits","payroll","town","leases","travellers","friendship","planet","automatic"]:
 		var data=d.get(section,{})
 		if not data is Dictionary: return null
 		for key in data:
