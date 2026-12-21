@@ -128,7 +128,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community","--chapters-test":"chapters","--cedar-test":"cedar", "--loft-test":"loft",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey","--circle-test":"circle","--living-test":"living","--community-test":"community","--chapters-test":"chapters","--cedar-test":"cedar", "--loft-test":"loft","--valley-test":"valley",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",

@@ -385,10 +385,7 @@ func home_actor(i,k,tint):
 		var open=k==Day.COOK and u<.23
 		chore(1 if open else 0,Vector2(250 if open else 185,534),328)
 		if open: x=466.
-		elif k==Day.COOK:
-			clip="knead" if u<.52 else "stir" if u<.80 else "taste"
-			tempo=1.95
-		else: clip="work"
+		elif k!=Day.COOK: clip="work"
 	elif k in [Day.BED,Day.LATE,Day.RECOVER]:
 		x=268. if together else 328.
 		var cedar=cedar_home()

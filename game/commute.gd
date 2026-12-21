@@ -6,7 +6,7 @@ const People=preload("res://game/travellers.gd")
 # endpoints and elapsed time belong in a save, never navigation resources.
 const Map=preload("res://game/layout.gd")
 const Crew=preload("res://game/crew.gd")
-const STEP=20.
+const STEP=Map.STEP
 const Trait=preload("res://game/temperament.gd")
 var trips={}
 var grids={}
@@ -40,6 +40,13 @@ func lattice(m,z):
 				box.size.y=42.
 			var lo=Vector2i((box.position/STEP).ceil())
 			grid.fill_solid_region(Rect2i(lo,Vector2i((box.end/STEP).floor())-lo+Vector2i.ONE))
+	var terrain=m.relief(z)
+	for id in terrain:
+		if not grid.is_in_boundsv(id): continue
+		match terrain[id]:
+			Map.STREAM: grid.set_point_solid(id)
+			Map.HILL: grid.set_point_weight_scale(id,grid.get_point_weight_scale(id)*1.65)
+			Map.BRIDGE: grid.set_point_weight_scale(id,1.)
 	grids[z]=grid
 	return grid
 

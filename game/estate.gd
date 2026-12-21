@@ -125,6 +125,7 @@ const PRICE=900
 func district(g,z):
 	var map=g.layout
 	var roads=AStar2D.new()
+	var terrain=map.relief(z)
 	var doors=[]
 	var homes=[]
 	var bins={}
@@ -138,20 +139,22 @@ func district(g,z):
 		if Map.building(p[0]):
 			doors.append(p[2]+Vector2(0,25))
 			levels+=map.grade(j)+Map.Hotel.level(p)
-		if not Map.road(p[0]): continue
-		var pt=p[2]-Vector2(0,14)
+		if not Map.road(p[0]) and p[0]!=Map.BRIDGE: continue
+		var pt=p[2]-Vector2(0,40 if p[0]==Map.BRIDGE else 14)
+		if terrain.get(Map.cell(pt))==Map.STREAM: continue
 		var cell=Vector2i((pt/64.).floor())
 		roads.add_point(j,pt)
 		for x in range(-1,2):
 			for y in range(-1,2):
 				for n in bins.get(cell+Vector2i(x,y),[]):
-					if pt.distance_to(roads.get_point_position(n))<=64.: roads.connect_points(j,n)
+					var other=roads.get_point_position(n)
+					if pt.distance_to(other)<=64. and Map.dry(terrain,pt,other): roads.connect_points(j,n)
 		if not bins.has(cell): bins[cell]=[]
 		bins[cell].append(j)
 	var addresses=[]
 	for door in doors:
 		var near=roads.get_closest_point(door)
-		if near>=0 and roads.get_point_position(near).distance_to(door)<=98.: addresses.append(near)
+		if near>=0 and roads.get_point_position(near).distance_to(door)<=98. and Map.dry(terrain,door,roads.get_point_position(near)): addresses.append(near)
 	var groups={}
 	var counts={}
 	for root in addresses:

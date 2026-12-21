@@ -181,8 +181,14 @@ func finish_ride():
 	var stop=g.layout.station(z,lift_number)
 	landing_point=g.layout.plots[stop][2]-Vector2(0,52)
 	landing_time=tick
+	var on_foot=stroll.zone>=0
 	region(z)
-	if g.layout.sides[z]>1: center_plot(stop)
+	if on_foot:
+		stroll.begin(self,g.layout.plots[stop][2]+Vector2(0,32))
+		magnify=1.54
+		focus=stroll.feet-Vector2(0,52)
+		limit_view()
+	elif g.layout.sides[z]>1: center_plot(stop)
 	g.chimes.ding([1047,1319,1568])
 	notify(msg)
 
@@ -228,7 +234,7 @@ func social_step(dt):
 		focus=focus.lerp(frame.pos-Vector2(0,80),ease)
 		limit_view()
 		return
-	if camera_time>0.:
+	if camera_time>0. and stroll.zone<0:
 		camera_time=maxf(0.,camera_time-dt)
 		var u=smoothstep(0.,.75,.75-camera_time)
 		magnify=lerpf(camera_zoom,2.58,u)
@@ -274,7 +280,7 @@ func world_input(e):
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			pressed_friend=-1
-			if not editing and gesture=="" and at(e.position)=="":
+			if stroll.zone<0 and not editing and gesture=="" and at(e.position)=="":
 				# Keep the platform clickable while a visitor is still landing.
 				var place=hit_map(map_point(e.position))
 				if place>=0 and g.layout.plots[place][0]==Layout.LIFT:
@@ -323,6 +329,7 @@ func plan_trails(z):
 		var plot=layout.plots[idx]
 		if plot[1]==z and Layout.building(plot[0]):
 			buildings.append(layout.footprint(idx,plot[2]))
+	var ground_grid=g.commute.lattice(layout,z)
 	var stops=[]
 	if layout.sides[z]>1:
 		for j in range(4,layout.plots.size()):
@@ -343,6 +350,8 @@ func plan_trails(z):
 			if attempt>0:
 				var offset=Vector2.from_angle(attempt*2.4)*sqrt(attempt)*85.
 				q=(p+offset).clamp(Vector2(147,177),layout.extent()-Vector2(147,139))
+			var id=Layout.cell(q)
+			if ground_grid.is_point_solid(id): continue
 			var score=p.distance_to(q)
 			for box in buildings:
 				if box.grow_individual(66,32,66,28).has_point(q): score+=1300.
@@ -416,6 +425,9 @@ func draw_locals():
 		var size=Meetup.SIZE[i]*1.22
 		var motion=Crew.patrol(i,t,size)
 		p.x+=motion[1]
+		if not street_paths.has(i) and g.commute.lattice(g.layout,z).is_point_solid(Layout.cell(p)):
+			p=anchors[i]
+			motion=[Crew.cycle(i,"book",t/4.),0.,false,0.]
 		var social=meetup!=null and i in meetup.ids
 		var pastime=g.town.money.activity.get(i,g.household.IDLE)
 		if not social and pastime==g.household.IDLE and street_paths.has(i):

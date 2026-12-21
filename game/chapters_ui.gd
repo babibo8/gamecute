@@ -385,3 +385,13 @@ func chapter_scene(a,b,r,t):
 			caption="阳台上，慢慢看完一本喜欢的书。" if book.retired[a] else "以后想有一座小花园，每天都能看见日出。"
 	if not street_reply or tick>=notice_until:
 		moment_text(caption,579.)
+
+# The live street camera arrives first. Briefly close the aperture while
+# the actual interior takes over. No framebuffer copies or loading dialog.
+func _draw():
+	super._draw()
+	if stroll.iris>0.:
+		var radius=860.*(1.-stroll.iris)
+		var shade=Color("392126")
+		draw_arc(CENTER,radius+450.,0.,TAU,100,shade,900.,true)
+		draw_arc(CENTER,radius+1.,0.,TAU,100,Color("eab577"),3.,true)

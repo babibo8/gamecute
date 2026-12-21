@@ -9,6 +9,10 @@ const FARM=30
 const PARK=31
 const SIGHT=37
 const GROUND=40
+const STREAM=43
+const HILL=44
+const BRIDGE=45
+const STEP=20.
 const ESTATE_NAMES=["雪松小筑","玫瑰花廊","星钟暖房"]
 const INVEST=[0,1200,1560]
 const SERVICES=[0,26,62]
@@ -18,7 +22,7 @@ const REGIONS=["雪松森林","珊瑚海","云上花园"]
 const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
 	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
 	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
-	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店","莓果农场","湖畔花亭","蔷薇栅栏","牡丹花坛","爱心长椅","花篮灯","四季树","森林草莓节","海底水族馆","云端游乐园","苔草坡","浅沙滩","云绒地"]
+	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店","莓果农场","湖畔花亭","蔷薇栅栏","牡丹花坛","爱心长椅","花篮灯","四季树","森林草莓节","海底水族馆","云端游乐园","苔草坡","浅沙滩","云绒地","山溪","花草丘","木拱桥"]
 # Width and height of the painted silhouette, in map coordinates.
 const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
@@ -27,7 +31,7 @@ const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
 	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284),Vector2(218,225),Vector2(222,230),Vector2(222,216),Vector2(214,204),Vector2(198,196),
 	Vector2(104,72),Vector2(81,79),Vector2(115,90),Vector2(82,107),Vector2(155,166),
-	Vector2(213,216),Vector2(232,228),Vector2(194,233),Vector2(150,80),Vector2(150,80),Vector2(150,80)]
+	Vector2(213,216),Vector2(232,228),Vector2(194,233),Vector2(150,80),Vector2(150,80),Vector2(150,80),Vector2(100,80),Vector2(150,80),Vector2(134,80)]
 const ROAD=22
 const LIFT=25
 const LIMIT=1260
@@ -172,6 +176,35 @@ static func bounds(kind,p):
 static func road(k):
 	return k>=ROAD and k<LIFT
 
+# Resolve the entire brush stroke in layers. A later stream tile should
+# never plug a bridge. Road links and pathfinding share these same cells.
+static func cell(p):
+	return Vector2i((p/STEP).round())
+
+func relief(z):
+	var cells={}
+	for terrain in [HILL,STREAM,BRIDGE]:
+		for item in plots:
+			if item[1]!=z or item[0]!=terrain: continue
+			var center=item[2]-Vector2(0,40)
+			var origin=cell(center)
+			for x in range(-3,4):
+				for y in range(-2,3):
+					var id=origin+Vector2i(x,y)
+					var d=(Vector2(id)*STEP-center).abs()
+					if terrain==BRIDGE:
+						if d.x<=63. and d.y<=18.: cells[id]=BRIDGE
+					elif (d/Vector2(66,36) if terrain==HILL else d/Vector2(41,38)).length_squared()<=1.:
+						cells[id]=terrain
+	return cells
+
+static func dry(cells,a,b):
+	if cells.is_empty(): return true
+	var n=maxi(1,ceili(a.distance_to(b)/10.))
+	for k in n+1:
+		if cells.get(cell(a.lerp(b,float(k)/n)))==STREAM: return false
+	return true
+
 func station_number(index):
 	var n=0
 	for j in range(4,index):
@@ -201,6 +234,10 @@ func blocked(kind,p,skip=-1,area=zone):
 		if j==skip or other[1]!=area: continue
 		var k=other[0]
 		if kind>=GROUND or k>=GROUND:
+			if STREAM in [kind,k] and (building(kind) or building(k)):
+				var foundation=box if k==STREAM else footprint(j,other[2])
+				var water=(other[2] if k==STREAM else p)-Vector2(0,40)
+				if foundation.grow_individual(42,42,42,78).has_point(water): return "溪流要避开房屋和门前的路"
 			if kind==k and p.distance_to(other[2])<38.: return "这片地面已覆盖"
 			continue
 		if road(kind) or road(k):
@@ -331,6 +368,8 @@ func expansion_space(index,box):
 	if not Rect2(Vector2(22,26),extent(building_plot[1])-Vector2(44,46)).encloses(box): return "靠近边界，请先向地图内搬迁"
 	for j in plots.size():
 		var other=plots[j]
+		if other[1]==building_plot[1] and other[0]==STREAM and box.grow_individual(42,42,42,78).has_point(other[2]-Vector2(0,40)):
+			return "请先平整新房间旁的溪流"
 		if j!=index and other[1]==building_plot[1] and building(other[0]):
 			var gap=2 if other[0]==LIFT else -10
 			if box.grow(gap).intersects(footprint(j,other[2]).grow(gap)):

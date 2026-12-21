@@ -20,11 +20,14 @@ const PLAZAS=[preload("res://assets/hotel/grove.png"),preload("res://assets/hote
 const RESORTS=preload("res://assets/resort/resorts.png")
 const LANDMARKS=preload("res://assets/city/places.png")
 const CATEGORIES=["建筑","庭院","海底","云端","路与地形","商旅农场","花园"]
-const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24,40,41,42],[27,28,29,30,31,37,38,39],[32,33,34,35,36]]
+const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24,40,41,42,43,44,45],[27,28,29,30,31,37,38,39],[32,33,34,35,36]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
 const ERASE=10000
+const LEVEL=9999
+const Ridge=preload("res://game/loft.gd")
+var stroll=preload("res://game/footpath.gd").new()
 var framing=false
 var tour_stops=[]
 var tour_segment:Curve2D
@@ -66,6 +69,7 @@ func bar():
 	draw_texture_rect_region(HOUSES,Rect2(355,28,43,43),Rect2(0,0,627,627))
 
 func open_world():
+	stroll.stop()
 	framing=false
 	panel="世界地图"
 	immersive=false
@@ -111,12 +115,17 @@ func remember_view(j):
 
 func resume_view():
 	var previous=map_camera
+	var return_walk=previous.size()==4 and stroll.zone==previous[0]
+	var foot=stroll.feet
 	open_world()
 	if previous.size()==4:
 		g.layout.zone=previous[0]
 		focus=previous[1]
 		magnify=previous[2]
 		show_labels=previous[3]
+		if return_walk:
+			stroll.begin(self,foot)
+			stroll.iris=1.
 		limit_view()
 
 func go_to_quarter(p):
@@ -153,6 +162,7 @@ func zoom_map(at_point,factor):
 	limit_view()
 
 func region(z):
+	stroll.stop()
 	tour_segment=null
 	first_door=-1
 	lot_point=null
@@ -162,6 +172,16 @@ func region(z):
 	g.save()
 
 func act(id):
+	if panel=="世界地图" and id=="walkStreet":
+		if stroll.zone>=0: stroll.stop()
+		else: stroll.begin(self,focus)
+		return
+	if panel=="世界地图" and stroll.zone>=0:
+		if id.begins_with("zone"):
+			stroll.transfer(self,int(id.right(1)))
+			return
+		if id in ["design","manage","frameView","streetTour","expandLand"] or (id=="home" and destination_plot!=0):
+			stroll.stop()
 	if id in ["frameView","streetTour"]:
 		tour_stops.clear()
 		tour_segment=null
@@ -257,13 +277,18 @@ func act(id):
 		"manage":
 			shop_plot=-1
 			panel="街区"
+		"gradeSoil":
+			clear_tool()
+			tool=LEVEL
 		"remove":
 			clear_tool()
 			tool=ERASE
 		"labels": show_labels=not show_labels
 		"undo","redo":
 			clear_tool()
-			if g.layout.rewind(id=="redo"): g.save()
+			if g.layout.rewind(id=="redo"):
+				g.commute.refresh(g)
+				g.save()
 			else: notify("没有可以撤销的布置" if id=="undo" else "没有可以重做的布置")
 		"closer": zoom_map(CENTER,1.25)
 		"farther": zoom_map(CENTER,.8)
@@ -304,6 +329,9 @@ func hit_map(pos):
 	ids.reverse()
 	for j in ids:
 		var item=g.layout.plots[j]
+		if item[0]==Layout.BRIDGE and Layout.bounds(item[0],item[2]).has_point(pos): return j
+	for j in ids:
+		var item=g.layout.plots[j]
 		var box=g.layout.footprint(j,item[2])
 		if not box.has_point(pos): continue
 		var uv=(pos-box.position)/box.size
@@ -341,12 +369,12 @@ func place_item(p):
 	return true
 
 func stroke_tool():
-	return tool==ERASE or tool>=Layout.GROUND or Layout.road(tool)
+	return moving<0 and (tool==ERASE or tool>=Layout.GROUND or Layout.road(tool))
 
 func paint(pos):
 	if not valid_field(pos): return
 	var here=map_point(pos)
-	var step=18. if tool==ERASE else 45. if tool>=Layout.GROUND else 24.
+	var step=18. if tool in [ERASE,LEVEL] else 110. if tool==Layout.BRIDGE else 45. if tool>=Layout.GROUND else 24.
 	var delta=here-stroke_last
 	if delta.length()>260.: stroke_last=here
 	while stroke_last.distance_to(here)>=step:
@@ -354,7 +382,12 @@ func paint(pos):
 		dab(stroke_last)
 
 func dab(pos):
-	if tool==ERASE:
+	if tool==LEVEL:
+		for j in range(g.layout.plots.size()-1,3,-1):
+			var patch=g.layout.plots[j]
+			if patch[1]==g.layout.zone and patch[0]>=Layout.GROUND and (patch[2]-Vector2(0,40)).distance_to(pos)<=56.:
+				g.layout.plots.remove_at(j)
+	elif tool==ERASE:
 		var j=hit_map(pos)
 		if j>=4:
 			if g.layout.plots[j][0]==Layout.LIFT: notify("已收起三座车站，可以撤销")
@@ -368,13 +401,17 @@ func dab(pos):
 				else: notify("这栋公寓还有租客，租约到期退房后才能收起")
 		elif j>=0: notify("主建筑可以搬家，不能收起")
 	elif stroke_tool():
-		g.layout.put(tool,pos+Vector2(0,40 if tool>=Layout.GROUND else 15),-1,false)
+		var anchor=pos+Vector2(0,40 if tool>=Layout.GROUND else 15)
+		if not g.layout.put(tool,anchor,-1,false) and tool>=Layout.STREAM:
+			var reason=g.layout.blocked(tool,anchor)
+			if reason!="这片地面已覆盖": notify(reason)
 
 func finish_stroke(cancel=false):
 	if gesture!="painting": return
 	if cancel: g.layout.plots=before_stroke
 	else:
 		g.layout.history(before_stroke)
+		g.commute.refresh(g)
 		g.save()
 		if Layout.road(tool):
 			var links=g.estate.district(g,g.layout.zone)
@@ -383,7 +420,7 @@ func finish_stroke(cancel=false):
 	gesture=""
 
 func visit_item(j):
-	if j<0:
+	if j<0 or g.layout.plots[j][0]>=Layout.GROUND:
 		if g.ui.overlay=="" and watch_id<0 and not g.visiting: lot_point=map_point(world_cursor)
 		return
 	var k=g.layout.plots[j][0]
@@ -411,6 +448,9 @@ func visit_item(j):
 	else: notify(Layout.LABELS[k]+"   ·   点击「布置」可以移动或收起")
 
 func back():
+	if stroll.zone>=0:
+		stroll.stop()
+		return
 	if lot_point!=null:
 		lot_point=null
 		return
@@ -555,6 +595,7 @@ func world_input(e):
 					finish_stroke()
 				elif linking: pick_door(drag_id)
 				elif editing and drag_id>=0: select_item(drag_id)
+				elif stroll.zone>=0: stroll.walk(self,drag_id,map_point(p))
 				elif not editing: visit_item(drag_id)
 		gesture=""
 		drag_id=-1
@@ -594,6 +635,12 @@ const TURF=[Color("9db86d"),Color("ebcf92"),Color("e9e3fd")]
 
 func ground_tile(kind,box):
 	var center=box.get_center()
+	if kind>=Layout.STREAM:
+		var source={Layout.STREAM:Ridge.REEDS,Layout.HILL:Ridge.HILL,Layout.BRIDGE:Ridge.BRIDGE}[kind]
+		var w=minf(box.size.x,box.size.y*1.65)
+		var dims=Vector2(w,w*source.size.y/source.size.x)
+		draw_texture_rect_region(Ridge.PROPS,Rect2(center-dims*.5,dims),source)
+		return
 	var tint=TURF[kind-Layout.GROUND]
 	for j in 12:
 		var angle=TAU*j/12.
@@ -607,6 +654,45 @@ func ground_tile(kind,box):
 		var seed_pos=box.position.x*7.+j*62.07
 		var pt=center+Vector2(sin(seed_pos)*box.size.x*.33,cos(seed_pos*4.)*box.size.y*.32)
 		line(pt.x,pt.y,pt.x+4.,pt.y-2.,Color(tint.lightened(.53),.67),2.)
+
+# Paint the banks in passes so adjacent strokes share a continuous surface.
+func draw_creek(points):
+	if points.is_empty(): return
+	var joins=[]
+	var bins={}
+	for p in points:
+		var cell=Vector2i((p/60.).floor())
+		for x in range(-1,2):
+			for y in range(-1,2):
+				for q in bins.get(cell+Vector2i(x,y),[]):
+					if p.distance_squared_to(q)<3136.: joins.append([p,q])
+		if not bins.has(cell): bins[cell]=[]
+		bins[cell].append(p)
+	var winter=g.layout.zone==0 and Climate.Village.season(g.day)==0
+	var tones=[Color("967773"),Color("e8e1fc" if winter else "d9b179"),Color("fff5eb"),Color("93dad3"),Color("4bafbf"),Color("348aa9")]
+	for layer in tones.size():
+		var dy=[2,0,0,0,-1,-3][layer]
+		var r=[46,45,42,40,36,31][layer]
+		for pair in joins:
+			line(pair[0].x,pair[0].y+dy,pair[1].x,pair[1].y+dy,tones[layer],r*2.)
+		for p in points:
+			dot(p.x,p.y+dy,r,tones[layer])
+	for p in points:
+		for k in 4:
+			var phase=p.y*.82+p.x*.17+k*7.1
+			var x=p.x+sin(phase)*21.+sin(tick*.81+phase)*6.
+			var y=p.y+cos(phase*2.1)*24.
+			line(x,y,x+7.+4.*cos(tick+phase),y-1.,Color(.83,1.,1.,.52+.34*sin(tick*1.5+phase)),1.6)
+		var side=1. if sin(p.x*.43+p.y*.05)>0. else -1.
+		var edge=p+Vector2(side*42.,0)
+		if posmod(roundi(p.y+p.x),4)==1:
+			draw_texture_rect_region(Ridge.PROPS,Rect2(edge-Vector2(28,27),Vector2(56,39)),Ridge.REEDS)
+		else:
+			for k in 3:
+				var rock=edge+Vector2(sin(p.y+k*4.)*4.,k*7.-9.)
+				var r=3.5+1.8*sin(p.x+k)
+				dot(rock.x,rock.y+1.,r,Color("837071"))
+				dot(rock.x,rock.y-1.,r*.87,Color("fffbff" if winter else "d1b791"))
 
 func road_bed(ids):
 	var bins={}
@@ -882,13 +968,22 @@ func draw_world_scene():
 	landscape(z)
 	var night=1.-smoothstep(5.,8.,g.hour)+smoothstep(17.,20.,g.hour)
 	var sorted=sorted_items()
+	var streams=[]
+	var bridges=[]
 	for j in sorted:
 		var ground=layout.plots[j]
 		if ground[0]<Layout.GROUND: break
-		if j!=moving: ground_tile(ground[0],Layout.bounds(ground[0],ground[2]))
+		if j==moving: continue
+		if ground[0]==Layout.STREAM: streams.append(ground[2]-Vector2(0,40))
+		elif ground[0]==Layout.BRIDGE: bridges.append(ground[2])
+		else: ground_tile(ground[0],Layout.bounds(ground[0],ground[2]))
 	road_bed(sorted)
 	for j in sorted:
-		if layout.plots[j][0]>=Layout.GROUND: continue
+		if Layout.road(layout.plots[j][0]) and moving!=j: render_item(layout.plots[j][0],layout.plots[j][2],false,true,j)
+	draw_creek(streams)
+	for p in bridges: ground_tile(Layout.BRIDGE,Layout.bounds(Layout.BRIDGE,p))
+	for j in sorted:
+		if layout.plots[j][0]>=Layout.GROUND or Layout.road(layout.plots[j][0]): continue
 		if moving==j: continue
 		var item=layout.plots[j]
 		render_item(item[0],item[2],false,true,j)
@@ -922,6 +1017,7 @@ func draw_world_scene():
 			feet.y=minf(layout.extent().y-43.,feet.y)
 			draw_walker(i,feet)
 		draw_locals()
+		if not editing: stroll.paint(self)
 	draw_set_transform(Vector2.ZERO)
 	if not editing: street_light(z,night)
 	if z==0: snowfall(0,0,1440,810,128)
@@ -972,6 +1068,10 @@ func world_controls():
 		draw_set_transform(CENTER-focus*magnify,0.,Vector2.ONE*magnify)
 		render_item(tool,anchor,true,layout.blocked(tool,anchor,moving)=="",moving)
 		draw_set_transform(Vector2.ZERO)
+	if editing and moving<0 and tool>=Layout.STREAM and tool!=ERASE and valid_field(world_cursor) and at(world_cursor)=="":
+		var r={Layout.STREAM:42,Layout.HILL:66,Layout.BRIDGE:63,LEVEL:56}[tool]*magnify
+		var invalid=tool!=LEVEL and layout.blocked(tool,map_point(world_cursor)+Vector2(0,40))!=""
+		draw_arc(world_cursor,r,0.,TAU,52,CORAL if invalid else FACE,2.5,true)
 	lot_picker()
 	button("home",24,23,142,48,"返回公寓",FACE,INK,19)
 	rect(494,16,452,62,29,FACE,GOLD,2,6)
@@ -1007,6 +1107,10 @@ func world_controls():
 		var hint="直接拖动场景里的物件，或选下方素材放置"
 		if linking: hint="点击起点建筑，再点目标建筑自动铺路" if first_door<0 else "从"+Layout.LABELS[layout.plots[first_door][0]]+"出发 · 点下一栋建筑，右键结束"
 		elif tool==ERASE: hint="拖过摆件或小路即可收起，电梯会三站一起收起"
+		elif tool==LEVEL: hint="刷平地形，保留道路、建筑和摆件"
+		elif tool==Layout.STREAM: hint="拖动挖溪，淹没的路需要架桥才可通行"
+		elif tool==Layout.HILL: hint="拖动堆起花草丘，精灵会优先走平路"
+		elif tool==Layout.BRIDGE: hint="沿东西方向架桥，跨过山溪连接两岸"
 		elif tool>=Layout.GROUND: hint="按住拖动铺设"+Layout.LABELS[tool]+"，松手后可以整笔撤销"
 		elif stroke_tool(): hint="按住拖动铺路"
 		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
@@ -1029,7 +1133,9 @@ func tray(accent):
 	rect(72,633,1296,161,26,FACE,GOLD,2,7)
 	for j in CATEGORIES.size():
 		button("tray"+str(j),85+j*89,644,85,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
-	if shelf==4: button("connectLane",730,644,284,36,"选两栋建筑自动铺路",accent,WHITE,17)
+	if shelf==4:
+		button("connectLane",730,644,213,36,"选两栋建筑自动铺路",accent,WHITE,17)
+		button("gradeSoil",951,644,119,36,"平整地形",accent if tool==LEVEL else Color("f4dfc0"),WHITE if tool==LEVEL else INK,17)
 	if shelf==0:
 		button("newCopy",714,644,151,36,"＋ 新建",accent if not relocate else Color("f4dfc0"),WHITE if not relocate else INK,17)
 		button("moveMain",874,644,163,36,"搬迁主建筑",accent if relocate else Color("f4dfc0"),WHITE if relocate else INK,17)

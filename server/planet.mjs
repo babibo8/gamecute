@@ -678,7 +678,7 @@ export function inspect(save) {
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
-    requireThat(integer(kind,0,42) && integer(zone,0,2) && (i===kind || i>=4))
+    requireThat(integer(kind,0,45) && integer(zone,0,2) && (i===kind || i>=4))
     requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
     if (kind>=37) requireThat((kind>=40 || zone===kind-37) && row.length===3)
     if (kind===25) stops[zone]++

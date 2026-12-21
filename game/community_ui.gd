@@ -45,6 +45,11 @@ func dialog():
 	super.dialog()
 	if g.visiting or watch_id>=0: return
 	if panel=="世界地图" and not editing and overlay=="" and tool<0 and tracker<0:
+		if not riding: button("walkStreet",196,92,164,47,"结束步行" if stroll.zone>=0 else "自由步行  ›",BERRY if stroll.zone>=0 else MOSS,WHITE,18)
+		if stroll.zone>=0:
+			rect(486,88,468,40,19,Color("423127e0"),GOLD,1)
+			word(486,107,468,"点地面走动   ·   点建筑进门   ·   切换领地乘电梯",17,WHITE)
+			return
 		button("streetBrowse",1241,91,174,47,"街区漫步  ›",MOSS,WHITE,18)
 		button("streetFair",1241,148,174,47,"星灯夜市  ›" if g.layout.zone!=1 else "珊瑚浅湾  ›",BERRY,WHITE,18)
 		if g.layout.zone==0:
@@ -566,6 +571,9 @@ func ride_bus(on):
 
 func _process(dt):
 	super._process(dt)
+	if panel=="世界地图" and not g.visiting and not editing and not framing and watch_id<0:
+		stroll.advance(self,dt)
+	else: stroll.iris=maxf(0.,stroll.iris-dt*4.)
 	if panel!="世界地图" or g.visiting or g.layout.zone!=0 or editing or tool>=0 or overlay!="" or watch_id>=0 or g.hour<6. or g.hour>=23.:
 		riding=false
 		return
