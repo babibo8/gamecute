@@ -77,6 +77,8 @@ func run(home):
 	await g.capture("rail_home")
 	await button("railEnter")
 	await g.capture("rail_start")
+	check(not g.get_tree().auto_accept_quit,"mixer can drain on close")
+	check(not ui.scenery.tide.playing and not ui.scenery.whoosh.playing,"rail scene respects muted sound")
 	await button("railBegin")
 	await g.capture("rail_station")
 	await button("inspectRail2")
@@ -200,6 +202,7 @@ func run(home):
 	check(not ui.confirm_trip and ui.panel==ui.RAIL_VIEW,"cancel replay")
 	await back()
 	check(ui.panel=="" and not ui.scenery.visible,"leave rail scene")
+	check(g.get_tree().auto_accept_quit,"normal quit behavior restored at home")
 	check(r.ending==2 and not r.dispatch(g),"memories do not change route or payout")
 	g.visiting=true
 	g.day+=1

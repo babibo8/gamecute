@@ -4,9 +4,17 @@ extends Node
 const RATE=22050
 var notes={}
 var muted=false
+var closing=false
+
+func stop_for_exit():
+	closing=true
+	for player in get_children():
+		if player is AudioStreamPlayer: player.stop()
+
 func ding(pitches):
 	if muted: return
 	for pitch in pitches:
+		if closing: return
 		if not notes.has(pitch):
 			var sample=AudioStreamWAV.new()
 			sample.format=AudioStreamWAV.FORMAT_16_BITS

@@ -8,6 +8,8 @@ var clock=0.
 var deep=false
 var look=0.
 var camera=0.
+var closing=false
+var accept_quit=true
 var whoosh=AudioStreamPlayer.new()
 var tide=AudioStreamPlayer.new()
 
@@ -33,12 +35,17 @@ func cue(train):
 
 func leave():
 	if visible:
+		if not closing: get_tree().auto_accept_quit=accept_quit
 		hide()
 		whoosh.stop()
 		tide.stop()
 
 func frame(stage,time,elapsed,diver,leaving,muted):
-	show()
+	if closing: return
+	if not visible:
+		accept_quit=get_tree().auto_accept_quit
+		get_tree().auto_accept_quit=false
+		show()
 	if muted:
 		tide.stop()
 		whoosh.stop()
@@ -100,3 +107,18 @@ func _draw():
 				draw_line(prev,p,Color("08455fd9") if i%2==0 else Color("08626bd2"),width,true)
 				draw_line(prev,p,Color("63dbba66"),2.,true)
 				prev=p
+
+func _notification(what):
+	if what!=NOTIFICATION_WM_CLOSE_REQUEST or not visible or closing: return
+	# Let the audio mixer release its playback references before the tree exits.
+	closing=true
+	var home=get_parent().g
+	home.set_process_input(false)
+	home.chimes.stop_for_exit()
+	leave()
+	if accept_quit:
+		var tree=get_tree()
+		tree.create_timer(.30,true,false,true).timeout.connect(tree.quit)
+
+func _exit_tree():
+	leave()
