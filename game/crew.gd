@@ -120,3 +120,30 @@ static func patrol(i,time,unit_size):
 		tex=breathe(i,(t-.76)*2.16/.24)
 		left=false
 	return [tex,offset,left,shift if left else -shift]
+
+# Pick the facing from the route, independent of render rate and zoom.
+# At a hairpin use the authored front-facing pose instead of mirroring
+# a side-on animal (and its tail) in a single frame.
+static func heading(path,d,reverse=false):
+	var length=path.get_baked_length()
+	var p=path.sample_baked(d)
+	var ahead=path.sample_baked(minf(length,d+24.)).x-p.x
+	var behind=p.x-path.sample_baked(maxf(0.,d-24.)).x
+	var span=absf(ahead)+absf(behind)
+	var x=ahead+behind
+	if span<.1:
+		x=path.sample_baked(length).x-path.sample_baked(0.).x
+		if absf(x)<.1: x=1.
+	var turn=smoothstep(0.,.69,absf(x)/span) if span>.1 else 1.
+	return (-1. if reverse else 1.)*signf(x)*turn
+
+static func travel_pose(who,bearing,index):
+	var angle=roundi(4.*absf(bearing))
+	var left=bearing<0. and angle>0
+	var texture=frame(who,"move",index) if angle==4 else frame(who,"turn",angle)
+	var shift=turn_shift(who,angle)
+	return [texture,left,shift if left else -shift]
+
+static func hand(bearing,step):
+	# Tray, purchases and parcels settle against the chest when stopping.
+	return Vector2(.217*bearing,.141+.016*absf(bearing)*cos(TAU*step/6.))

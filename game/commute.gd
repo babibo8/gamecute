@@ -229,18 +229,19 @@ func work_frame(who,t):
 	if detour:
 		path_now=t.detour
 		progress=inverse_lerp(t.depart,t.arrive,t.time)
-	var v=progress-.08*sin(TAU*progress)
+	var walking=Crew.stride_sample(progress,.055)
+	var v=walking.x
 	var length=path_now.get_baked_length()
 	var d=length*v
 	var point=path_now.sample_baked(d)
-	var tangent=path_now.sample_baked(minf(length,d+13.))-path_now.sample_baked(maxf(0.,d-13.))
+	var reverse=outward and not detour
 	var size=75. if People.HOME[who]==0 else 85.
-	var left=(tangent.x<0)!=(outward and not detour)
-	var step=Crew.step_index(who,v,length,size,22.*(t.split if not second else .81-t.split))
+	var bearing=Crew.heading(path_now,d,reverse)*walking.y
+	var step=Crew.step_index(who,1.-v if reverse else v,length,size,22.*(t.split if not second else .81-t.split))
 	var action="回家" if t.back else ("去聚餐" if t.get("outing",false) else "上班")
 	if shopping: action="去取货" if outward else ("取货中" if collecting else "购物归来")
 	if ride: action="乘梯去"+Map.REGIONS[t.start if outward else t.end]
-	return {"zone":z,"pos":point,"left":left,"frame":step,"size":size,"action":action,"ride":ride,
+	return {"zone":z,"pos":point,"left":bearing<0.,"bearing":bearing,"frame":step,"size":size,"action":action,"ride":ride,
 		"collecting":collecting,"goods":t.job[2] if shopping and not outward else -1,
 		"lift":clampf((u-t.split)/.19,0.,1.)}
 
@@ -411,8 +412,9 @@ func sample_stroll(who,t):
 	var length=path_now.get_baked_length()
 	var d=length*progress
 	var point=path_now.sample_baked(d)
-	var tangent=path_now.sample_baked(minf(length,d+14.))-path_now.sample_baked(maxf(0.,d-14.))
-	var left=(tangent.x<0)!=(back and not t.returning)
+	var reverse=back and not t.returning
+	var bearing=Crew.heading(path_now,d,reverse)*smoothstep(0.,.095,minf(u,1.-u))
+	var left=bearing<0.
 	var size=94. if People.HOME[who]==0 else 101.
 	var action="回家" if back else "去"+Map.LABELS[t.target[0]]
 	if t.host: action="回家" if back else "等朋友"
@@ -424,7 +426,7 @@ func sample_stroll(who,t):
 			9: action="投递包裹" if pause else "送快递"
 			10,30,33,36: action="浇花" if pause else "去照料花草"
 			1,2,3,27,28,29: action="看招聘公告" if pause else "去找工作"
-	return {"zone":t.start,"pos":point,"left":left,"frame":Crew.step_index(who,progress,length,size,8.8),
+	return {"zone":t.start,"pos":point,"left":left,"bearing":bearing,"frame":Crew.step_index(who,1.-progress if reverse else progress,length,size,8.8),
 		"size":size,"action":action,"ride":false,"collecting":pause or t.host,"goods":-1,"peer":t.peer,"pose":(t.time-.4)*5.}
 
 func errands(g,hour):

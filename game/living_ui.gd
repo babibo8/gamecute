@@ -550,18 +550,9 @@ func draw_locals():
 	super.draw_locals()
 	if g.visiting: return
 	# The three permanent residents use the same passport-style follow entry.
-	for i in g.tenants:
-		if g.daily.action(i+15) or g.hour<6. or g.hour>=22.: continue
-		var shop=g.layout.plots[i+1]
-		var house=shop if g.town.level[i] else g.layout.plots[0]
-		if house[1]!=z: continue
-		var base=house[2]+Vector2(-18.+(i*76. if house==g.layout.plots[0] else 0.),51.)
-		base.y=minf(base.y,g.layout.extent().y-43.)
-		var f=fposmod(t+i*3.,13.)
-		var x=clampf(fposmod(f,6.5)/3.,0.,1.)
-		base.x+=lerpf(-62.,62.,x if f<=6.5 else 1.-x)
-		var center=screen_point(base-Vector2(0,27))
-		var side=maxf(44.,57.*magnify)
+	for i in walker_feet:
+		var center=screen_point(walker_feet[i]-Vector2(0,30))
+		var side=maxf(44.,69.*magnify)
 		if overlay=="" and watch_id<0: target("mainVisit"+str(i),center.x-side*.5,center.y-side*.5,side,side)
 
 func target_worker(i,pos,size):

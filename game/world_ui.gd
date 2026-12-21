@@ -851,18 +851,42 @@ func draw_resort(col,z,box,tint=Color.WHITE):
 
 func map_seconds(): return tick
 
+var walker_feet={}
+
 func draw_walker(i,p):
-	var t=fposmod(map_seconds()+i*3.,13.)
-	var walking=t<3. or (t>6.5 and t<9.5)
-	var key=("right" if t<3. else "left") if walking else "idle"
-	var phase=fmod(t,6.5)
-	var x=clampf(phase/3.,0.,1.)
-	if t>6.5: x=1.-x
-	p.x+=lerpf(-62.,62.,x)
-	var frames=PlushActor.sequence(i,key)
-	var f=int(phase*11.)%16 if walking else roundi(7.5+7.5*sin(phase*2.7))
-	var tex=frames[f]
-	var h=57.
+	var t=fposmod(map_seconds()*[1.,1.09,.89][i]+i*3.,13.)
+	var back=t>=6.5
+	var phase=fposmod(t,6.5)
+	var stride=Crew.stride_sample(phase/3.8,.073)
+	var h=69.
+	var grid=g.commute.lattice(g.layout,g.layout.zone)
+	var root=g.commute.entrance(grid,p-Vector2(0,32))
+	if root==null: return
+	p=grid.get_point_position(root)
+	var edges=[p.x,p.x]
+	for side in 2:
+		for k in range(1,4):
+			var cell=root+Vector2i(k*(side*2-1),0)
+			if not grid.is_in_boundsv(cell) or grid.is_point_solid(cell): break
+			edges[side]=grid.get_point_position(cell).x
+	var span=edges[1]-edges[0]
+	var blocked=span<25.
+	var key="idle"
+	var n=roundi(7.5-7.5*cos(phase*TAU/2.28))
+	if not blocked:
+		p.x=lerpf(edges[0],edges[1],1.-stride.x if back else stride.x)
+		if phase<3.8:
+			key="face_l" if back else "face_r"
+			n=roundi(4.*stride.y)
+			if stride.y>=1.:
+				key="left" if back else "right"
+				var cycles=roundi(span*PlushActor.HEIGHT*PlushActor.ROOM_SCALE/(PlushActor.STRIDE*h))
+				n=posmod(roundi(stride.x*cycles*16.),16)
+		elif phase>4.21 and phase<4.36:
+			key="blink"
+			n=int((phase-4.21)*20.)
+	walker_feet[i]=p
+	var tex=PlushActor.sequence(i,key)[n]
 	var w=h*tex.get_width()/tex.get_height()
 	draw_set_transform(screen_point(p),0.,Vector2(1.,.24)*magnify)
 	dot(0,0,14,Color(.25,.13,.18,.22))
@@ -1005,6 +1029,7 @@ func draw_world_scene():
 			if z==0 and Climate.Village.season(g.day)==0 and item[0] in [33,34]:
 				var width=Layout.SIZE[item[0]].x
 				for k in 13: dot(pos.x+width*(k-6)*.066,pos.y-5.-sin(k*7.)*1.4,3.+sin(k*3.),Color("fffafa"))
+	walker_feet.clear()
 	if not editing and tool<0:
 		for i in g.tenants:
 			if not g.visiting and (g.daily.action(i+15) or g.hour<6 or g.hour>=22): continue

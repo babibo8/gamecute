@@ -172,8 +172,11 @@ func place(dt):
 	ground.visible=ground.visible and inside>.45
 	image.modulate=Color(.93,.953,1.).lerp(Color.WHITE,light_level)*Color(light_level,light_level,light_level,appear*inside)
 	for i in drip.size():
-		var t=fmod(phase*2.8+float(i)/drip.size(),1.)
-		drip[i].visible=played=="water" and frame_index>=6
+		var pour=fposmod(phase/PERIOD[4],1.)
+		# A drop released before the can tips back still reaches the pot.
+		var t=(pour-.33-i*.075)/.19
+		drip[i].visible=played=="water" and t>=0. and t<1.
+		if not drip[i].visible: continue
 		var lip=(.678+.018*(9-frame_index))*ROOM_SCALE
 		drip[i].position=Vector3((-1.124-.085*t)*ROOM_SCALE,lerpf(lip,.385,t*t),.97)
 
@@ -217,7 +220,8 @@ func motion(dt,hour,hours):
 	var reading=goal==3 and absf(dx)<.005 and turning<=0. and rest<=0. and affection<=0. and get_parent().rooms[floor_index].plan.spots[Plan.CHAIR]!=null
 	seated=move_toward(seated,1. if reading else 0.,dt/.46)
 	if seated>0. and seated<1.:
-		play_frame("read",0)
+		if seated<.58: play_frame("idle",0)
+		else: play_frame("read",0)
 		return
 	if window_turn>0. and (goal!=5 or affection>0.):
 		window_turn=maxf(0.,window_turn-dt)
@@ -242,6 +246,7 @@ func motion(dt,hour,hours):
 		# When redirected, return to front before turning the opposite way.
 		var sign_x=int(signf(dx))
 		if direction!=sign_x:
+			pace=0.
 			turning=maxf(0.,turning-dt)
 			if turning<=0.:
 				direction=sign_x

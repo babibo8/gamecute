@@ -6,7 +6,7 @@ const Crew=preload("res://game/crew.gd")
 const Friendship=preload("res://game/friendship.gd")
 const SIZE=[52.,56.,59.,78.,83.,80.,61.,61.,61.,53.,57.,78.,83.,61.,64.]
 const SPACING=40.
-const GRID=24.
+const GRID=Layout.STEP
 const CHAT=8.
 var ids=[]
 var paths=[]
@@ -54,6 +54,9 @@ func plan(ui,a,b):
 	grid.cell_size=Vector2.ONE*GRID
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
+	for cell in g.layout.relief(zone):
+		if grid.is_in_boundsv(cell) and g.commute.lattice(g.layout,zone).is_point_solid(cell):
+			grid.set_point_solid(cell)
 	for j in g.layout.plots.size():
 		var plot=g.layout.plots[j]
 		if plot[1]!=zone or not Layout.building(plot[0]): continue
@@ -110,21 +113,22 @@ func actor(i,ordinary,now):
 		var back=t>CHAT
 		var u=clampf((t-CHAT)/duration if back else time/duration,0.,1.)
 		var length=path.get_baked_length()
-		var dist=length*(1.-u if back else u)
+		var stride=Crew.stride_sample(u,minf(.15,.22/duration))
+		var dist=length*(1.-stride.x if back else stride.x)
 		point=path.sample_baked(dist)
-		var tangent=path.sample_baked(minf(dist+8,length))-path.sample_baked(maxf(0,dist-8))
-		if absf(tangent.x)>1: left=tangent.x<0
-		if back:
-			left=not left
-			point=point.lerp(ordinary,smoothstep(.68,1.,u))
-		texture=Crew.frame(i,"move",Crew.step_index(i,u,length,SIZE[i],duration))
-		shift=Crew.PIVOT_X[i]
+		if back: point=point.lerp(ordinary,smoothstep(.9,1.,u))
+		var bearing=Crew.heading(path,dist,back)*stride.y
+		var pose=Crew.travel_pose(i,bearing,Crew.step_index(i,stride.x,length,SIZE[i]*1.22,duration))
+		return [pose[0],point,pose[1],pose[2]]
 	else:
 		var reaction=t-(.35 if side==0 else 3.7)
 		if reaction>=0. and reaction<1.45:
 			texture=Crew.perform(i,reaction/1.45,true)
 		else:
-			var index=3 if t<6.7 else 2
+			var face=smoothstep(0.,.27,minf(t,CHAT-t))
+			if reaction<0.: face*=smoothstep(0.,.22,-reaction)
+			else: face*=smoothstep(1.45,1.68,reaction)
+			var index=roundi(face*(3. if t<6.7 else 2.))
 			texture=Crew.frame(i,"turn",index)
 			shift=Crew.turn_shift(i,index)
 			point.y-=1.6*sin(now*3.+side)

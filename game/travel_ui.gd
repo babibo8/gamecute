@@ -255,7 +255,11 @@ func social_step(dt):
 
 func _process(dt):
 	super._process(dt)
-	if g.speed: street_time+=dt*[0.,1.,1.5,2.][g.speed]
+	if g.speed:
+		var elapsed=dt*[0.,1.,1.5,2.][g.speed]
+		street_time+=elapsed
+		if meetup:
+			for i in meetup.ids: paused_walk[i]=paused_walk.get(i,0.)+elapsed
 	if not g.visiting:
 		if framing and panel=="世界地图": street_camera(dt)
 		social_step(dt)
@@ -313,6 +317,7 @@ var trail_key=0
 var anchors={}
 var street_paths={}
 var street_positions={}
+var paused_walk={}
 var street_time=0.
 
 func plan_trails(z):
@@ -393,22 +398,16 @@ func street_walk(i,size,t):
 	var back=time>=seconds+3.
 	if back: time-=seconds+3.
 	var u=clampf(time/seconds,0.,1.)
-	var phase=u-.135*sin(TAU*u)
+	var stride=Crew.stride_sample(u,minf(.18,.23/seconds))
+	var phase=stride.x
 	var d=length*(1.-phase if back else phase)
 	var point=curve.sample_baked(d)
-	var left=(curve.sample_baked(minf(length,d+14.)).x<curve.sample_baked(maxf(0.,d-14.)).x)!=back
+	var bearing=Crew.heading(curve,d,back)*stride.y
 	var f=Crew.step_index(i,phase,length,size,seconds)
-	var frame=Crew.frame(i,"move",f)
-	var shift=Crew.PIVOT_X[i]
+	var pose=Crew.travel_pose(i,bearing,f)
 	if time>seconds+.23:
-		frame=Crew.resting(i,t)
-		shift=0.
-		left=false
-	elif time<.23 or time>=seconds:
-		var k=roundi(4.*clampf((time if time<.23 else seconds+.23-time)/.23,0.,1.))
-		frame=Crew.frame(i,"turn",k)
-		shift=Crew.turn_shift(i,k)
-	return [frame,point,left,shift if left else -shift]
+		return [Crew.resting(i,t),point,false,0.]
+	return [pose[0],point,pose[1],pose[2]]
 
 func trail_icon(n,pos,size):
 	draw_texture_rect_region(TRAIL_ART,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),Rect2(n%3*418+3,floori(n/3.)*418+3,412,412))
@@ -421,7 +420,7 @@ func draw_locals():
 		var habitat=FRIENDS.HOME[i]
 		var p=anchors[i]
 		if not g.visiting and g.household.tenants.has(i) and not (meetup and i in meetup.ids): continue
-		var t=street_time*Trait.PACE[Trait.KIND[i]]+i*2.53
+		var t=(street_time-paused_walk.get(i,0.))*Trait.PACE[Trait.KIND[i]]+i*2.53
 		var size=Meetup.SIZE[i]*1.22
 		var motion=Crew.patrol(i,t,size)
 		p.x+=motion[1]
@@ -749,7 +748,7 @@ func draw_commuters():
 			rect(center.x-size*.44,center.y-size*.44,size*.88,size*.87,size*.12,Color("ffedc7"))
 			paint_actor(Crew.resting(who,tick),center,size*.94)
 		else:
-			var offset=Crew.PIVOT_X[who]*size*(1 if frame.left else -1)
+			var hand=center+Crew.hand(frame.bearing,frame.frame)*size
 			if frame.zone==0 and v.weather(g.day) in [4,7]: canopy(center,size,who)
 			if ride_cycle(who,frame,point,size): pass
 			elif frame.collecting and frame.has("peer"):
@@ -767,13 +766,18 @@ func draw_commuters():
 					if frame.action=="约会": word(spot.x-25,spot.y-15,50,"♥",27,CORAL)
 					else: draw_texture_rect_region(FLORAL,Rect2(spot-Vector2.ONE*size*.17*reach,Vector2.ONE*size*.34*reach),CUTS[1])
 			elif frame.collecting: paint_actor(Crew.resting(who,tick),center,size)
-			else: paint_actor(Crew.frame(who,"move",frame.frame),center+Vector2(offset,0),size,frame.left)
+			else:
+				var pose=Crew.travel_pose(who,frame.bearing,frame.frame)
+				paint_actor(pose[0],center+Vector2(pose[2]*size,0),size,pose[1])
 			if frame.action=="送快递" or frame.action=="投递包裹":
-				var parcel=size*.42
-				draw_texture_rect_region(preload("res://assets/circle/props.png"),Rect2(center+Vector2(-.38 if frame.left else .01,.006)*size,Vector2.ONE*parcel),Rect2(724,0,724,724))
+				var delivery=smoothstep(.18,.78,frame.get("pose",0.))
+				hand=hand.lerp(point-Vector2(0,size*.11),delivery)
+				var parcel=size*.42*(1.-smoothstep(.8,1.,delivery))
+				draw_texture_rect_region(preload("res://assets/circle/props.png"),Rect2(hand-Vector2.ONE*parcel*.5,Vector2.ONE*parcel),Rect2(724,0,724,724))
 			if frame.goods>=0:
-				var pack=center+Vector2(-.24 if frame.left else .24,.14+.021*sin(PI*frame.frame/6.))*size
-				var side=Vector2.ONE*size*.32
+				var lift=smoothstep(.45,.535,t.time)
+				var pack=hand+Vector2(0,size*.21*(1.-lift))
+				var side=Vector2.ONE*size*.32*lift
 				var icon=WARES if frame.goods>=3 else GOODS_ATLAS
 				draw_texture_rect_region(icon,Rect2(pack-side*.5,side),Rect2(418*(who%3)+4,418*(frame.goods%3)+3,410,410))
 		friend_boxes[who]=Rect2(center-Vector2.ONE*size*.52,Vector2.ONE*size*1.04)
