@@ -27,6 +27,7 @@ func tap_raise():
 
 func run(game):
 	g=game
+	if DisplayServer.get_name()=="headless": g.chimes.muted=true
 	await g.capture("start")
 	await tap(550,745)
 	await g.capture("invite")
