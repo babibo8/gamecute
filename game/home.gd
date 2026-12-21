@@ -18,6 +18,7 @@ var last_rank=1
 const Leases=preload("res://game/leases.gd")
 var leases=Leases.new()
 var nature=preload("res://game/ecology.gd").new()
+var journey=preload("res://game/journey.gd").new()
 var city=preload("res://game/city.gd").new()
 var trains=preload("res://game/rail_service.gd").new()
 var railway=preload("res://game/railway.gd").new()
@@ -124,7 +125,7 @@ func arrive():
 	guest.box(bag,0,1.02,0,.437,.09,.098,Room.DARK)
 
 const TESTS={
-	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city",
+	"--welcome-test":"welcome","--beacon-test":"beacon","--railway-test":"railway","--trains-test":"trains","--city-test":"city","--journey-test":"journey",
 	"--park-test":"park",
 	"--wings-test":"wings",
 	"--newcomers-test":"newcomers","--ecology-test":"ecology",
@@ -230,6 +231,7 @@ func _ready():
 	railway.restore(self,cfg)
 	trains.restore(self,cfg)
 	city.restore(self,cfg)
+	journey.restore(self,cfg)
 	nature.restore(self,cfg)
 	planet.restore(cfg)
 	planet.sync(self,true)
@@ -320,7 +322,7 @@ func _process(dt):
 		if guest: guest.animate(dt)
 	elif skipping():
 		advance_to_rent()
-	elif (ui.panel in ["",ui.LISTINGS,"旅游城","铁路局","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
+	elif (ui.panel in ["",ui.LISTINGS,"旅行手帐","旅游城","铁路局","街区","店内","世界地图","同桌","农庄","郊游","漫步"] or ui.in_apartment() or ui.at_resort()) and speed>0: advance(dt*[0.,1.,3.,8.][speed]/22.)
 	var daylight=smoothstep(5.,8.,hour)*(1.-smoothstep(16.,20.,hour))
 	for room in rooms: room.daylight=daylight
 	bg.modulate=Color("b4b1df").lerp(Color("fffaed"),daylight)
@@ -330,7 +332,7 @@ func _process(dt):
 	if save_clock>=10.:
 		save_clock=0.
 		save()
-const HUD=preload("res://game/city_ui.gd")
+const HUD=preload("res://game/journey_ui.gd")
 const SAVE_PATH="user://snowhouse.cfg"
 var dragging=false
 var pressed=false
@@ -444,6 +446,9 @@ func _input(e):
 			elif e.button_index==MOUSE_BUTTON_LEFT:
 				var control=ui.at(e.position)
 				if control in ["changeWatch","watchSpeed","stopWatch"]: ui.act(control)
+		return
+	if ui.panel=="旅行手帐":
+		ui.journey_input(e)
 		return
 	if ui.panel=="旅游城":
 		ui.city_input(e)
@@ -837,6 +842,7 @@ func save():
 	if railway.ready(self): railway.write(cfg)
 	if trains.unlocked(self): trains.write(cfg)
 	city.write(cfg)
+	journey.write(self,cfg)
 	nature.write(cfg)
 	layout.write(cfg)
 	estate.write(cfg)

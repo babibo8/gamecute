@@ -88,12 +88,13 @@ func candidates(g,i):
 		var who=(g.day+int(g.hour)+i+k)%People.COUNT
 		if bank.home_region(g,who)!=src or not available(g,who): continue
 		pool.append(who)
-	var riders=[]
+	var riders=g.journey.plans[i].slice(2)
 	var deferred=[]
 	var z=ends(i)[1]
 	if g.city.active(g,z):
 		pool.sort_custom(func(a,b):return g.city.likes(a,z) and not g.city.likes(b,z))
 	for who in pool:
+		if riders.size()>=lines[i].level*2: break
 		if bought[who]==g.day or bank.balance(who)<price: continue
 		var choice=g.city.choice(g,who,src)
 		if choice>=0 and choice!=i:
@@ -107,7 +108,7 @@ func candidates(g,i):
 		if who not in riders and who not in deferred:
 			driver=who
 			break
-	if driver<0 and riders: driver=riders.pop_back()
+	if driver<0 and riders and not g.journey.plans[i]: driver=riders.pop_back()
 	return [driver,riders]
 
 func shops(g,z):
@@ -192,7 +193,9 @@ func depart(g,i,manual=false):
 	if not manual and (int(g.hour) not in HOURS or HOURS.find(int(g.hour))>=line.frequency): return "当前没有计划班次"
 	if not manual and line.last>=g.day*1440+minute: return "本班已处理"
 	if not manual: line.last=g.day*1440+minute
+	g.journey.cancel_changed(g)
 	var pool=candidates(g,i)
+	g.journey.release(g,i)
 	var driver=pool[0]
 	var riders=pool[1]
 	var order=waybill(g,i)
@@ -208,6 +211,7 @@ func depart(g,i,manual=false):
 	var path=ends(i)
 	var bank=g.town.money
 	trips[i]={"origin":path[0],"to":path[1],"start":minute,"driver":driver,"riders":riders,"cargo":order,"arrived":false,"visits":[]}
+	g.journey.board(g,i,riders)
 	if manual: line.extra=g.day
 	for who in riders:
 		bank.spent[who]+=fare
@@ -295,6 +299,7 @@ func step(g,before):
 					needs.mood=minf(100.,needs.mood+8.)
 					g.household.note({"data":needs},g,msg)
 			changed=true
+		if g.journey.progress(g,i,trip,elapsed): changed=true
 		if elapsed>=180:
 			for who in trip.riders+[trip.driver]: g.town.money.village.touring.erase(who)
 			record(g,i,"全员平安返站")
@@ -305,6 +310,7 @@ func step(g,before):
 			if lines[i].frequency>HOURS.find(int(g.hour)) and lines[i].level:
 				depart(g,i)
 				changed=true
+	if g.journey.prepare(g,now): changed=true
 	return changed
 
 func write(cfg):

@@ -467,6 +467,7 @@ func album():
 			var place=Layout.REGIONS[f.location[j]]
 			var route=g.trains.passenger_line(j)
 			if route>=0: place="列车值乘" if j==g.trains.trips[route].driver else "火车旅行"
+			elif g.journey.waiting(j): place="排队买票"
 			elif j in g.town.money.village.touring: place="结伴旅行"
 			elif g.town.money.village.trip_member(j): place="在聚餐"
 			elif g.commute.trips.has(j): place="在路上"

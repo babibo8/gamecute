@@ -252,6 +252,7 @@ func celebrate_city():
 			sparkle(p.x,p.y,3.+1.5*cos(k+f*4.),tint)
 
 func marker(n,p,r):
+	if panel!=CITY: return
 	if not g.city.active(g,city_z) or g.city.stamp[city_z]==g.day or n in city_hit[city_z]: return
 	var hot=target("sightHit"+str(n),p.x-r-9,p.y-r-9,2*r+18,2*r+18)
 	var glow=sin(tick*3.+n)

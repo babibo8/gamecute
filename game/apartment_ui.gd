@@ -217,7 +217,7 @@ func suite_to_screen(pos):
 
 func _process(dt):
 	super._process(dt)
-	if not suite_view: return
+	if not suite_view or panel=="旅行手帐": return
 	if not suite_edit and not in_apartment():
 		release_suite()
 		return

@@ -80,7 +80,7 @@ function validateCity(save) {
     const [visits,rail,gate,local,shop,rooms,cost,beds]=row
     requireThat(rail<=visits && rail<=15*days && visits-rail<=27*days &&
       local<=rail*12 && gate>=local && gate-local<=(visits-rail)*12 && gate%4===0 && local%4===0)
-    requireThat(shop<=visits*196 && cost<=12*days && beds<=Math.min(3*days,visits-rail) && range(rooms,24*beds,84*beds))
+    requireThat(shop<=visits*196+rail*12 && cost<=12*days && beds<=Math.min(3*days,visits-rail) && range(rooms,24*beds,84*beds))
   }
   let spent=0, riders=0
   for (const [z,total] of c.totals.entries()) {
@@ -105,11 +105,68 @@ function validateCity(save) {
   return spent
 }
 
+// Once-only purchases move from the bag to the shelf on return. Count
+// both places exactly once, independently of the rolling postcard archive.
+function validateJourney(save,count,working) {
+  const j=save.journey
+  if (j===undefined) return 0
+  const t=save.transit, city=save.city
+  requireThat(t && city && record(j) && list(j.plans,3,Array.isArray) && list(j.rides,3,Array.isArray))
+  requireThat(ints(j.shelves,count,0,7) && Array.isArray(j.cards) && j.cards.length<=36)
+  const {day,hour}=save.home, now=Math.floor(hour*60)
+  const inventory=[...j.shelves], photos=[0,0,0], seen=new Set()
+  for (const [i,q] of j.plans.entries()) {
+    const l=t.lines[i], ride=j.rides[i], trip=t.trips[i]
+    if (q.length) {
+      const [due,z,a,b]=q
+      requireThat(ints(q,4,0,1440) && [540,840,1140].slice(0,l.frequency).includes(due) &&
+        range(due-now,1,40) && l.level && !Object.keys(trip).length && z===(l.reverse?i:(i+1)%3) &&
+        city.level[z] && save.railway.ending && save.world.plots.some(p=>p[0]===37+z))
+      for (const who of [a,b]) {
+        requireThat(integer(who,0,count-1) && !working.has(who) && t.bought[who]<day)
+        working.add(who)
+      }
+    }
+    if (ride.length) {
+      const [a,b,z,entered,pose,gifts]=ride
+      const age=now-trip.start
+      requireThat(ints(ride,6,-1,count-1) && trip.riders?.length>=2 && a===trip.riders[0] &&
+        b===trip.riders[1] && z===trip.to && entered===(trip.arrived?3:0))
+      requireThat((age<78?pose===-1:integer(pose,0,2)) && (age<100?gifts===-1:integer(gifts,0,3)))
+      if (pose>=0) photos[z]++
+      if (gifts>0) for (const [n,id] of [a,b].entries()) {
+        if (!(gifts&(1<<n))) continue
+        requireThat(!(inventory[id]&(1<<z)))
+        inventory[id]|=1<<z
+      }
+    }
+  }
+  for (const card of j.cards) {
+    requireThat(Array.isArray(card) && card.length===8 && typeof card[7]==='boolean')
+    const [date,start,z,a,b,pose,gifts]=card
+    requireThat(integer(date,1,day) && integer(start,360,1259) && (date<day || start+180<=now) &&
+      integer(z,0,2) && integer(a,0,count-1) && integer(b,0,count-1) && a!==b &&
+      integer(pose,0,2) && integer(gifts,0,3))
+    photos[z]++
+    for (const [n,id] of [a,b].entries()) {
+      requireThat(!seen.has(date+'-'+id) && (!(gifts&(1<<n)) || j.shelves[id]&(1<<z)))
+      seen.add(date+'-'+id)
+    }
+  }
+  let spending=0
+  for (const [z,price] of [8,10,12].entries()) {
+    const purchases=inventory.filter(mask=>mask&(1<<z)).length
+    requireThat(Math.max(purchases,2*photos[z])<=city.totals[z][1] && purchases*price<=city.totals[z][4])
+    spending+=purchases*price
+  }
+  return spending
+}
+
 // Store IDs belong to the map. Shift details, wallets and receipts stay private.
 function commerce(save,sites,count) {
   const c=save.commerce
   if (c===undefined) {
-    requireThat(save.careers===undefined && save.transit===undefined && save.city===undefined)
+    requireThat(save.careers===undefined && save.transit===undefined && save.city===undefined && save.journey===undefined)
     return [0,0]
   }
   requireThat(record(c) && Array.isArray(c.branches) && c.branches.length<=sites.size)
@@ -179,7 +236,7 @@ function commerce(save,sites,count) {
     levels+=s.level
     units+=s.sold
   }
-  requireThat(purchases+validateTransit(save,count,working)+validateCity(save)===sum(c.spent))
+  requireThat(purchases+validateTransit(save,count,working)+validateCity(save)+validateJourney(save,count,working)===sum(c.spent))
   return [levels,units]
 }
 

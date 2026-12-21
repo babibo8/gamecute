@@ -112,14 +112,15 @@ func likes(who,z):
 	return PREF[Temper.KIND[who]]==z
 
 # Prefer the most appealing train leaving from home at the same hour.
-func choice(g,who,src):
+func choice(g,who,src,hour=-1):
+	if hour<0: hour=int(g.hour)
 	var selected=-1
 	var best=0
 	for i in 3:
 		var l=g.trains.lines[i]
 		var route=g.trains.ends(i)
 		if route[0]!=src or not l.level or g.trains.trips[i]: continue
-		if int(g.hour) not in g.trains.HOURS.slice(0,l.frequency): continue
+		if hour not in g.trains.HOURS.slice(0,l.frequency): continue
 		var z=route[1]
 		var value=attraction(g,z)
 		if not value or g.town.money.balance(who)<g.trains.FARES[l.fare]+PRICES[tariff[z]]: continue
@@ -139,6 +140,7 @@ func enter(g,z,who):
 		bank.record(g.day,who,TITLE[z],-price)
 		g.coins+=price
 	post(g,z,[1,1,price,price,0,0,0,0])
+	g.journey.entered(who,z)
 	var state=g.household.progress.get(who)
 	if state and likes(who,z): state.mood=minf(100.,state.mood+5.)
 	return ["尝了草莓塔","看了鲸鲨","坐了摩天轮"][z]

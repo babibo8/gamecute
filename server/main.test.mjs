@@ -426,3 +426,25 @@ test('city gates respect their habitat and keep receipts and passport stamps pri
   s.world.plots.at(-1)[1]=0
   assert.throws(()=>inspect(s),/invalid_save/)
 })
+
+test('private travel albums reconcile shopping with unique gifts and completed trips',()=>{
+  const s=railwaySave(), zero=Array(9).fill(0)
+  s.payroll.worker=[-1,-1,-1]
+  s.commerce={earned:[20,20,5,...zero.slice(3)],spent:[20,20,...zero.slice(2)],last_day:zero,
+    daily:[false,false,false],local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  const idle={level:0,reverse:false,freight:false,frequency:2,fare:2,extra:0,last:0,
+    runs:0,riders:0,goods:0,income:0,wages:0,materials:0}
+  s.transit={lines:[{...idle,level:1,runs:1,wages:5,riders:2,income:12},idle,idle],
+    trips:[{},{},{}],bought:[1,1,...zero.slice(2)],built:1,tickets:12,meals:0,history:[]}
+  const totals=[2,2,8,8,20,0,0,0], empty=Array(8).fill(0)
+  s.city={level:[0,1,0],tariff:[1,1,1],stamp:z,turn:z,totals:[empty,totals,empty],book:[[],[[1,totals]],[]]}
+  s.world.plots.push([38,1,[760,400]])
+  const card=[1,540,1,0,1,2,3,false]
+  s.journey={plans:[[],[],[]],rides:[[],[],[]],shelves:[2,2,...zero.slice(2)],cards:[card]}
+  assert.doesNotMatch(JSON.stringify(inspect(s).view),/journey|shelves|cards|rides/)
+  for (const patch of [{shelves:zero},{cards:[card,card]},{cards:[[1,1140,1,0,1,0,3,false]]},
+    {plans:[[1140,1,0,1],[],[]]},{rides:[[0,1,1,3,2,3],[],[]]}]) {
+    assert.throws(()=>inspect({...s,journey:{...s.journey,...patch}}),/invalid_save/)
+  }
+  assert.throws(()=>inspect({...s,journey:undefined}),/invalid_save/)
+})

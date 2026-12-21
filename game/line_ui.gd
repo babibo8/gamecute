@@ -305,7 +305,9 @@ func dispatch_board(service,l,trip,route,i):
 		var pool=service.candidates(g,i)
 		word(737,650,613,"当前候车   %d 人     ·     "%pool[1].size()+("有空闲列车员" if pool[0]>=0 else "没有空闲列车员"),19,INK,left)
 		word(737,694,626,"钱包不足时可开免费班车。每位精灵每天最多买一张往返票。",17,BROWN,left)
-	word(737,742,629,"车票按实收结算，购物、餐饮与进货计入对应店铺。",16,BROWN,left)
+	if g.journey.plans[i] or g.journey.rides[i]:
+		word(737,742,340,"两位伙伴结伴出游",17,TEAL,left)
+	else: word(737,742,629,"车票按实收结算，购物、餐饮与进货计入对应店铺。",16,BROWN,left)
 
 func line_history(service):
 	var rows=service.history.filter(func(row):return row[2]==rail_index)
