@@ -7,6 +7,7 @@ const People=preload("res://game/travellers.gd")
 const Map=preload("res://game/layout.gd")
 const Crew=preload("res://game/crew.gd")
 const STEP=20.
+const Trait=preload("res://game/temperament.gd")
 var trips={}
 var grids={}
 var revision=0
@@ -158,8 +159,20 @@ func advance(g,dt):
 				var note="把包裹送进信箱" if trip.target[0]==9 else "照料了街角的花草"
 				g.household.note({"data":g.household.state(who)},g,note)
 				g.daily.boost(g,who,0,-2,6)
-			if who<other and trips.has(other) and trips[other].get("peer",-1)==who:
+			if other<0 and trip.target[0] in [7,8,14,18,19,20,34,Map.PARK]:
+				g.daily.boost(g,who,0,10,5)
+				g.daily.note(g,who,"在"+Map.LABELS[trip.target[0]]+"歇了歇")
+			if who<other and trips.has(other) and trips[other].get("peer",-1)==who and trips[other].target==trip.target and not g.town.money.busy(who) and not g.town.money.busy(other):
 				var what=occasion(g,who,other,Map.APARTMENT if Map.Flats.residential(trip.target) else trip.target[0])
+				var first_today=g.ties.pairs.get(g.ties.key(who,other),[0,0])[1]<g.day
+				# Only newly shared memories create a keepsake. Returning from a
+				# saved walk must never replay the handoff.
+				if first_today and not trip.date:
+					var giver=other if (who+g.day)%2 else who
+					var receiver=other if giver==who else who
+					if not (g.social.keeps[receiver] & (1<<giver)):
+						g.social.give(g,receiver,giver)
+						g.community.mail(g,receiver,g.community.STROLL,giver)
 				g.estate.remember(g,who,other,what)
 				g.town.money.village.log_event(g,g.friends.NAMES[who]+"和"+g.friends.NAMES[other]+what)
 				g.town.receipts_changed=true
@@ -305,6 +318,35 @@ func replan_stroll(g,who,t):
 	t.from=t.time
 	trips[who]=t
 
+func initiative(g,i,clock):
+	var kind=Trait.KIND[i]
+	var social=100-g.daily.company[i]
+	var rest=g.household.state(i).energy
+	return social+rest*.26+([0,22,7,4,15 if clock==19 else 2][kind])+posmod(i*7+clock+g.day,15)
+
+func choose_pal(g,a,pool):
+	var best=-1
+	var score=-INF
+	for i in pool:
+		if i==a: continue
+		var days=g.ties.level(a,i)
+		if Trait.KIND[a]==Trait.SHY and not days and g.daily.company[a]>45: continue
+		var affinity=mini(days,6)*5+int(Trait.KIND[a]==Trait.KIND[i])*9
+		var recent=g.ties.pairs.get(g.ties.key(a,i),[0,0])[1]
+		var value=affinity+(100-g.daily.company[i])*.35+int(g.ties.couple(a,i))*24-30*int(recent==g.day)
+		if value>score:
+			best=i
+			score=value
+	return best
+
+func destination_score(g,i,p,clock):
+	var kind=Trait.KIND[i]
+	var favourite=[[7,14,34],[Map.PARK,19,20],[0,Map.PARK],[8,34,Map.PARK],[8,18,19,20]][kind]
+	var score=25*int(p[0] in favourite)-doorstep(g,i,p[1]).distance_to(p[2])*.018
+	if g.household.state(i).energy<45 and p[0] in [7,34]: score+=45
+	if clock==19 and p[0] in [8,18]: score+=10
+	return score+posmod(int(p[2].x)+g.day*7,19)
+
 func strolls(g,clock):
 	refresh(g)
 	var bank=g.town.money
@@ -312,13 +354,14 @@ func strolls(g,clock):
 		var pool=[]
 		for n in People.COUNT:
 			var w=(n+g.day+clock)%People.COUNT
-			if g.daily.action(w) or g.daily.resting(w): continue
+			if not g.social.can_meet(g,w) or g.household.state(w).energy<18: continue
 			if bank.home_region(g,w)!=z or bank.busy(w) or trips.has(w) or bank.village.unavailable(w,g.day): continue
 			if Map.Hotel.invited(g,w) or bank.village.contract_for(w)!="" or bank.departures.has(w): continue
 			var resident=g.household.tenants.get(w)
 			if resident and (resident.busy or resident.goal==g.household.NAP): continue
 			pool.append(w)
 		if not pool: continue
+		pool.sort_custom(func(x,y):return initiative(g,x,clock)>initiative(g,y,clock))
 		var spots=[]
 		for p in g.layout.plots:
 			if p[1]!=z: continue
@@ -333,15 +376,18 @@ func strolls(g,clock):
 					trips.erase(guests[0])
 		if not spots: continue
 		var a=pool[0]
-		var b=pool[1] if clock==16 and pool.size()>1 else -1
+		var wants_company=clock==16 or g.daily.company[a]<45 or Trait.KIND[a]==Trait.LIVELY
+		var b=choose_pal(g,a,pool) if wants_company else -1
 		if clock==19:
 			for bond in g.ties.bonds:
 				if bond[0] in pool and bond[1] in pool:
 					a=bond[0]
 					b=bond[1]
 					break
-		for k in spots.size():
-			var p=spots[(k+(0 if clock==16 else g.day+clock))%spots.size()]
+		var scores={}
+		for p in spots: scores[p[2]]=destination_score(g,a,p,clock)
+		spots.sort_custom(func(x,y):return scores[x[2]]>scores[y[2]])
+		for p in spots:
 			if not start_stroll(g,a,b,p): continue
 			if b<0 or start_stroll(g,b,a,p): break
 			trips.erase(a)
@@ -352,7 +398,9 @@ func sample_stroll(who,t):
 	var path_now=t.last if back else t.first
 	var u=1.-(t.time-.6)/.4 if back else clampf(inverse_lerp(minf(.39999,t.from),.4,t.time),0.,1.)
 	if t.returning: u=inverse_lerp(t.from,1.,t.time)
-	var progress=u-.10*sin(u*TAU)
+	# Vary stride cadence, but share arrival/departure times with the companion.
+	var pace=Trait.PACE[Trait.KIND[who]]
+	var progress=clampf(u-sin(u*TAU)/TAU+(pace-1.)*.35*pow(sin(u*PI),2.),0.,1.)
 	var length=path_now.get_baked_length()
 	var d=length*progress
 	var point=path_now.sample_baked(d)

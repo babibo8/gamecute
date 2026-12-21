@@ -10,7 +10,7 @@ const PRICES=[48,24,36]
 const SNACKS=["草莓可丽饼","蜂蜜烤串","星星花灯"]
 const TICKET=[6,8,12]
 const MOVE_COST=60
-enum { HELLO, PURCHASE, REQUEST, MOVED, SUPPER, SWIM, NIGHT, CHAIR, SAVING, CHAPTER, REVIEW }
+enum { HELLO, PURCHASE, REQUEST, MOVED, SUPPER, SWIM, NIGHT, CHAIR, SAVING, CHAPTER, REVIEW, STROLL }
 enum { FREE, DINNER, BEACH, MARKET }
 const KEYS=["owned","moves","snacks","bought","last","messages","scene"]
 # Only expenditures that did not already pass through an outlet are recorded here.
@@ -43,6 +43,7 @@ func body(g,r):
 	var i=r[2]
 	var n=r[4]
 	match r[3]:
+		STROLL: return "散步时遇到了"+People.NAMES[n]+"！\n我收到了"+g.social.GIFT[n]+"，想摆在家里。"
 		REVIEW: return "房东，我的"+g.town.money.VOCATIONS[n]+"工时够啦！\n可以帮我看看晋升申请吗？"
 		CHAPTER: return ["我升职啦！下次上班就能加薪。","我们在湖边许下了婚约！","花架下的誓言，我会一直记得。","房东，来看看家里的小兔吧！","我们全家都搬好了！","我调整了自己的退休计划。"][n]+"\n在精灵人生里看看吧。"
 		PURCHASE: return "房东，我用工资买了"+WARES[n]+"。\n来我家看看摆在哪里吧！"
@@ -256,8 +257,8 @@ func restore(g,cfg):
 	var rows=cfg.get_value("community","messages",[])
 	if rows is Array:
 		for r in rows.slice(0,48):
-			if not g.daily.vector(r,7,0,maxi(23,g.day)) or r[0]<1 or r[0]>g.day or r[1]>23 or r[2]>=N or r[3]>REVIEW: continue
-			if r[4]>[3,2,0,4,14,0,2,0,2,5,5][r[3]] or r[5]>2 or r[6]>1: continue
+			if not g.daily.vector(r,7,0,maxi(23,g.day)) or r[0]<1 or r[0]>g.day or r[1]>23 or r[2]>=N or r[3]>STROLL: continue
+			if r[4]>[3,2,0,4,14,0,2,0,2,5,5,14][r[3]] or r[5]>2 or r[6]>1: continue
 			messages.append(r.duplicate())
 	var a=cfg.get_value("community","scene",[])
 	if a is Array and a.size() in [4,5,6] and g.daily.vector(a,a.size(),0,g.daily.now(g)+52):

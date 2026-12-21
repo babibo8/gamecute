@@ -338,7 +338,7 @@ func draw_phone():
 		var label=FRIENDS.NAMES[row[2]]
 		word(247,y+25,166,label,21,WHITE if selected else INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(399,y+25,129,"第 %d 天  %02d 时"%[row[0],row[1]],15,FACE if selected else BROWN)
-		var topic=["日常问候","新家具","换房申请","乔迁之喜","敲门做客","浅湾游泳","逛夜市","新阅读椅","存钱计划","人生纪念","晋升申请"][row[3]]
+		var topic=["日常问候","新家具","换房申请","乔迁之喜","敲门做客","浅湾游泳","逛夜市","新阅读椅","存钱计划","人生纪念","晋升申请","散步礼物"][row[3]]
 		word(247,y+57,275,topic+("   ·   已回复" if row[5] else ""),17,FACE if selected else BROWN,HORIZONTAL_ALIGNMENT_LEFT)
 		if not row[6]: dot(530,y+57,7,CORAL)
 	flip_pages(154,686,387,street_page,ceili(c.messages.size()/5.))

@@ -696,8 +696,8 @@ func draw_commuters():
 		if frame.zone!=g.layout.zone: continue
 		var size=frame.size*magnify
 		var point=screen_point(frame.pos)
+		var t=g.commute.trips[who]
 		if tracker==who and not frame.ride:
-			var t=g.commute.trips[who]
 			var route=t.first
 			if (t.has("peer") and t.time>=.60) or (not t.has("peer") and frame.zone!=t.start): route=t.last
 			if t.has("detour") and t.time<t.arrive: route=t.detour
@@ -713,7 +713,8 @@ func draw_commuters():
 			if g.commute.trips.has(mate):
 				var apart=g.commute.sample(mate).pos.distance_to(frame.pos)
 				var delta=(1 if mate<who else -1)*(1.-smoothstep(0.,85.,apart))
-				point.x+=delta*size*(.34 if frame.collecting else .39)
+				var proximity=smoothstep(.32,.41,t.time)*(1.-smoothstep(.59,.68,t.time))
+				point.x+=delta*size*lerpf(.39,.34,proximity)
 				point.y+=delta*size*.052
 		if v.trip_member(who):
 			var side=v.meet.ids.find(who)
@@ -739,13 +740,18 @@ func draw_commuters():
 			if ride_cycle(who,frame,point,size): pass
 			elif frame.collecting and frame.has("peer"):
 				var phase=clampf(frame.pose,0.,1.)
-				var reach=smoothstep(.03,.36,phase)*(1.-smoothstep(.66,.96,phase))
+				var delay=.13 if frame.peer>=0 and who<frame.peer else 0.
+				var reach=smoothstep(.03+delay,.35+delay,phase)*(1.-smoothstep(.65,.96,phase))
 				var clip=("arrange" if frame.action=="浇花" else "checkin" if frame.action=="看招聘公告" else "sit") if frame.peer<0 else ("cuddle" if frame.action=="约会" else "link")
-				paint_actor(Crew.frame(who,clip,roundi(reach*(Crew.COUNTS[clip]-1)*.61)),center,size,frame.left)
+				if t.host and (t.time<.4 or t.time>=.6):
+					paint_actor(Crew.resting(who,street_time),center,size,frame.left)
+				else: paint_actor(Crew.frame(who,clip,roundi(reach*(Crew.COUNTS[clip]-1)*.61)),center,size,frame.left)
 				if frame.peer>=0 and who>frame.peer and reach>.12:
-					var spot=center+Vector2(-.48+.24*phase,(-.38 if frame.action=="约会" else .075)*reach)*size
+					var pass_to=smoothstep(.22,.78,phase)
+					var spot=center+Vector2(lerpf(-.19,-.50,pass_to),.09-.12*sin(pass_to*PI))*size
+					if frame.action=="约会": spot=center+Vector2(-.34,-.38*reach)*size
 					if frame.action=="约会": word(spot.x-25,spot.y-15,50,"♥",27,CORAL)
-					else: draw_texture_rect_region(FLORAL,Rect2(spot-Vector2.ONE*size*.17,Vector2.ONE*size*.34*reach),CUTS[1])
+					else: draw_texture_rect_region(FLORAL,Rect2(spot-Vector2.ONE*size*.17*reach,Vector2.ONE*size*.34*reach),CUTS[1])
 			elif frame.collecting: paint_actor(Crew.resting(who,tick),center,size)
 			else: paint_actor(Crew.frame(who,"move",frame.frame),center+Vector2(offset,0),size,frame.left)
 			if frame.action=="送快递" or frame.action=="投递包裹":
@@ -757,7 +763,7 @@ func draw_commuters():
 				var icon=WARES if frame.goods>=3 else GOODS_ATLAS
 				draw_texture_rect_region(icon,Rect2(pack-side*.5,side),Rect2(418*(who%3)+4,418*(frame.goods%3)+3,410,410))
 		friend_boxes[who]=Rect2(center-Vector2.ONE*size*.52,Vector2.ONE*size*1.04)
-		if magnify<.65: continue
+		if magnify<.65 or (magnify<1.1 and tracker!=who and not frame.collecting and not friend_boxes[who].has_point(world_cursor)): continue
 		var name=FRIENDS.NAMES[who]+" · "+frame.action
 		var w=font.get_string_size(name,0,-1,16).x+27.
 		var y=center.y-size*(.83 if frame.zone==0 and v.weather(g.day) in [4,7] else .57)-34.

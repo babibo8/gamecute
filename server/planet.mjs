@@ -187,12 +187,12 @@ function communityCosts(save,count) {
     requireThat(ints(r,7,0,Math.max(day,23)))
     const [d,h,who,kind,detail,answer,read]=r
     const when=(d-1)*1440+h*60
-    requireThat(d>=1 && h<24 && when<=previous && who<count && kind<=10)
-    requireThat(detail<=[3,2,0,4,14,0,2,0,2,5,5][kind] && answer<=2 && read<=1 && (!answer || read))
+    requireThat(d>=1 && h<24 && when<=previous && who<count && kind<=11)
+    requireThat(detail<=[3,2,0,4,14,0,2,0,2,5,5,14][kind] && answer<=2 && read<=1 && (!answer || read))
     if(kind===1) requireThat(c.owned[who] & (1<<detail))
     if(kind===2 && answer===1) requireThat(c.moves[who]>0)
     if(kind===3) requireThat(c.moves[who]>0 && detail>0)
-    if(kind===4) requireThat(who!==detail)
+    if(kind===4 || kind===11) requireThat(who!==detail)
     if(kind===6) requireThat(c.snacks[who][detail]>0)
     previous=when
   }
