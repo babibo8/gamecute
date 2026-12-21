@@ -133,7 +133,7 @@ func district(g,z):
 	for j in map.plots.size():
 		var p=map.plots[j]
 		if p[1]!=z: continue
-		if p[0]>=32 or p[0] in [6,7,10]: gardens[p[0]]=true
+		if (p[0]>=32 and p[0]<Map.GROUND) or p[0] in [6,7,10]: gardens[p[0]]=true
 		if j==0 or p[0]==Map.APARTMENT: homes.append(j)
 		if Map.building(p[0]):
 			doors.append(p[2]+Vector2(0,25))

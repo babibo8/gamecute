@@ -16,8 +16,8 @@ const FAIR=preload("res://assets/hotel/fair.png")
 const PLAZAS=[preload("res://assets/hotel/grove.png"),preload("res://assets/hotel/reef.png"),preload("res://assets/hotel/aerie.png")]
 const RESORTS=preload("res://assets/resort/resorts.png")
 const LANDMARKS=preload("res://assets/city/places.png")
-const CATEGORIES=["建筑","庭院","海底","云端","铺路","商旅农场","花园"]
-const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31,37,38,39],[32,33,34,35,36]]
+const CATEGORIES=["建筑","庭院","海底","云端","路与地形","商旅农场","花园"]
+const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24,40,41,42],[27,28,29,30,31,37,38,39],[32,33,34,35,36]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
@@ -46,6 +46,8 @@ var navigator=Rect2()
 var destination_plot=-1
 var fresh_drop=null
 var lot_point=null
+var linking=false
+var first_door=-1
 
 func bar():
 	super.bar()
@@ -74,6 +76,8 @@ func open_world():
 	g.dragging=false
 
 func clear_tool():
+	linking=false
+	first_door=-1
 	lot_point=null
 	fresh_drop=null
 	tool=-1
@@ -139,6 +143,7 @@ func zoom_map(at_point,factor):
 	limit_view()
 
 func region(z):
+	first_door=-1
 	lot_point=null
 	g.layout.zone=z
 	if tool==Layout.LIFT and moving>=0: moving=g.layout.station(z,g.layout.station_number(moving))
@@ -216,6 +221,10 @@ func act(id):
 			relocate=false
 			folded=false
 			clear_tool()
+		"connectLane":
+			clear_tool()
+			linking=true
+			folded=true
 		"expandLand": expand_land()
 		"quarter": go_to_quarter(world_cursor)
 		"newCopy","moveMain":
@@ -263,6 +272,7 @@ func sorted_items():
 	order.sort_custom(func(a,b):
 		var left=data[a]
 		var right=data[b]
+		if (left[0]>=Layout.GROUND)!=(right[0]>=Layout.GROUND): return left[0]>=Layout.GROUND
 		if Layout.road(left[0])!=Layout.road(right[0]): return Layout.road(left[0])
 		return left[2].y<right[2].y)
 	return order
@@ -309,12 +319,12 @@ func place_item(p):
 	return true
 
 func stroke_tool():
-	return tool==ERASE or Layout.road(tool)
+	return tool==ERASE or tool>=Layout.GROUND or Layout.road(tool)
 
 func paint(pos):
 	if not valid_field(pos): return
 	var here=map_point(pos)
-	var step=18. if tool==ERASE else 24.
+	var step=18. if tool==ERASE else 45. if tool>=Layout.GROUND else 24.
 	var delta=here-stroke_last
 	if delta.length()>260.: stroke_last=here
 	while stroke_last.distance_to(here)>=step:
@@ -336,7 +346,7 @@ func dab(pos):
 				else: notify("这栋公寓还有租客，租约到期退房后才能收起")
 		elif j>=0: notify("主建筑可以搬家，不能收起")
 	elif stroke_tool():
-		g.layout.put(tool,pos+Vector2(0,15),-1,false)
+		g.layout.put(tool,pos+Vector2(0,40 if tool>=Layout.GROUND else 15),-1,false)
 
 func finish_stroke(cancel=false):
 	if gesture!="painting": return
@@ -383,7 +393,7 @@ func back():
 		lot_point=null
 		return
 	finish_stroke(true)
-	if tool>=0 or gesture!="": clear_tool()
+	if tool>=0 or linking or gesture!="": clear_tool()
 	elif editing: editing=false
 	else: act("home")
 
@@ -403,7 +413,7 @@ func world_input(e):
 	if e is InputEventMouseMotion:
 		if gesture=="painting": paint(p)
 		if gesture=="press" and start.distance_to(p)>5:
-			if editing and drag_id>=0 and tool<0:
+			if editing and not linking and drag_id>=0 and tool<0:
 				select_item(drag_id)
 				grab=g.layout.plots[moving][2]-map_point(start)
 				gesture="moving"
@@ -450,10 +460,73 @@ func world_input(e):
 					gesture="painting"
 					dab(map_point(p))
 					finish_stroke()
+				elif linking: pick_door(drag_id)
 				elif editing and drag_id>=0: select_item(drag_id)
 				elif not editing: visit_item(drag_id)
 		gesture=""
 		drag_id=-1
+
+func pick_door(j):
+	var m=g.layout
+	if j<0 or not Layout.building(m.plots[j][0]) or j==first_door:
+		notify("请选择另一个建筑入口")
+		return
+	if first_door<0:
+		first_door=j
+		return
+	g.commute.refresh(g)
+	var route=g.commute.path(m,m.zone,m.plots[first_door][2],m.plots[j][2])
+	if not route:
+		notify("没有通路，试试移开沿途的障碍")
+		return
+	var before=m.plots.duplicate()
+	var steps=ceili(route.get_baked_length()/28.)
+	for k in steps+1:
+		var anchor=route.sample_baked(route.get_baked_length()*k/steps)+Vector2(0,14)
+		var kind=Layout.ROAD+m.zone
+		var message=m.blocked(kind,anchor)
+		if message=="这里已经铺过路了": continue
+		if message or not m.put(kind,anchor,-1,false):
+			m.plots=before
+			notify("路面不够，整段已取消")
+			return
+	m.history(before)
+	g.commute.refresh(g)
+	g.save()
+	var district_info=g.estate.district(g,m.zone)
+	notify("道路连通 %d 栋，点下一栋继续，右键收笔"%district_info.connected)
+	first_door=j
+
+const TURF=[Color("9db86d"),Color("ebcf92"),Color("e9e3fd")]
+
+func ground_tile(kind,box):
+	var center=box.get_center()
+	var tint=TURF[kind-Layout.GROUND]
+	for j in 12:
+		var angle=TAU*j/12.
+		var p=center+Vector2(cos(angle)*box.size.x*.286,sin(angle)*box.size.y*.149)
+		dot(p.x,p.y,box.size.y*.37,Color(tint,.43))
+	for j in 12:
+		var seed_pos=box.position.x*7.+j*62.07
+		var pt=center+Vector2(sin(seed_pos)*box.size.x*.33,cos(seed_pos*4.)*box.size.y*.32)
+		line(pt.x,pt.y,pt.x+4.,pt.y-2.,Color(tint.lightened(.53),.67),2.)
+
+func road_bed(ids):
+	var bins={}
+	for j in ids:
+		var plot=g.layout.plots[j]
+		if not Layout.road(plot[0]) or moving==j: continue
+		var p=plot[2]-Vector2(0,15)
+		var cell=Vector2i((p/64.).floor())
+		for x in range(-1,2):
+			for y in range(-1,2):
+				for q in bins.get(cell+Vector2i(x,y),[]):
+					if p.distance_squared_to(q)>4096.: continue
+					var tone=[Color("ceb299"),Color("b97f57"),Color("ead598")][plot[0]-22]
+					line(p.x,p.y+3,q.x,q.y+3,Color("663b2540"),30.)
+					line(p.x,p.y,q.x,q.y,Color(tone,.87),27.)
+		if not bins.has(cell): bins[cell]=[]
+		bins[cell].append(p)
 
 func art(kind):
 	if kind>=Layout.SIGHT: return [LANDMARKS,[Rect2(0,0,715,724),Rect2(720,0,732,724),Rect2(1509,0,623,724)][kind-Layout.SIGHT]]
@@ -483,6 +556,9 @@ func art(kind):
 	return [ISLANDS,box]
 
 func draw_icon(kind,box,modulate_color=Color.WHITE):
+	if kind>=Layout.GROUND:
+		ground_tile(kind,box)
+		return
 	if Layout.road(kind):
 		var c=[Color("ce9274"),Color("986047"),Color("f6cf79")][kind-Layout.ROAD]
 		var center=box.get_center()
@@ -522,7 +598,7 @@ func render_item(kind,p,selected=false,valid=true,index=-1):
 	if kind==20 and not editing:
 		box.position.y+=3.*sin(tick*.86+p.x)
 	var w=box.size.x
-	if Layout.road(kind):
+	if Layout.road(kind) or kind>=Layout.GROUND:
 		draw_icon(kind,box)
 		return
 	var tint=Color.WHITE
@@ -697,6 +773,12 @@ func dialog():
 	var night=1.-smoothstep(5.,8.,g.hour)+smoothstep(17.,20.,g.hour)
 	var sorted=sorted_items()
 	for j in sorted:
+		var ground=layout.plots[j]
+		if ground[0]<Layout.GROUND: break
+		if j!=moving: ground_tile(ground[0],Layout.bounds(ground[0],ground[2]))
+	road_bed(sorted)
+	for j in sorted:
+		if layout.plots[j][0]>=Layout.GROUND: continue
 		if moving==j: continue
 		var item=layout.plots[j]
 		render_item(item[0],item[2],false,true,j)
@@ -771,7 +853,9 @@ func dialog():
 		button("closer",1362,y,48,45,"+",FACE,INK,23)
 	if editing or tool>=0:
 		var hint="直接拖动场景里的物件，或选下方素材放置"
-		if tool==ERASE: hint="拖过摆件或小路即可收起，电梯会三站一起收起"
+		if linking: hint="点击起点建筑，再点目标建筑自动铺路" if first_door<0 else "从"+Layout.LABELS[layout.plots[first_door][0]]+"出发 · 点下一栋建筑，右键结束"
+		elif tool==ERASE: hint="拖过摆件或小路即可收起，电梯会三站一起收起"
+		elif tool>=Layout.GROUND: hint="按住拖动铺设"+Layout.LABELS[tool]+"，松手后可以整笔撤销"
 		elif stroke_tool(): hint="按住拖动铺路"
 		elif tool>=0: hint=Layout.LABELS[tool]+"    ·    点地面放置，右键取消"
 		if tool==0 or tool in Layout.STORES:
@@ -793,6 +877,7 @@ func tray(accent):
 	rect(72,633,1296,161,26,FACE,GOLD,2,7)
 	for j in CATEGORIES.size():
 		button("tray"+str(j),85+j*89,644,85,36,CATEGORIES[j],accent if shelf==j else Color("f4dfc0"),WHITE if shelf==j else INK,17)
+	if shelf==4: button("connectLane",730,644,284,36,"选两栋建筑自动铺路",accent,WHITE,17)
 	if shelf==0:
 		button("newCopy",714,644,151,36,"＋ 新建",accent if not relocate else Color("f4dfc0"),WHITE if not relocate else INK,17)
 		button("moveMain",874,644,163,36,"搬迁主建筑",accent if relocate else Color("f4dfc0"),WHITE if relocate else INK,17)

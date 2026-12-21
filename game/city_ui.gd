@@ -34,7 +34,7 @@ func dialog():
 		button("cityOpen",25,150 if g.trains.unlocked(g) else 93,157,46,"城市旅游",HUE[g.layout.zone],WHITE,19)
 
 func visit_item(j):
-	if j>=0 and g.layout.plots[j][0]>=Layout.SIGHT:
+	if j>=0 and g.layout.plots[j][0] in range(Layout.SIGHT,Layout.GROUND):
 		if not g.visiting: city_open(g.layout.plots[j][1])
 	else: super.visit_item(j)
 
