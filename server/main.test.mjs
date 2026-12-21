@@ -405,3 +405,24 @@ test('rail service balances travel spending and maintains a private, exclusive r
   assert.throws(()=>inspect({...s,commerce:undefined}),/invalid_save/)
   assert.throws(()=>inspect({...s,payroll:{worker:[1,-1,-1]}}),/invalid_save/)
 })
+
+test('city gates respect their habitat and keep receipts and passport stamps private',()=>{
+  const s=structuredClone(save)
+  const zeros=Array(9).fill(0)
+  s.payroll.worker=[-1,-1,-1]
+  s.commerce={earned:zeros,spent:zeros,last_day:zeros,daily:[false,false,false],
+    local_units:z,local_sales:z,recent:[],prepaid:z,branches:[]}
+  const row=[4,0,16,0,0,0,2,0], empty=Array(8).fill(0)
+  s.city={level:[1,0,0],tariff:[1,1,1],stamp:[1,0,0],turn:[34,0,0],
+    totals:[row,empty,empty],book:[[[1,row]],[],[]]}
+  s.world.plots.push([37,0,[1080,440]],[38,1,[860,450]],[39,2,[720,500]])
+  const card=inspect(s).view
+  assert.deepEqual(card.plots.at(-1),[39,2,720,500])
+  assert.doesNotMatch(JSON.stringify(card),/city|stamp|tariff|book/)
+  for (const patch of [{level:[3,0,0]},{stamp:[2,0,0]},{turn:[44,0,0]},{tariff:[1,4,0]},
+    {totals:[empty,empty,empty]},{book:[[[1,row],[1,row]],[],[]]}]) {
+    assert.throws(()=>inspect({...s,city:{...s.city,...patch}}),/invalid_save/)
+  }
+  s.world.plots.at(-1)[1]=0
+  assert.throws(()=>inspect(s),/invalid_save/)
+})

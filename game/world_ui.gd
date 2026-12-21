@@ -15,8 +15,9 @@ const FACADES=preload("res://assets/hotel/facades.png")
 const FAIR=preload("res://assets/hotel/fair.png")
 const PLAZAS=[preload("res://assets/hotel/grove.png"),preload("res://assets/hotel/reef.png"),preload("res://assets/hotel/aerie.png")]
 const RESORTS=preload("res://assets/resort/resorts.png")
-const CATEGORIES=["建筑","庭院","海底","云端","铺路","商店农场","花园"]
-const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31],[32,33,34,35,36]]
+const LANDMARKS=preload("res://assets/city/places.png")
+const CATEGORIES=["建筑","庭院","海底","云端","铺路","商旅农场","花园"]
+const TRAYS=[[0,1,2,3,25,16,18,21],[4,5,6,7,8,9,10,11,12],[13,14,15,16,17,18],[19,20,21],[22,23,24],[27,28,29,30,31,37,38,39],[32,33,34,35,36]]
 const SHADES=[Color("27766b"),Color("1d7994"),Color("835681")]
 const CENTER=Vector2(720,405)
 const CABIN=preload("res://assets/travel/lift.png")
@@ -422,6 +423,7 @@ func world_input(e):
 		drag_id=-1
 
 func art(kind):
+	if kind>=Layout.SIGHT: return [LANDMARKS,[Rect2(0,0,715,724),Rect2(720,0,732,724),Rect2(1509,0,623,724)][kind-Layout.SIGHT]]
 	if kind in [4,5] and Climate.Village.season(g.day)>0:
 		if kind==5: return [FLORAL,CUTS[1]]
 		return [FLORAL,CUTS[Climate.Village.season(g.day)+5]]
@@ -724,6 +726,7 @@ func dialog():
 			if moving>=0: hint="搬迁原建筑    ·    在空地上点击放下"
 			else: hint="新建精灵别馆    ·    可连续放置，右键取消" if tool==0 else "新建分店    ·    独立开业、招聘、进货与结算"
 		if tool==Layout.APARTMENT and moving<0: hint="新建精灵公寓    ·    可连续放置，完成布置后进楼招租"
+		if tool in range(Layout.SIGHT,Layout.SIGHT+3): hint="在"+Layout.REGIONS[tool-Layout.SIGHT]+"布置 · 点击建筑开园，同区共用一个景点"
 		if tool==Layout.LIFT and moving<0: hint="选择空地免费安装，另两个领地自动设站"
 		if gesture=="moving": hint="松开鼠标放置   ·   红色位置不可用"
 		if folded and tool<0: hint="拖动物件，或展开素材选择新物件"

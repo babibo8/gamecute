@@ -118,7 +118,7 @@ func dialog():
 	var h=p[3] if Inn.built(p) else Inn.fresh()
 	var cap=Inn.CAP[h.level]
 	var n=h.guests.size()
-	var wanted=mini(cap-h.pals.size(),Inn.demand(h,g.day,z))
+	var wanted=mini(cap-h.pals.size(),Inn.demand(h,g.day,z,g.city.attraction(g,z)))
 	draw_texture_rect(SPA[z],Rect2(Vector2.ZERO,Layout.BASE),false,Color("a89086"))
 	rect(107,52,1226,705,34,FACE,GOLD,3,14)
 	word(156,108,462,"Lv.%d   "%(h.level+1)+Inn.TITLE[z][h.level],29,INK,HORIZONTAL_ALIGNMENT_LEFT)

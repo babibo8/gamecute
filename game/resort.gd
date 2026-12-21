@@ -74,8 +74,9 @@ static func ledger(h,day):
 static func peak(day,z):
 	return floori((day-1)/7.)%4==[0,2,1][z]
 
-static func demand(h,day,z):
+static func demand(h,day,z,appeal=0):
 	var factor=.84+(.24 if peak(day,z) else 0.)+(h.rep-75)*.011+(36-h.price)*.019
+	factor+=.055*appeal
 	factor+=.045*(Extras.stars(h)-1)
 	return clampi(roundi(CAP[h.level]*factor),0,CAP[h.level])
 
@@ -153,7 +154,7 @@ static func book(g,index,kind,origin,hosts=[]):
 		if kind not in [1,2] or hosts.size()!=count or not g.ties.couple(hosts[0],hosts[1]): return "请先选择一对恋人"
 		if kind==2 and hosts[2]!=g.ties.circle(hosts[0])[2]: return "请先加入一位家人"
 		if not hosts.all(func(who):return who in candidates(g,p[1])): return "请让全员在本地空闲，先结束做客或工作"
-	elif h.guests.size()+count>demand(h,g.day,p[1]): return "今日客源不足，试试降价或接待小团"
+	elif h.guests.size()+count>demand(h,g.day,p[1],g.city.attraction(g,p[1])): return "今日客源不足，试试降价或接待小团"
 	h=register(g,index)
 	var cost=0 if hosts else quote(h,kind)
 	var v=g.town.money.village

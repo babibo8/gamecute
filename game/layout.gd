@@ -7,6 +7,7 @@ const APARTMENT=Flats.KIND
 const Hotel=preload("res://game/resort.gd")
 const FARM=30
 const PARK=31
+const SIGHT=37
 const ESTATE_NAMES=["雪松小筑","玫瑰花廊","星钟暖房"]
 const INVEST=[0,1200,1560]
 const SERVICES=[0,26,62]
@@ -16,7 +17,7 @@ const REGIONS=["雪松森林","珊瑚海","云上花园"]
 const LABELS=["精灵公寓","草莓烘焙屋","山谷花铺","星光书屋",
 	"雪松","冬青","路灯","长椅","许愿井","信箱","花簇","木桥","冰池",
 	"珊瑚","珍珠贝","海藻","海螺屋","沙洲","灯塔","热气球","浮岛","风车屋",
-	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店","莓果农场","湖畔花亭","蔷薇栅栏","牡丹花坛","爱心长椅","花篮灯","四季树"]
+	"暖石路","木栈道","星砂路","星铃电梯","精灵公寓","松果咖啡馆","暖暖面馆","橡木家具店","莓果农场","湖畔花亭","蔷薇栅栏","牡丹花坛","爱心长椅","花篮灯","四季树","森林草莓节","海底水族馆","云端游乐园"]
 # Width and height of the painted silhouette, in map coordinates.
 const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(122,171),Vector2(85,65),Vector2(50,101),Vector2(106,89),Vector2(112,134),
@@ -24,7 +25,8 @@ const SIZE=[Vector2(222,284),Vector2(210,218),Vector2(209,211),Vector2(202,219),
 	Vector2(103,106),Vector2(96,88),Vector2(85,92),Vector2(191,192),Vector2(150,91),
 	Vector2(164,214),Vector2(120,170),Vector2(173,114),Vector2(192,228),
 	Vector2(47,30),Vector2(47,30),Vector2(47,30),Vector2(139,194),Vector2(222,284),Vector2(218,225),Vector2(222,230),Vector2(222,216),Vector2(214,204),Vector2(198,196),
-	Vector2(104,72),Vector2(81,79),Vector2(115,90),Vector2(82,107),Vector2(155,166)]
+	Vector2(104,72),Vector2(81,79),Vector2(115,90),Vector2(82,107),Vector2(155,166),
+	Vector2(213,216),Vector2(232,228),Vector2(194,233)]
 const ROAD=22
 const LIFT=25
 const LIMIT=1260
@@ -109,6 +111,7 @@ func restore(cfg):
 		if not item is Array or item.size() not in [3,4]: return
 		if not item[0] is int or item[0]<0 or item[0]>=LABELS.size(): return
 		if not item[1] is int or item[1]<0 or item[1]>2: return
+		if item[0]>=SIGHT and item[1]!=item[0]-SIGHT: return
 		if i<4 and item[0]!=i: return
 		if item[0]==APARTMENT or i==0:
 			var minimum=tiers.get(i,0)*Flats.PAGE
@@ -159,7 +162,7 @@ func restore(cfg):
 	redo_stack.clear()
 
 static func building(kind):
-	return kind in STORES or kind==0 or kind in [16,18,21,LIFT,APARTMENT,FARM,PARK]
+	return kind>=SIGHT or kind in STORES or kind==0 or kind in [16,18,21,LIFT,APARTMENT,FARM,PARK]
 
 static func bounds(kind,p):
 	var size=SIZE[kind]
@@ -182,6 +185,7 @@ func station(z,number=0):
 	return -1
 
 func blocked(kind,p,skip=-1,area=zone):
+	if kind>=SIGHT and area!=kind-SIGHT: return "请放在"+REGIONS[kind-SIGHT]
 	if skip>=4 and Hotel.built(plots[skip]) and plots[skip][1]!=area:
 		var hotel=plots[skip][3]
 		if hotel.guests or hotel.pals or hotel.staff.max()>=0: return "旅客退房、伙伴离开且员工下班后可跨区搬迁"
@@ -230,12 +234,12 @@ func rewind(redo=false):
 
 # Use the same collision checks for the two automatic stops as for the
 # hand-placed one. Nothing is committed until all three sites are valid.
-func free_site(area,preferred):
-	if blocked(LIFT,preferred,-1,area)=="": return preferred
+func free_site(area,preferred,kind=LIFT):
+	if blocked(kind,preferred,-1,area)=="": return preferred
 	for y in range(320,int(extent(area).y)-48,38):
 		for x in range(100,int(extent(area).x)-98,44):
 			var candidate=Vector2(x,y)
-			if blocked(LIFT,candidate,-1,area)=="": return candidate
+			if blocked(kind,candidate,-1,area)=="": return candidate
 	return null
 
 func put(kind,p,index=-1,remember=true):

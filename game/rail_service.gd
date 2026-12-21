@@ -89,14 +89,22 @@ func candidates(g,i):
 		if bank.home_region(g,who)!=src or not available(g,who): continue
 		pool.append(who)
 	var riders=[]
+	var deferred=[]
+	var z=ends(i)[1]
+	if g.city.active(g,z):
+		pool.sort_custom(func(a,b):return g.city.likes(a,z) and not g.city.likes(b,z))
 	for who in pool:
 		if bought[who]==g.day or bank.balance(who)<price: continue
-		if price>6 and (who+g.day+i)%3==0: continue
+		var choice=g.city.choice(g,who,src)
+		if choice>=0 and choice!=i:
+			deferred.append(who)
+			continue
+		if price>6 and choice<0 and (who+g.day+i)%3==0: continue
 		riders.append(who)
 		if riders.size()==lines[i].level*2: break
 	var driver=-1
 	for who in pool:
-		if who not in riders:
+		if who not in riders and who not in deferred:
 			driver=who
 			break
 	if driver<0 and riders: driver=riders.pop_back()
@@ -223,6 +231,8 @@ func depart(g,i,manual=false):
 func visit(g,who,z):
 	var bank=g.town.money
 	var name=People.NAMES[who]
+	var activity=g.city.enter(g,z,who)
+	if activity: name+=activity+"，"
 	# Day visitors use the lodge's existing menu, price and restaurant books.
 	for p in g.layout.plots:
 		if p[1]!=z or not Map.Hotel.built(p): continue
@@ -243,6 +253,7 @@ func visit(g,who,z):
 			bank.spent[who]+=bill
 			bank.record(g.day,who,"旅途餐厅",-bill)
 			meals+=bill
+			if activity: g.city.post(g,z,[0,0,0,0,bill,0,0,0])
 			g.coins+=bill-food
 			g.estate.hotel_entry(g.day,bill,food)
 			Map.Hotel.ledger(h,g.day)
@@ -256,10 +267,12 @@ func visit(g,who,z):
 			if bank.balance(who)<price or store.menu(k)==5: continue
 			g.coins+=bank.village.sale(store,k,1,g.day,true)
 			bank.spent[who]+=price
+			if activity: g.city.post(g,z,[0,0,0,0,price,0,0,0])
 			bank.last_day[who]=g.day
 			bank.last_item[who]=store.menu(k)
 			bank.record(g.day,who,store.title(k),-price)
 			return name+"买了"+store.GOODS[store.menu(k)]+"  "+str(price)+" 金币"
+	if activity: return name.trim_suffix("，")
 	return name+["沿雪松小径散步","在珊瑚礁看鱼","去云端拍了照"][z]
 
 func step(g,before):

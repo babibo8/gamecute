@@ -67,11 +67,49 @@ function validateTransit(save,count,working) {
   return t.tickets+t.meals
 }
 
+// An attraction may have several gates on a map. Only the district register
+// is authoritative. Room and store sales are already in their own ledgers.
+function validateCity(save) {
+  const c=save.city
+  if (c===undefined) return 0
+  const {day,hour}=save.home
+  requireThat(record(c) && ints(c.level,3,0,3) && ints(c.tariff,3,0,3) && ints(c.stamp,3,0,day))
+  requireThat(ints(c.turn,3,0,24*day+Math.floor(hour)) && list(c.totals,3,Array.isArray) && list(c.book,3,Array.isArray))
+  function entry(row,days) {
+    requireThat(ints(row,8,0,1e12))
+    const [visits,rail,gate,local,shop,rooms,cost,beds]=row
+    requireThat(rail<=visits && rail<=15*days && visits-rail<=27*days &&
+      local<=rail*12 && gate>=local && gate-local<=(visits-rail)*12 && gate%4===0 && local%4===0)
+    requireThat(shop<=visits*196 && cost<=12*days && beds<=Math.min(3*days,visits-rail) && range(rooms,24*beds,84*beds))
+  }
+  let spent=0, riders=0
+  for (const [z,total] of c.totals.entries()) {
+    entry(total,day)
+    const rows=c.book[z]
+    requireThat(rows.length<=7 && (!c.turn[z] || (c.turn[z]>=34 && [10,15,20].includes(c.turn[z]%24))))
+    if (!c.level[z]) requireThat(!c.turn[z] && !c.stamp[z] && !sum(total) && !rows.length)
+    else requireThat(total[0]>=[0,6,18][c.level[z]-1])
+    let previous=day+1
+    const accounted=Array(8).fill(0)
+    for (const row of rows) {
+      requireThat(Array.isArray(row) && row.length===2 && integer(row[0],1,previous-1))
+      previous=row[0]
+      entry(row[1],1)
+      row[1].forEach((n,k)=>accounted[k]+=n)
+    }
+    requireThat(accounted.every((n,k)=>rows.length===7?n<=total[k]:n===total[k]))
+    spent+=total[3]
+    riders+=total[1]
+  }
+  requireThat(riders<=(save.transit?.lines.reduce((n,line)=>n+line.riders,0)??0))
+  return spent
+}
+
 // Store IDs belong to the map. Shift details, wallets and receipts stay private.
 function commerce(save,sites,count) {
   const c=save.commerce
   if (c===undefined) {
-    requireThat(save.careers===undefined && save.transit===undefined)
+    requireThat(save.careers===undefined && save.transit===undefined && save.city===undefined)
     return [0,0]
   }
   requireThat(record(c) && Array.isArray(c.branches) && c.branches.length<=sites.size)
@@ -99,7 +137,7 @@ function commerce(save,sites,count) {
       requireThat(Array.isArray(row) && row.length===7)
       const [who,peer,kind,z,x,y,t]=row
       requireThat(integer(who,0,count-1) && !seen.has(who) && integer(peer,-1,count-1) && peer!==who &&
-        integer(kind,0,36) && integer(z,0,2) && range(x,0,5760) && range(y,0,3240) && range(t,0,1) && t<1)
+        integer(kind,0,39) && integer(z,0,2) && range(x,0,5760) && range(y,0,3240) && range(t,0,1) && t<1)
       seen.add(who)
     }
     for (const row of jobs.routes) {
@@ -141,7 +179,7 @@ function commerce(save,sites,count) {
     levels+=s.level
     units+=s.sold
   }
-  requireThat(purchases+validateTransit(save,count,working)===sum(c.spent))
+  requireThat(purchases+validateTransit(save,count,working)+validateCity(save)===sum(c.spent))
   return [levels,units]
 }
 
@@ -255,7 +293,7 @@ function village(save,count) {
   for (const [k,s] of Object.entries(v.sites)) {
     requireThat(outlets.has(k) && record(s) && integer(s.price,0,2) && integer(s.rep,20,100))
     requireThat(range(s.traffic,0,1) && integer(s.visits,0,1e9) && integer(s.missed,0,s.visits))
-    requireThat(integer(s.extra,0,outlets.get(k)) && integer(s.tourist,0,day) && s.extra===s.visits-s.missed+s.tourist)
+    requireThat(integer(s.extra,0,outlets.get(k)) && integer(s.tourist,0,day*(save.city?24:15)) && s.extra===s.visits-s.missed+s.tourist)
     requireThat(integer(s.contract,-1,count-1) && integer(s.shift,0,1) && integer(s.rest,0,day+1))
     if (s.contract>=0) {
       requireThat(!employees.has(s.contract))
@@ -390,8 +428,9 @@ export function inspect(save) {
   const plots = w.plots.map((row,i) => {
     requireThat(Array.isArray(row) && [3,4].includes(row.length))
     const [kind,zone,xy] = row
-    requireThat(integer(kind,0,36) && integer(zone,0,2) && (i===kind || i>=4))
+    requireThat(integer(kind,0,39) && integer(zone,0,2) && (i===kind || i>=4))
     requireThat(list(xy,2,Number.isFinite) && range(xy[0],0,1440*sides[zone]) && range(xy[1],0,810*sides[zone]))
+    if (kind>=37) requireThat(zone===kind-37 && row.length===3)
     if (kind===25) stops[zone]++
     if (kind===26 || (i===0 && row.length===4)) {
       requireThat(Array.isArray(row[3]) && range(row[3].length,1,9))

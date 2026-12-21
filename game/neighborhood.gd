@@ -176,7 +176,8 @@ func traffic(g,t,i,p):
 	var peak=24 if food and int(g.hour) in [8,12,13,15,18,19] else 0
 	var price=[18,0,-24][s.price]
 	var charm=mini(12,s.decor.size()*2)
-	return [clampi(40+access+climate+peak+price+s.rep-60+charm,5,150),access,climate,peak,price,charm]
+	var sight=g.city.attraction(g,p[1])*5
+	return [clampi(40+access+climate+peak+price+s.rep-60+charm+sight,5,150),access,climate,peak,price,charm,sight]
 
 # Extra walk-ins are separate from the reserved counter queue. Every sale
 # consumes real spare stock and is entered once into the register.
@@ -341,8 +342,9 @@ func travellers(g,hour):
 		var p=g.layout.plots[j]
 		if not Hotel.built(p): continue
 		var h=p[3]
-		if h.staff[0]>=0 and hour>=9 and hour<22:
-			var open=mini(Hotel.CAP[h.level]-h.pals.size(),Hotel.demand(h,g.day,p[1]))-h.guests.size()
+		# Let the first tour group request a room before the morning walk-ins.
+		if h.staff[0]>=0 and hour>=9 and hour<22 and not (hour==9 and g.city.active(g,p[1])):
+			var open=mini(Hotel.CAP[h.level]-h.pals.size(),Hotel.demand(h,g.day,p[1],g.city.attraction(g,p[1])))-h.guests.size()
 			if open>0:
 				var kind=2 if open>=3 else open-1
 				if Hotel.book(g,j,kind,GUEST_STARS[(hour+j)%3])=="": g.town.receipts_changed=true

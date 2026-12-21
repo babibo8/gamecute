@@ -227,9 +227,9 @@ func operations(t,i):
 	var flow=v.traffic(g,t,i,g.layout.plots[active_shop(i)])
 	rect(157,336,515,362,25,Color("f6e5c9"))
 	word(180,381,462,"额外客流    %.2f 人 / 时"%(flow[0]*.01),25,TEAL)
-	var labels=["道路与邻里","天气","用餐时段","定价","布置"]
-	for j in 5:
-		var y=436+41*j
+	var labels=["道路与邻里","天气","用餐时段","定价","布置","景点引流"]
+	for j in 6:
+		var y=425+37*j
 		word(202,y,240,labels[j],19,INK,HORIZONTAL_ALIGNMENT_LEFT)
 		word(476,y,145,"%+.2f"%(flow[j+1]*.01),20,TEAL if flow[j+1]>=0 else CORAL,HORIZONTAL_ALIGNMENT_RIGHT)
 	word(179,660,472,"基础 0.40   ·   口碑 %+0.2f"%((s.rep-60)*.01),17,BROWN)
